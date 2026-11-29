@@ -164,7 +164,7 @@ def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dic
             images = [_open_upload(s) for s in specs.get("images", [])]
             handles.extend(image.file for image in images)
             if kind == "photos":
-                return await process_photos(images=images, **params)
+                return await process_photos(images=images, audio=audio, **params)
             if kind == "process":
                 return await process_video(clips=clips, audio=audio, overlay_image=overlay, **params)
             if kind == "batch":

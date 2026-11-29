@@ -210,3 +210,25 @@ def test_photos_job_accepts_large_ordered_batch(client, fake_render, auth_header
     ]
     assert captured["clips"][0]["preview"] is True
     assert captured["stitch"]["audio_path"] is None
+
+
+def test_photos_job_keeps_uploaded_audio(client, fake_render, auth_headers):
+    captured, _ = fake_render
+    headers, _ = auth_headers
+    files = [
+        _png("first.png"),
+        ("audio", ("track.mp3", b"audio bytes", "audio/mpeg")),
+    ]
+    r = client.post(
+        "/api/v1/video/jobs/photos",
+        files=files,
+        data={"loudnorm": "true", "transition_sfx": "off"},
+        headers=headers,
+    )
+    assert r.status_code == 202, r.text
+    done = _wait(client, r.json()["job_id"], headers)
+    assert done["status"] == "succeeded", done
+    assert captured["stitch"]["audio_path"]
+    assert captured["stitch"]["audio_path"].endswith(".mp3")
+    assert captured["stitch"]["loudnorm"] is True
+    assert all(clip["silent_audio"] is False for clip in captured["clips"])
