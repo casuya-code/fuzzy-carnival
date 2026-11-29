@@ -12,6 +12,7 @@ import InfoTip from "@/components/InfoTip";
 
 const KIND_LABEL: Record<DeliverableItem["kind"], string> = {
   trimmed: "Trimmed & Zoomed",
+  animation: "Photo Animation",
   captioned: "Animated Captions",
   thumbnail: "Thumbnail",
   package: "Published Package",
@@ -20,6 +21,7 @@ const KIND_LABEL: Record<DeliverableItem["kind"], string> = {
 
 const KIND_ICON: Record<DeliverableItem["kind"], string> = {
   trimmed: "✂️",
+  animation: "🖼️",
   captioned: "💬",
   thumbnail: "🖼️",
   package: "📦",
@@ -41,6 +43,12 @@ function MetaDetails({ meta }: { meta?: Record<string, unknown> }) {
   }
   if (typeof meta.aspect_ratio === "string") {
     bits.push(<span key="ar">{meta.aspect_ratio}</span>);
+  }
+  if (typeof meta.images_processed === "number") {
+    bits.push(<span key="photos">{meta.images_processed} pictures</span>);
+  }
+  if (typeof meta.motion === "string") {
+    bits.push(<span key="motion">{meta.motion} motion</span>);
   }
   if (typeof meta.start_sec === "number" && typeof meta.length_sec === "number") {
     bits.push(<span key="range">Range {meta.start_sec}s · {meta.length_sec}s</span>);
@@ -98,7 +106,7 @@ export default function HistoryPage() {
     setItems([]);
   };
 
-  const grouped = (["preset", "trimmed", "captioned", "thumbnail", "package"] as const).map((kind) => ({
+  const grouped = (["preset", "trimmed", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
     kind,
     list: items.filter((i) => i.kind === kind),
   }));

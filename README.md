@@ -26,6 +26,7 @@ Cloudflare R2 storage, and a FastAPI backend.
 | Text-to-Speech | `/text-to-speech` | Clean, noise-reduced voice cloning (EN/SW), previews, variations, export |
 | Mix Audio | `/speech-and-background` | Three-layer mix (voice + ambient + music) with ducking and mastering |
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
+| Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions and optional audio |
 | Captions | `/animated-captions` | Word-by-word karaoke captions, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
 | Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Shorts → five ready-to-post files |
 | Profile | `/profile` | View email, add optional name/phone/avatar, change password |
@@ -157,7 +158,8 @@ copies — `.gitignore` excludes them.
 | Accounts | `POST /api/v1/auth/signup`, `/login`, `/profile`, `/change-password`, `/logout-all`, `/password-reset/request`, `/password-reset/confirm`; `GET /me`, `/stats` |
 | Speech | `POST /api/v1/synthesize`, `/normalize`, `/warm` |
 | Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx`, `/fonts/upload` |
-| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize` |
+| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `POST /api/v1/video/jobs/process` |
+| Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio |
 | Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` |
 | Packaging | `POST /api/v1/packaging/thumbnail`, `/packaging/publish` |
 | Health/static | `GET /health`, `GET /ready`, `GET /static/{outputs,audio,video,thumbs}/...`, `PUT /api/v1/local-upload/{key}` |

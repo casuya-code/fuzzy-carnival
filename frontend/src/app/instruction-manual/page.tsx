@@ -8,6 +8,7 @@ const SECTIONS = [
   { id: "tts", title: "Create Speech" },
   { id: "speech-bg", title: "Add Music & Sounds" },
   { id: "trimming", title: "Edit Video" },
+  { id: "photos", title: "Photos → Video" },
   { id: "captions", title: "Add Captions" },
   { id: "publish", title: "Ready to Post" },
   { id: "history", title: "My Files" },
@@ -43,6 +44,7 @@ export default function InstructionManualPage() {
           <Li><b>Create Speech</b> — type text and get spoken audio in English or Swahili.</Li>
           <Li><b>Add Music & Sounds</b> — mix your voice with background music or ambient sound.</Li>
           <Li><b>Edit Video</b> — trim clips, add gentle zoom, and attach your audio.</Li>
+          <Li><b>Photos → Video</b> — arrange pictures in your own order and make an animation.</Li>
           <Li><b>Add Captions — on-screen words</b> <InfoTip text="Words come from your script; audio is not transcribed." label="Add Captions details" /></Li>
           <Li><b>Ready to Post</b> — make a thumbnail and short clips from your final video.</Li>
           <Li><b>My Files — saved videos</b> <InfoTip text="Edited, captioned, thumbnails and packages." label="My Files details" /></Li>
@@ -93,6 +95,19 @@ export default function InstructionManualPage() {
           <Li><b>Local overlay:</b> add your own image badge. <InfoTip text="PNG, JPG or WebP. It stays local until render." label="Local overlay" /></Li>
           <Li><b>Add audio:</b> use an uploaded audio file or one from your saved speech/mix results.</Li>
           <Li>When ready, process the video and download or reuse the result in the next steps.</Li>
+        </ul>
+      </Section>
+
+      <Section id="photos" title="Photos → Video">
+        <p>Turn a set of pictures into one animated video.</p>
+        <ul className="space-y-1.5">
+          <Li><b>Add pictures:</b> PNG, JPG or WebP. You can add up to 500.</Li>
+          <Li><b>Put them in your order:</b> drag a picture card, or use the ▲ / ▼ buttons. <InfoTip text="The export follows the order shown in the list, exactly as you arranged it." label="Picture order" /></Li>
+          <Li><b>Set the timing:</b> choose seconds per picture, then adjust any picture individually. <InfoTip text="Shorter times and gentle transitions make a faster slideshow; longer times suit narration." label="Picture timing" /></Li>
+          <Li><b>Choose motion:</b> zoom in/out, pan left/right, or keep pictures still.</Li>
+          <Li><b>Pick a platform shape and transition.</b> Override a transition for any gap between two pictures.</Li>
+          <Li><b>Audio is optional:</b> leave it silent, upload a track, or use saved speech/mix audio. <InfoTip text="With audio, the video loops to match its length. Without audio, the video follows your picture timings." label="Photo audio" /></Li>
+          <Li><b>Large sets render in the background:</b> progress is shown while you wait; sets over 12 pictures always queue. <InfoTip text="Turn on the quick preview first to check the result cheaply, then export the full quality render." label="Large batches" /></Li>
         </ul>
       </Section>
 
@@ -148,6 +163,7 @@ export default function InstructionManualPage() {
           <Li><b>Swahili clean-up</b> <InfoTip text="Numbers, dates and times become spoken Swahili; missing full stops are added so passages do not run on." label="Swahili clean-up details" /></Li>
           <Li><b>File naming</b> <InfoTip text="Saved files use your project name and a date folder so they sort logically." label="File naming details" /></Li>
           <Li><b>My Files</b> <InfoTip text="Edited videos, captions, thumbnails and publish packages in one place; speech and mixes stay in audio tools." label="My Files details" /></Li>
+          <Li><b>Photos → Video</b> <InfoTip text="Arrange many pictures in your own order and export one MP4 animation with motion, transitions and optional audio." label="Photo animation" /></Li>
         </ul>
       </Section>
     </ManualShell>

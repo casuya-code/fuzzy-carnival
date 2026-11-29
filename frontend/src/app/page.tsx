@@ -32,6 +32,14 @@ const tools = [
     step: "3",
   },
   {
+    href: "/photos",
+    icon: "🖼️",
+    title: "Photos → Video",
+    desc: "Animation from many pictures.",
+    tip: "Add as many pictures as you like, arrange them in your own order, and export an MP4 animation.",
+    step: "3a",
+  },
+  {
     href: "/animated-captions",
     icon: "💬",
     title: "Captions",

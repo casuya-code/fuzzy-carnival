@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import shutil
 import time
@@ -17,11 +18,20 @@ from typing import Any, Awaitable, Callable, List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 
 from app.auth import require_user as require_api_key
 from app.config import DEFAULT_TRIM_END_SEC, DEFAULT_WORDS_PER_CHUNK, TEMP_AUDIO_DIR
 from app.observability import record
 from app.rate_limit import rate_limit
+from app.routers.photos import (
+    MAX_IMAGE_BYTES,
+    parse_image_durations,
+    parse_image_order,
+    process_photos,
+    validate_image_settings,
+    validate_image_upload_file,
+)
 from app.routers.video import (
     _effect_overlay,
     _font_path_or_400,
@@ -38,6 +48,7 @@ from app.routers.video import (
 )
 from app.services.audio_processor import _media_tools_available
 from app.services.captions_processor import DEFAULT_ASPECT_RATIO, SAFE_ZONES
+from app.services.image_video_processor import DEFAULT_IMAGE_DURATION_SEC, DEFAULT_MOTION
 from app.services.job_context import JobCancelled, JobContext, reset_job_context, set_job_context
 from app.services.user_store import verify_access_token
 from app.services.upload_validation import copy_upload_capped
@@ -113,10 +124,27 @@ async def _materialize_clips(job_id: str, clips: List[UploadFile]) -> tuple[Path
     return work, specs
 
 
-def _open_upload(spec: tuple[str, str]):
-    from fastapi import UploadFile
+async def _materialize_images(
+    job_id: str, images: List[UploadFile], order: list[int], content_types: list[str]
+) -> tuple[Path, list[tuple[str, str, str]]]:
+    """Save images in the user's chosen order, validating before the job starts."""
+    work = TEMP_AUDIO_DIR / "video_jobs" / f"{job_id}_input"
+    work.mkdir(parents=True, exist_ok=True)
+    specs: list[tuple[str, str, str]] = []
+    for position, index in enumerate(order):
+        up = images[index]
+        name = Path(up.filename or f"image_{position}.png").name
+        dest = work / f"image_{position}_{name}"
+        _, prefix = copy_upload_capped(up, dest, max_bytes=MAX_IMAGE_BYTES)
+        validate_image_upload_file(name, content_types[index], prefix)
+        specs.append((name, str(dest), content_types[index] or ""))
+    return work, specs
 
-    return UploadFile(filename=spec[0], file=open(spec[1], "rb"))
+
+def _open_upload(spec: tuple[str, ...]):
+    content_type = spec[2] if len(spec) > 2 else ""
+    headers = Headers({"content-type": content_type}) if content_type else None
+    return UploadFile(filename=spec[0], file=open(spec[1], "rb"), headers=headers)
 
 
 def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
@@ -125,7 +153,7 @@ def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dic
     async def _call():
         handles: list[Any] = []
         try:
-            clips = [_open_upload(s) for s in specs["clips"]]
+            clips = [_open_upload(s) for s in specs.get("clips", [])]
             handles.extend(c.file for c in clips)
             audio = _open_upload(specs["audio"]) if specs.get("audio") else None
             if audio:
@@ -133,6 +161,10 @@ def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dic
             overlay = _open_upload(specs["overlay"]) if specs.get("overlay") else None
             if overlay:
                 handles.append(overlay.file)
+            images = [_open_upload(s) for s in specs.get("images", [])]
+            handles.extend(image.file for image in images)
+            if kind == "photos":
+                return await process_photos(images=images, **params)
             if kind == "process":
                 return await process_video(clips=clips, audio=audio, overlay_image=overlay, **params)
             if kind == "batch":
@@ -471,6 +503,77 @@ async def submit_finalize(
         return work, {"clips": [], "audio": audio_spec, "overlay": overlay_spec}, params
 
     return await _submit(request, "finalize", prepare, _owner(request))
+
+
+@router.post("/photos")
+async def submit_photos(
+    request: Request,
+    images: List[UploadFile] = File(...),
+    image_order: Optional[str] = Form(None),
+    durations: Optional[str] = Form(None),
+    duration_sec: float = Form(DEFAULT_IMAGE_DURATION_SEC),
+    motion: str = Form(DEFAULT_MOTION),
+    aspect_ratio: str = Form(DEFAULT_ASPECT_RATIO),
+    audio: Optional[UploadFile] = File(None),
+    audio_r2_key: Optional[str] = Form(None),
+    topic: str = Form("Untitled"),
+    language: str = Form("en"),
+    transition: str = Form(DEFAULT_TRANSITION),
+    transition_duration_sec: float = Form(DEFAULT_TRANSITION_DURATION_SEC),
+    transitions: Optional[str] = Form(None),
+    transition_sfx: str = Form(DEFAULT_SFX),
+    transition_sfx_level: int = Form(DEFAULT_SFX_LEVEL),
+    overlay: str = Form(DEFAULT_EFFECT_OVERLAY),
+    upscale_2k: bool = Form(False),
+    preview: bool = Form(False),
+    loudnorm: bool = Form(False),
+):
+    if not _media_tools_available():
+        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+    motion_name, duration, gaps, sfx, sfx_level, overlay_fx = validate_image_settings(
+        count=len(images),
+        aspect_ratio=aspect_ratio,
+        motion=motion,
+        duration_sec=duration_sec,
+        transition=transition,
+        transition_duration_sec=transition_duration_sec,
+        transitions=transitions,
+        transition_sfx=transition_sfx,
+        transition_sfx_level=transition_sfx_level,
+        overlay=overlay,
+    )
+    try:
+        order = parse_image_order(image_order, len(images))
+        image_durations = parse_image_durations(durations, len(images), duration)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    async def prepare(job_id: str):
+        work, image_specs = await _materialize_images(
+            job_id, images, order, [image.content_type for image in images]
+        )
+        _, audio_spec = await _materialize(job_id, audio, prefix="audio")
+        params = dict(
+            durations=json.dumps(image_durations),
+            duration_sec=duration,
+            motion=motion_name,
+            aspect_ratio=aspect_ratio,
+            audio_r2_key=audio_r2_key,
+            topic=topic,
+            language=language,
+            transition=transition,
+            transition_duration_sec=transition_duration_sec,
+            transitions=json.dumps(gaps),
+            transition_sfx=sfx,
+            transition_sfx_level=sfx_level,
+            overlay=overlay_fx,
+            upscale_2k=upscale_2k,
+            preview=preview,
+            loudnorm=loudnorm,
+        )
+        return work, {"images": image_specs, "audio": audio_spec, "overlay": None}, params
+
+    return await _submit(request, "photos", prepare, _owner(request))
 
 
 def _accepted(job) -> JSONResponse:

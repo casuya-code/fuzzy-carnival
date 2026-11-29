@@ -636,6 +636,71 @@ export interface VideoProcessResult {
   overlay_opacity?: number;
 }
 
+export interface PhotoProcessResult extends VideoProcessResult {
+  images_processed?: number;
+  motion?: string;
+}
+
+/** Render ordered pictures into an MP4 slideshow/animation. */
+export async function processPhotos(payload: {
+  images: File[];
+  image_order?: number[];
+  durations?: number[];
+  duration_sec?: number;
+  motion?: string;
+  aspect_ratio: string;
+  audio?: File | null;
+  audio_r2_key?: string | null;
+  topic?: string;
+  language?: string;
+  transition?: string;
+  transition_duration_sec?: number;
+  transitions?: string[];
+  transition_sfx?: string;
+  transition_sfx_level?: number;
+  overlay?: string;
+  upscale_2k?: boolean;
+  preview?: boolean;
+  loudnorm?: boolean;
+}): Promise<PhotoProcessResult> {
+  const fd = new FormData();
+  payload.images.forEach((image) => fd.append("images", image, image.name));
+  if (payload.image_order) fd.append("image_order", JSON.stringify(payload.image_order));
+  if (payload.durations) fd.append("durations", JSON.stringify(payload.durations));
+  if (payload.duration_sec != null) fd.append("duration_sec", String(payload.duration_sec));
+  if (payload.motion) fd.append("motion", payload.motion);
+  fd.append("aspect_ratio", payload.aspect_ratio);
+  if (payload.audio) fd.append("audio", payload.audio, payload.audio.name);
+  if (payload.audio_r2_key) fd.append("audio_r2_key", payload.audio_r2_key);
+  if (payload.topic) fd.append("topic", payload.topic);
+  if (payload.language) fd.append("language", payload.language);
+  if (payload.transition) fd.append("transition", payload.transition);
+  if (payload.transition_duration_sec != null) {
+    fd.append("transition_duration_sec", String(payload.transition_duration_sec));
+  }
+  if (payload.transitions) fd.append("transitions", JSON.stringify(payload.transitions));
+  if (payload.transition_sfx) fd.append("transition_sfx", payload.transition_sfx);
+  if (payload.transition_sfx_level != null) {
+    fd.append("transition_sfx_level", String(payload.transition_sfx_level));
+  }
+  if (payload.overlay) fd.append("overlay", payload.overlay);
+  if (payload.upscale_2k != null) fd.append("upscale_2k", String(payload.upscale_2k));
+  if (payload.preview) fd.append("preview", "true");
+  if (payload.loudnorm != null) fd.append("loudnorm", String(payload.loudnorm));
+  return measured("video.render", { kind: "photos" }, async () => {
+    const res = await fetch(`${API_BASE}/api/v1/photos/process`, {
+      method: "POST",
+      body: fd,
+      headers: backendAuthHeaders(),
+    });
+    if (!res.ok) {
+      const detail = extractDetail(await res.text());
+      throw new Error(detail || `Photo video render failed (${res.status})`);
+    }
+    return res.json();
+  });
+}
+
 export interface VideoBatchResult {
   video_r2_key: string;
   video_url: string;
@@ -873,7 +938,9 @@ function formDataFrom(payload: Record<string, unknown>): FormData {
     if (value instanceof File) {
       fd.append(key, value, value.name);
     } else if (Array.isArray(value)) {
-      if (key === "clips") value.forEach((f) => fd.append(key, f as File, (f as File).name));
+      if (key === "clips" || key === "images") {
+        value.forEach((f) => fd.append(key, f as File, (f as File).name));
+      }
       else fd.append(key, JSON.stringify(value));
     } else if (typeof value === "object") {
       fd.append(key, JSON.stringify(value));
@@ -903,7 +970,7 @@ type JobRequestOptions = { signal?: AbortSignal };
 
 /** Submit a render as a background job. Payload matches the sync API payloads. */
 export function submitVideoJob(
-  kind: "process" | "batch" | "finalize",
+  kind: "process" | "batch" | "finalize" | "photos",
   payload: Record<string, unknown>,
 ): Promise<VideoJobAccepted> {
   return measured("video.job.submit", { kind }, async () => {

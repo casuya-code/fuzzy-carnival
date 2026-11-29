@@ -1,0 +1,146 @@
+"""Turn ordered still images into uniform video clips for photo animations.
+
+Each image becomes a short MP4 clip with an optional Ken Burns style motion.
+The existing video stitcher then joins those clips with transitions, so photo
+exports get every transition/caption/audio path the video editor already has.
+"""
+
+from __future__ import annotations
+
+from app.config import (
+    SOCIAL_AUDIO_BITRATE,
+    SOCIAL_AUDIO_RATE,
+    SOCIAL_BUFSIZE,
+    SOCIAL_MAXRATE,
+    SOCIAL_VIDEO_CRF,
+    SOCIAL_VIDEO_PRESET,
+)
+from app.services.job_context import check_cancelled, run_ffmpeg
+from app.services.media_math import DEFAULT_ASPECT_RATIO, SAFE_ZONES
+from app.services.video_processor import preview_dims
+
+DEFAULT_IMAGE_DURATION_SEC = 3.0
+MIN_IMAGE_DURATION_SEC = 0.5
+MAX_IMAGE_DURATION_SEC = 20.0
+
+DEFAULT_MOTION = "zoom-in"
+MOTION_MODES = ("none", "zoom-in", "zoom-out", "pan-left", "pan-right")
+
+__all__ = [
+    "DEFAULT_IMAGE_DURATION_SEC",
+    "MIN_IMAGE_DURATION_SEC",
+    "MAX_IMAGE_DURATION_SEC",
+    "DEFAULT_MOTION",
+    "MOTION_MODES",
+    "normalize_motion",
+    "normalize_image_duration",
+    "image_to_video_clip",
+]
+
+
+def normalize_motion(value: str | None) -> str:
+    """Validate and canonicalize a motion mode."""
+    mode = str(value or DEFAULT_MOTION).strip().lower()
+    if mode not in MOTION_MODES:
+        allowed = ", ".join(MOTION_MODES)
+        raise ValueError(f"Unsupported motion '{value}'. Choose one of: {allowed}")
+    return mode
+
+
+def normalize_image_duration(value: object) -> float:
+    """Clamp a still-image duration to the supported range."""
+    try:
+        seconds = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Image duration must be a number") from exc
+    if seconds != seconds or seconds in (float("inf"), float("-inf")):
+        raise ValueError("Image duration must be a finite number")
+    return max(MIN_IMAGE_DURATION_SEC, min(seconds, MAX_IMAGE_DURATION_SEC))
+
+
+def _motion_filter(mode: str, frames: int, target_w: int, target_h: int, fps: int) -> str:
+    """Build the zoompan filter for one still image."""
+    progress = f"on/{max(1, frames - 1)}"
+    if mode == "zoom-in":
+        z, x, y = f"1+0.12*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    elif mode == "zoom-out":
+        z, x, y = f"1.12-0.12*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    elif mode == "pan-left":
+        z, x, y = "1.10", f"(iw-iw/zoom)*(1-{progress})", "ih/2-(ih/zoom/2)"
+    elif mode == "pan-right":
+        z, x, y = "1.10", f"(iw-iw/zoom)*{progress}", "ih/2-(ih/zoom/2)"
+    else:
+        z, x, y = "1", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    return (
+        f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+        f"crop={target_w}:{target_h},"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:"
+        f"s={target_w}x{target_h}:fps={fps}"
+    )
+
+
+def image_to_video_clip(
+    input_path: str,
+    output_path: str,
+    duration_sec: float = DEFAULT_IMAGE_DURATION_SEC,
+    aspect_ratio: str = DEFAULT_ASPECT_RATIO,
+    motion: str = DEFAULT_MOTION,
+    fps: int = 30,
+    preview: bool = False,
+    silent_audio: bool = False,
+) -> str:
+    """Render one image into a uniform silent (or silent-audio) MP4 clip.
+
+    ``silent_audio`` adds a real silent audio stream so the standard clip-audio
+    stitcher can join photo clips without a unified audio track.
+    """
+    check_cancelled()
+    duration = normalize_image_duration(duration_sec)
+    mode = normalize_motion(motion)
+    fps = max(1, min(int(fps), 60))
+    zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
+    target_w, target_h = preview_dims(aspect_ratio) if preview else (zone["w"], zone["h"])
+    frames = max(2, int(round(duration * fps)))
+
+    vf_filter = (
+        f"{_motion_filter(mode, frames, target_w, target_h, fps)},format=yuv420p"
+    )
+    cmd = [
+        "ffmpeg", "-nostdin", "-y",
+        "-loop", "1", "-framerate", str(fps), "-i", input_path,
+    ]
+    if silent_audio:
+        cmd += [
+            "-f", "lavfi", "-t", f"{duration:.3f}",
+            "-i", f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
+        ]
+    cmd += [
+        "-t", f"{duration:.3f}",
+        "-vf", vf_filter,
+        "-map", "0:v:0",
+    ]
+    if silent_audio:
+        cmd += [
+            "-map", "1:a:0",
+            "-c:a", "aac",
+            "-b:a", SOCIAL_AUDIO_BITRATE,
+            "-ar", str(SOCIAL_AUDIO_RATE),
+        ]
+    else:
+        cmd += ["-an"]
+
+    cmd += [
+        "-c:v", "libx264",
+        "-preset", "ultrafast" if preview else SOCIAL_VIDEO_PRESET,
+        "-crf", "28" if preview else str(SOCIAL_VIDEO_CRF),
+        "-maxrate", SOCIAL_MAXRATE,
+        "-bufsize", SOCIAL_BUFSIZE,
+        "-pix_fmt", "yuv420p",
+        "-colorspace", "bt709",
+        "-color_primaries", "bt709",
+        "-color_trc", "bt709",
+        "-movflags", "+faststart",
+        output_path,
+    ]
+    run_ffmpeg(cmd)
+    return output_path

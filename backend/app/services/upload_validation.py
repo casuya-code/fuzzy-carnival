@@ -18,6 +18,31 @@ FONT_MAX_BYTES = 5 * 1024 * 1024
 _COPY_CHUNK = 1024 * 1024
 
 
+def sniff_image_type(data: bytes) -> str | None:
+    """Identify supported still-image containers from their magic bytes."""
+    if not data:
+        return None
+    head = data[:16]
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def validate_image_upload(filename: str, content_type: str | None, data: bytes) -> None:
+    """Accept only PNG/JPEG/WebP whose bytes match the file extension."""
+    ext = Path(filename or "").suffix.lower().lstrip(".")
+    sniff = sniff_image_type(data)
+    if sniff is None:
+        raise ValueError("Uploaded file does not look like a PNG, JPG or WebP image")
+    if ext == sniff or (ext == "jpg" and sniff == "jpeg"):
+        return
+    raise ValueError("Uploaded image type does not match its content")
+
+
 AUDIO_MAGIC = {
     "wav": [b"RIFF"],
     "mp3": [b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"],

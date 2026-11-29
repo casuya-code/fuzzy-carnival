@@ -144,7 +144,13 @@ export function addVideoHistory(item: VideoHistoryItem): VideoHistoryItem[] {
 
 // ---------- Unified deliverable history (videos, captions, thumbnails, packages) ----------
 
-export type DeliverableKind = "trimmed" | "captioned" | "thumbnail" | "package" | "preset";
+export type DeliverableKind =
+  | "trimmed"
+  | "animation"
+  | "captioned"
+  | "thumbnail"
+  | "package"
+  | "preset";
 
 export interface DeliverableItem {
   id: string;

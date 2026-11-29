@@ -29,6 +29,7 @@ from app.routers import (
     captions,
     observability,
     packaging,
+    photos,
     storage,
     synthesize,
     text,
@@ -136,6 +137,7 @@ app.include_router(storage.router)
 app.include_router(text.router)
 app.include_router(video.router)
 app.include_router(video_jobs.router)
+app.include_router(photos.router)
 app.include_router(captions.router)
 app.include_router(packaging.router)
 app.include_router(timeline.router)
