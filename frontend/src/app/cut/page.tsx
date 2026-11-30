@@ -511,7 +511,7 @@ function CutInner() {
         </div>
       </section>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <button
           type="button"
           disabled={!canSubmit}
