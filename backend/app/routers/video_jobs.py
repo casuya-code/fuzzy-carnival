@@ -47,7 +47,13 @@ from app.routers.video import (
     process_video_batch,
 )
 from app.services.audio_processor import _media_tools_available
-from app.services.captions_processor import DEFAULT_ASPECT_RATIO, SAFE_ZONES
+from app.services.captions_processor import (
+    DEFAULT_ASPECT_RATIO,
+    SAFE_ZONES,
+    normalize_hook_duration,
+    normalize_hook_position,
+    normalize_hook_text,
+)
 from app.services.image_video_processor import DEFAULT_IMAGE_DURATION_SEC, DEFAULT_MOTION
 from app.services.job_context import JobCancelled, JobContext, reset_job_context, set_job_context
 from app.services.user_store import verify_access_token
@@ -235,6 +241,17 @@ def _validate_common(
     _font_path_or_400(font_path)
 
 
+def _hook_settings(raw: str | None, duration: object, position: str | None):
+    try:
+        return (
+            normalize_hook_text(raw),
+            normalize_hook_duration(duration),
+            normalize_hook_position(position),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def _spawn(job_id: str, kind: str, work: Path, specs: dict[str, Any], params: dict[str, Any]) -> None:
     """Keep a strong task reference and discard it when done (H32)."""
     task = asyncio.create_task(_execute(job_id, kind, work, specs, params))
@@ -318,6 +335,9 @@ async def submit_process(
     lower_third: Optional[str] = Form(None),
     lower_third_duration_sec: float = Form(5.0),
     font_path: Optional[str] = Form(None),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
 ):
     if not _media_tools_available():
         raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
@@ -331,6 +351,7 @@ async def submit_process(
     _overlay_settings(overlay_position, overlay_size, overlay_opacity)
     _effect_overlay(overlay)
     _text_style_or_400(caption_style)
+    _hook_settings(hook_text, hook_duration_sec, hook_position)
 
     async def prepare(job_id: str):
         work, clip_specs = await _materialize_clips(job_id, clips)
@@ -369,6 +390,9 @@ async def submit_process(
             lower_third=lower_third,
             lower_third_duration_sec=lower_third_duration_sec,
             font_path=font_path,
+            hook_text=hook_text,
+            hook_duration_sec=hook_duration_sec,
+            hook_position=hook_position,
         )
         return work, {"clips": clip_specs, "audio": audio_spec, "overlay": overlay_spec}, params
 
@@ -452,6 +476,9 @@ async def submit_finalize(
     lower_third: Optional[str] = Form(None),
     lower_third_duration_sec: float = Form(5.0),
     font_path: Optional[str] = Form(None),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
 ):
     if not _media_tools_available():
         raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
@@ -468,6 +495,7 @@ async def submit_finalize(
     _overlay_settings(overlay_position, overlay_size, overlay_opacity)
     _effect_overlay(overlay)
     _text_style_or_400(caption_style)
+    _hook_settings(hook_text, hook_duration_sec, hook_position)
 
     async def prepare(job_id: str):
         work, _ = await _materialize_clips(job_id, [])
@@ -499,6 +527,9 @@ async def submit_finalize(
             lower_third=lower_third,
             lower_third_duration_sec=lower_third_duration_sec,
             font_path=font_path,
+            hook_text=hook_text,
+            hook_duration_sec=hook_duration_sec,
+            hook_position=hook_position,
         )
         return work, {"clips": [], "audio": audio_spec, "overlay": overlay_spec}, params
 
@@ -527,6 +558,10 @@ async def submit_photos(
     upscale_2k: bool = Form(False),
     preview: bool = Form(False),
     loudnorm: bool = Form(False),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
+    text_style: Optional[str] = Form(None),
 ):
     if not _media_tools_available():
         raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
@@ -545,6 +580,9 @@ async def submit_photos(
     try:
         order = parse_image_order(image_order, len(images))
         image_durations = parse_image_durations(durations, len(images), duration)
+        hook, hook_duration, hook_pos = _hook_settings(
+            hook_text, hook_duration_sec, hook_position
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -570,6 +608,10 @@ async def submit_photos(
             upscale_2k=upscale_2k,
             preview=preview,
             loudnorm=loudnorm,
+            hook_text=hook,
+            hook_duration_sec=hook_duration,
+            hook_position=hook_pos,
+            text_style=text_style,
         )
         return work, {"images": image_specs, "audio": audio_spec, "overlay": None}, params
 

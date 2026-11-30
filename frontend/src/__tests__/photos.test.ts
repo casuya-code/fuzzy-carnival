@@ -86,6 +86,9 @@ describe("photo render transport", () => {
       transition: "fade",
       transitions: ["fade"],
       loudnorm: false,
+      hook_text: "STOP SCROLLING",
+      hook_duration_sec: 4,
+      hook_position: "bottom",
     });
 
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes("/photos/process"));
@@ -100,6 +103,9 @@ describe("photo render transport", () => {
     expect(body.get("aspect_ratio")).toBe("1:1");
     expect(JSON.parse(String(body.get("transitions")))).toEqual(["fade"]);
     expect(body.get("loudnorm")).toBe("false");
+    expect(body.get("hook_text")).toBe("STOP SCROLLING");
+    expect(body.get("hook_duration_sec")).toBe("4");
+    expect(body.get("hook_position")).toBe("bottom");
     expect(body.get("audio")).toBeNull();
   });
 
@@ -114,6 +120,9 @@ describe("photo render transport", () => {
       durations: [3],
       motion: "zoom-out",
       aspect_ratio: "9:16",
+      hook_text: "FIRST LOOK",
+      hook_duration_sec: 5,
+      hook_position: "middle",
     });
 
     expect(accepted.job_id).toBe("p1");
@@ -123,5 +132,8 @@ describe("photo render transport", () => {
     expect(body.getAll("images")).toHaveLength(1);
     expect(JSON.parse(String(body.get("durations")))).toEqual([3]);
     expect(body.get("motion")).toBe("zoom-out");
+    expect(body.get("hook_text")).toBe("FIRST LOOK");
+    expect(body.get("hook_duration_sec")).toBe("5");
+    expect(body.get("hook_position")).toBe("middle");
   });
 });

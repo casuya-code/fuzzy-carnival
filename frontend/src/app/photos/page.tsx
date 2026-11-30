@@ -2,9 +2,11 @@
 
 import RequireAuth from "@/components/RequireAuth";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 
+import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
 import InfoTip from "@/components/InfoTip";
 import PlatformAspectPicker from "@/components/PlatformAspectPicker";
 import ProgressBar from "@/components/ProgressBar";
@@ -42,6 +44,19 @@ import {
   totalPhotoDuration,
   type MotionMode,
 } from "@/lib/photosToVideo";
+import {
+  DEFAULT_TEXT_STYLE,
+  loadBrandFont,
+  loadTextStyle,
+  resolveTextStyle,
+  saveTextStyle,
+  type TextStyle,
+} from "@/lib/textStyles";
+
+const TextStylePicker = dynamic(() => import("@/components/TextStylePicker"), {
+  ssr: false,
+  loading: () => <p className="text-xs text-gray-500">Loading text styles…</p>,
+});
 
 type AudioMode = "none" | "upload" | "history";
 
@@ -67,6 +82,11 @@ function PhotosPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhotoProcessResult | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [hookText, setHookText] = useState("");
+  const [hookDuration, setHookDuration] = useState(3);
+  const [hookPosition, setHookPosition] = useState<HookPosition>("top");
+  const [textStyle, setTextStyle] = useState<TextStyle>({ ...DEFAULT_TEXT_STYLE });
+  const [styleReady, setStyleReady] = useState(false);
 
   const urls = useRef(createObjectUrlRegistry()).current;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -74,7 +94,15 @@ function PhotosPageInner() {
 
   useEffect(() => {
     setAudioHistory(loadSpeechHistory());
+    const brandFontName = loadBrandFont()?.font_name;
+    setTextStyle(resolveTextStyle(loadTextStyle(), brandFontName ? [brandFontName] : []));
+    setStyleReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!styleReady) return;
+    saveTextStyle(textStyle);
+  }, [textStyle, styleReady]);
 
   useEffect(() => () => urls.revokeAll(), [urls]);
 
@@ -136,6 +164,14 @@ function PhotosPageInner() {
 
   const reversePhotos = () => {
     setPhotos((previous) => [...previous].reverse());
+  };
+
+  // One-click Facebook Reels setup: vertical full-quality output plus a hook.
+  const applyReelsPreset = () => {
+    setAspectRatio("9:16");
+    setMotion("zoom-in");
+    setQuickPreview(false);
+    setHookText((current) => (current.trim() ? current : "STOP SCROLLING — WATCH THIS"));
   };
 
   const sortPhotosByName = () => {
@@ -211,6 +247,10 @@ function PhotosPageInner() {
       loudnorm: loudnorm && audioMode !== "none",
       audio: audioMode === "upload" ? audioFile : null,
       audio_r2_key: audioMode === "history" ? selectedAudio?.audio_r2_key : null,
+      hook_text: hookText.trim(),
+      hook_duration_sec: hookDuration,
+      hook_position: hookPosition,
+      text_style: textStyle,
     };
 
     setProcessing(true);
@@ -255,6 +295,9 @@ function PhotosPageInner() {
           transition,
           transition_duration_sec: transitionDuration,
           preview: quickPreview,
+          hook_text: hookText.trim(),
+          hook_duration_sec: hookDuration,
+          hook_position: hookPosition,
         },
       });
     } catch (e: any) {
@@ -485,6 +528,18 @@ function PhotosPageInner() {
                 Shape
               </div>
               <PlatformAspectPicker value={aspectRatio} onChange={setAspectRatio} />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={applyReelsPreset}
+                  className="rounded-md border border-purple-300 bg-purple-50 px-2.5 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100"
+                >
+                  ▶ Facebook Reels setup
+                </button>
+                <span className="text-[11px] text-gray-400">
+                  Vertical 1080×1920, full quality, opening hook ready to edit.
+                </span>
+              </div>
             </div>
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
@@ -659,6 +714,26 @@ function PhotosPageInner() {
                   ? "Video length follows your pictures."
                   : "Video loops to match the audio length."}
               </p>
+            </div>
+
+            <div className="space-y-2">
+              <HookTextEditor
+                text={hookText}
+                duration={hookDuration}
+                position={hookPosition}
+                onTextChange={setHookText}
+                onDurationChange={setHookDuration}
+                onPositionChange={setHookPosition}
+              />
+              <div className="rounded-lg border p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">
+                    Hook typography
+                  </span>
+                  <InfoTip text="The hook uses the shared caption style. Open this to change font, colour and placement." label="Hook style" />
+                </div>
+                <TextStylePicker value={textStyle} onChange={setTextStyle} defaultOpen={false} />
+              </div>
             </div>
 
             <div className="rounded-lg border p-3">

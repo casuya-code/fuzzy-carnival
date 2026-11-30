@@ -17,6 +17,8 @@ const TextStylePicker = dynamic(() => import("@/components/TextStylePicker"), {
 
 });
 
+import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
+
 import InfoTip from "@/components/InfoTip";
 
 import PlatformAspectPicker from "@/components/PlatformAspectPicker";
@@ -215,6 +217,12 @@ function AnimatedCaptionsPageInner() {
 
   const [lowerThirdDuration, setLowerThirdDuration] = useState(5);
 
+  const [hookText, setHookText] = useState("");
+
+  const [hookDuration, setHookDuration] = useState(3);
+
+  const [hookPosition, setHookPosition] = useState<HookPosition>("top");
+
 
 
   const [preview, setPreview] = useState<CaptionPreview | null>(null);
@@ -400,6 +408,12 @@ function AnimatedCaptionsPageInner() {
 
     if (typeof s.lower_third_duration_sec === "number") setLowerThirdDuration(s.lower_third_duration_sec);
 
+    if (typeof s.hook_text === "string") setHookText(s.hook_text);
+
+    if (typeof s.hook_duration_sec === "number") setHookDuration(s.hook_duration_sec);
+
+    if (s.hook_position === "top" || s.hook_position === "middle" || s.hook_position === "bottom") setHookPosition(s.hook_position);
+
     if (typeof s.topic === "string") setTopic(s.topic);
 
     if (s.language === "en" || s.language === "sw") setLanguage(s.language);
@@ -584,7 +598,7 @@ function AnimatedCaptionsPageInner() {
 
     setPreview(null);
 
-    if (!scriptText.trim() && !hasLowerThird(lowerThird)) { setPreviewError("Write a script or fill a lower third first."); return; }
+    if (!scriptText.trim() && !hasLowerThird(lowerThird) && !hookText.trim()) { setPreviewError("Write a script, fill a lower third, or add a hook first."); return; }
 
     if (effectiveVoiceDuration <= 0) { setPreviewError("Select a video/audio with a known duration (or set voice duration manually)."); return; }
 
@@ -607,6 +621,12 @@ function AnimatedCaptionsPageInner() {
         lower_third: lowerThird,
 
         lower_third_duration_sec: lowerThirdDuration,
+
+        hook_text: hookText.trim(),
+
+        hook_duration_sec: hookDuration,
+
+        hook_position: hookPosition,
 
       });
 
@@ -632,7 +652,7 @@ function AnimatedCaptionsPageInner() {
 
     if (!sourceReady) { setError("Choose a video source (device / history / fresh clips)."); return; }
 
-    if (!scriptText.trim() && !hasLowerThird(lowerThird)) { setError("Write a script or fill a lower third first."); return; }
+    if (!scriptText.trim() && !hasLowerThird(lowerThird) && !hookText.trim()) { setError("Write a script, fill a lower third, or add a hook first."); return; }
 
 
 
@@ -678,6 +698,12 @@ function AnimatedCaptionsPageInner() {
 
           lower_third_duration_sec: lowerThirdDuration,
 
+          hook_text: hookText.trim(),
+
+          hook_duration_sec: hookDuration,
+
+          hook_position: hookPosition,
+
           font_path: loadBrandFont()?.font_path,
 
         });
@@ -715,6 +741,12 @@ function AnimatedCaptionsPageInner() {
           lower_third: lowerThird,
 
           lower_third_duration_sec: lowerThirdDuration,
+
+          hook_text: hookText.trim(),
+
+          hook_duration_sec: hookDuration,
+
+          hook_position: hookPosition,
 
           font_path: loadBrandFont()?.font_path,
 
@@ -767,6 +799,12 @@ function AnimatedCaptionsPageInner() {
           voice_duration_seconds: data.voice_duration_seconds,
 
           intro_delay_sec: data.intro_delay_sec,
+
+          hook_text: hookText.trim(),
+
+          hook_duration_sec: hookDuration,
+
+          hook_position: hookPosition,
 
         },
 
@@ -821,6 +859,12 @@ function AnimatedCaptionsPageInner() {
           trim_end_sec: trimEndSec,
 
           lower_third_duration_sec: lowerThirdDuration,
+
+          hook_text: hookText,
+
+          hook_duration_sec: hookDuration,
+
+          hook_position: hookPosition,
 
           text_style: textStyle,
 
@@ -1258,7 +1302,7 @@ function AnimatedCaptionsPageInner() {
 
             <div className="flex items-center justify-between gap-2 border-b pb-2">
 
-              <h2 className="text-base sm:text-lg font-semibold">③ Text &amp; lower third</h2>
+              <h2 className="text-base sm:text-lg font-semibold">③ Hook, text &amp; lower third</h2>
 
               <span className="text-[11px] font-mono text-gray-400">
 
@@ -1271,6 +1315,15 @@ function AnimatedCaptionsPageInner() {
             <TextStylePicker value={textStyle} onChange={setTextStyle} />
 
 
+
+            <HookTextEditor
+              text={hookText}
+              duration={hookDuration}
+              position={hookPosition}
+              onTextChange={setHookText}
+              onDurationChange={setHookDuration}
+              onPositionChange={setHookPosition}
+            />
 
             <div className="rounded-lg border p-3 space-y-2">
 

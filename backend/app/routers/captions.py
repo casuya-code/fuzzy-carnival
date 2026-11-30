@@ -26,6 +26,9 @@ from app.services.captions_processor import (
     chunk_count,
     format_ass_time,
     generate_word_by_word_ass,
+    normalize_hook_duration,
+    normalize_hook_position,
+    normalize_hook_text,
     time_words,
 )
 from app.services.r2_storage import download_reference, upload_output
@@ -58,6 +61,9 @@ class CaptionPreviewRequest(BaseModel):
     caption_style: Optional[dict] = None
     lower_third: Optional[dict] = None
     lower_third_duration_sec: float = Field(5.0, ge=1, le=15)
+    hook_text: str = Field("", max_length=120)
+    hook_duration_sec: float = Field(3.0, ge=1, le=15)
+    hook_position: str = Field("top")
 
 
 def _text_style_or_400(raw):
@@ -81,15 +87,31 @@ def _font_path_or_400(raw):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _hook_or_400(raw: str | None, duration: object, position: str | None):
+    try:
+        return (
+            normalize_hook_text(raw),
+            normalize_hook_duration(duration),
+            normalize_hook_position(position),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.post("/captions/preview")
 def captions_preview(payload: CaptionPreviewRequest):
     """Preview word timings + sample ASS dialogue without rendering a video."""
     _validate_aspect(payload.aspect_ratio)
     style = _text_style_or_400(payload.caption_style)
     lower = _lower_third_or_400(payload.lower_third)
+    hook, hook_duration, hook_pos = _hook_or_400(
+        payload.hook_text, payload.hook_duration_sec, payload.hook_position
+    )
     zone = SAFE_ZONES[payload.aspect_ratio]
     timings = time_words(payload.script_text, payload.voice_duration, payload.intro_delay_sec)
     sample_lines = []
+    if hook:
+        sample_lines.append(f"HOOK 0.00 → {hook_duration:.2f}  {hook}")
     for tw in timings[: 3 * payload.words_per_chunk]:
         sample_lines.append(
             f"{format_ass_time(tw['start'])} → {format_ass_time(tw['end'])}  {tw['word'].upper()}"
@@ -102,6 +124,9 @@ def captions_preview(payload: CaptionPreviewRequest):
         "style": style_summary(style, zone),
         "lower_third": lower,
         "lower_third_duration_sec": payload.lower_third_duration_sec,
+        "hook_text": hook,
+        "hook_duration_sec": hook_duration,
+        "hook_position": hook_pos,
         "intro_delay_sec": payload.intro_delay_sec,
         "voice_duration": payload.voice_duration,
     }
@@ -125,6 +150,9 @@ async def captions_burn(
     lower_third: Optional[str] = Form(None),
     lower_third_duration_sec: float = Form(5.0),
     font_path: Optional[str] = Form(None),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
 ):
     """Generate a word-by-word ASS file and burn it onto an existing video.
 
@@ -138,9 +166,13 @@ async def captions_burn(
     style = _text_style_or_400(caption_style)
     lower = _lower_third_or_400(lower_third)
     font_path = _font_path_or_400(font_path)
+    hook, hook_duration, hook_pos = _hook_or_400(hook_text, hook_duration_sec, hook_position)
     script = script_text or ""
-    if not script.strip() and not has_lower_third(lower):
-        raise HTTPException(status_code=400, detail="script_text or a lower third is required")
+    if not script.strip() and not has_lower_third(lower) and not hook:
+        raise HTTPException(
+            status_code=400,
+            detail="script_text, a lower third or hook_text is required",
+        )
     _validate_aspect(aspect_ratio)
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
     intro = max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
@@ -186,6 +218,9 @@ async def captions_burn(
             lower_third=lower,
             lower_third_duration_sec=lower_duration,
             font_path=font_path,
+            hook_text=hook,
+            hook_duration_sec=hook_duration,
+            hook_position=hook_pos,
         )
         burn_captions_onto_video(
             video_path,
@@ -225,6 +260,9 @@ async def captions_burn(
             "caption_style": style,
             "lower_third": lower,
             "lower_third_duration_sec": lower_duration,
+            "hook_text": hook,
+            "hook_duration_sec": hook_duration,
+            "hook_position": hook_pos,
         }
     except HTTPException:
         raise

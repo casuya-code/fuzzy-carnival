@@ -538,6 +538,9 @@ export interface CaptionPreview {
   };
   lower_third?: LowerThird;
   lower_third_duration_sec?: number;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
   intro_delay_sec: number;
   voice_duration: number;
 }
@@ -551,6 +554,9 @@ export async function previewCaptions(payload: {
   caption_style?: TextStyle;
   lower_third?: LowerThird;
   lower_third_duration_sec?: number;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
 }): Promise<CaptionPreview> {
   const res = await fetch(`${API_BASE}/api/v1/captions/preview`, {
     method: "POST",
@@ -582,6 +588,9 @@ export async function burnCaptions(payload: {
   caption_style?: TextStyle;
   lower_third?: LowerThird;
   lower_third_duration_sec?: number;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
   font_path?: string | null;
 }): Promise<{
   video_r2_key?: string;
@@ -611,6 +620,11 @@ export async function burnCaptions(payload: {
   if (payload.caption_style) fd.append("caption_style", JSON.stringify(payload.caption_style));
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
   if (payload.lower_third_duration_sec != null) fd.append("lower_third_duration_sec", String(payload.lower_third_duration_sec));
+  if (payload.hook_text?.trim()) {
+    fd.append("hook_text", payload.hook_text.trim());
+    if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));
+    if (payload.hook_position) fd.append("hook_position", payload.hook_position);
+  }
   if (payload.font_path) fd.append("font_path", payload.font_path);
   const res = await fetch(`${API_BASE}/api/v1/captions/burn`, { method: "POST", body: fd, headers: backendAuthHeaders() });
   if (!res.ok) {
@@ -634,6 +648,9 @@ export interface VideoProcessResult {
   overlay_position?: string;
   overlay_size?: number;
   overlay_opacity?: number;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
 }
 
 export interface PhotoProcessResult extends VideoProcessResult {
@@ -662,6 +679,10 @@ export async function processPhotos(payload: {
   upscale_2k?: boolean;
   preview?: boolean;
   loudnorm?: boolean;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
+  text_style?: TextStyle;
 }): Promise<PhotoProcessResult> {
   const fd = new FormData();
   payload.images.forEach((image) => fd.append("images", image, image.name));
@@ -687,6 +708,12 @@ export async function processPhotos(payload: {
   if (payload.upscale_2k != null) fd.append("upscale_2k", String(payload.upscale_2k));
   if (payload.preview) fd.append("preview", "true");
   if (payload.loudnorm != null) fd.append("loudnorm", String(payload.loudnorm));
+  if (payload.hook_text?.trim()) {
+    fd.append("hook_text", payload.hook_text.trim());
+    if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));
+    if (payload.hook_position) fd.append("hook_position", payload.hook_position);
+    if (payload.text_style) fd.append("text_style", JSON.stringify(payload.text_style));
+  }
   return measured("video.render", { kind: "photos" }, async () => {
     const res = await fetch(`${API_BASE}/api/v1/photos/process`, {
       method: "POST",
@@ -787,6 +814,9 @@ export async function finalizeVideo(payload: {
   lower_third?: LowerThird;
   lower_third_duration_sec?: number;
   font_path?: string | null;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
 }): Promise<VideoProcessResult> {
   const fd = new FormData();
   fd.append("video_r2_keys", JSON.stringify(payload.video_r2_keys));
@@ -817,6 +847,11 @@ export async function finalizeVideo(payload: {
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
   if (payload.lower_third_duration_sec != null) fd.append("lower_third_duration_sec", String(payload.lower_third_duration_sec));
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.hook_text?.trim()) {
+    fd.append("hook_text", payload.hook_text.trim());
+    if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));
+    if (payload.hook_position) fd.append("hook_position", payload.hook_position);
+  }
   if (payload.preview) fd.append("preview", "true");
   return measured("video.render", { kind: "finalize" }, async () => {
     const res = await fetch(`${API_BASE}/api/v1/video/finalize`, {
@@ -862,6 +897,9 @@ export async function processVideo(payload: {
   lower_third?: LowerThird;
   lower_third_duration_sec?: number;
   font_path?: string | null;
+  hook_text?: string;
+  hook_duration_sec?: number;
+  hook_position?: "top" | "middle" | "bottom";
 }): Promise<VideoProcessResult> {
   const fd = new FormData();
   payload.clips.forEach((c) => fd.append("clips", c, c.name));
@@ -899,6 +937,11 @@ export async function processVideo(payload: {
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
   if (payload.lower_third_duration_sec != null) fd.append("lower_third_duration_sec", String(payload.lower_third_duration_sec));
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.hook_text?.trim()) {
+    fd.append("hook_text", payload.hook_text.trim());
+    if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));
+    if (payload.hook_position) fd.append("hook_position", payload.hook_position);
+  }
   if (payload.preview) fd.append("preview", "true");
   return measured("video.render", { kind: "process" }, async () => {
     const res = await fetch(`${API_BASE}/api/v1/video/process`, {

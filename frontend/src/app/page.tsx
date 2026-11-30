@@ -36,7 +36,7 @@ const tools = [
     icon: "🖼️",
     title: "Photos → Video",
     desc: "Animation from many pictures.",
-    tip: "Add as many pictures as you like, arrange them in your own order, and export an MP4 animation.",
+    tip: "Arrange many pictures, add a Reels hook, and export a full-resolution MP4 animation.",
     step: "3a",
   },
   {
@@ -44,15 +44,15 @@ const tools = [
     icon: "💬",
     title: "Captions",
     desc: "Add readable on-screen words.",
-    tip: "Put easy-to-read words on your video so people can follow along.",
+    tip: "Put readable words and a short opening hook on your video so people stop scrolling.",
     step: "4",
   },
   {
     href: "/publish-package",
     icon: "📦",
     title: "Publish",
-    desc: "Thumbnail + Shorts, ready to post.",
-    tip: "Create a thumbnail and short clips so your video is ready to share.",
+    desc: "Thumbnail + Reels / Shorts, ready to post.",
+    tip: "Create a thumbnail and vertical Reels or Shorts so your video is ready to share.",
     step: "5",
   },
   {

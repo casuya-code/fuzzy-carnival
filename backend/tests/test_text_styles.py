@@ -7,7 +7,12 @@ import pytest
 
 from app.main import app
 from app.routers.captions import _lower_third_or_400, _text_style_or_400
-from app.services.captions_processor import generate_word_by_word_ass
+from app.services.captions_processor import (
+    generate_word_by_word_ass,
+    normalize_hook_duration,
+    normalize_hook_position,
+    normalize_hook_text,
+)
 from app.services.media_math import SAFE_ZONES
 from app.services.packaging_processor import _make_banner
 from app.services.text_styles import (
@@ -66,6 +71,32 @@ def test_presets_change_the_rendered_ass(preset, tmp_path):
     expected_font = round(SAFE_ZONES["9:16"]["font"] * style["font_scale"] / 100)
     assert f",{expected_font}," in text
     assert f"\\c{ass_color(style['highlight_color'])}" in text
+
+
+def test_hook_text_is_timed_escaped_and_styled(tmp_path):
+    path = tmp_path / "hook.ass"
+    generate_word_by_word_ass(
+        "", 0, str(path), intro_delay_sec=0.0,
+        aspect_ratio="9:16", caption_style=TEXT_STYLE_PRESETS["neon"],
+        hook_text=" STOP {SCROLL}\nNOW ", hook_duration_sec=99,
+        hook_position="bottom",
+    )
+    text = path.read_text(encoding="utf-8")
+    assert "Style: Hook," in text
+    assert "Dialogue: 1,0:00:00.00,0:00:15.00,Hook" in text
+    assert "STOP (SCROLL)\\NNOW" in text
+    assert "Style: ViralCap," in text
+
+
+def test_hook_values_are_normalized():
+    assert normalize_hook_text("  WATCH THIS  ") == "WATCH THIS"
+    assert normalize_hook_duration(0) == 1.0
+    assert normalize_hook_duration(99) == 15.0
+    assert normalize_hook_position(" BOTTOM ") == "bottom"
+    with pytest.raises(ValueError):
+        normalize_hook_text("x" * 121)
+    with pytest.raises(ValueError):
+        normalize_hook_position("sideways")
 
 
 def test_invalid_style_fields_fall_back_and_bad_json_is_rejected():
@@ -135,6 +166,26 @@ def test_preview_endpoint_accepts_style_and_lower_third(auth_headers):
     assert body["style"]["font_family"] == "DejaVu Sans"
     assert body["lower_third"]["speaker"] == "Amina"
     assert body["lower_third"]["location"] == ""
+
+
+def test_preview_endpoint_accepts_reels_hook(auth_headers):
+    r = client.post(
+        "/api/v1/captions/preview",
+        json={
+            "script_text": "",
+            "voice_duration": 5.0,
+            "hook_text": "WATCH THIS",
+            "hook_duration_sec": 4.0,
+            "hook_position": "middle",
+        },
+        headers=auth_headers,
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["hook_text"] == "WATCH THIS"
+    assert body["hook_duration_sec"] == 4.0
+    assert body["hook_position"] == "middle"
+    assert body["sample_lines"][0].startswith("HOOK 0.00 → 4.00")
 
 
 def test_shorts_banner_reuses_shared_style_and_labels(tmp_path):

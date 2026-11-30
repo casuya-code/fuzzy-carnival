@@ -46,7 +46,7 @@ export default function InstructionManualPage() {
           <Li><b>Edit Video</b> — trim clips, add gentle zoom, and attach your audio.</Li>
           <Li><b>Photos → Video</b> — arrange pictures in your own order and make an animation.</Li>
           <Li><b>Add Captions — on-screen words</b> <InfoTip text="Words come from your script; audio is not transcribed." label="Add Captions details" /></Li>
-          <Li><b>Ready to Post</b> — make a thumbnail and short clips from your final video.</Li>
+          <Li><b>Ready to Post</b> — make a thumbnail and Facebook Reels / Shorts clips from your final video.</Li>
           <Li><b>My Files — saved videos</b> <InfoTip text="Edited, captioned, thumbnails and packages." label="My Files details" /></Li>
         </ul>
       </Section>
@@ -90,7 +90,7 @@ export default function InstructionManualPage() {
         <ul className="space-y-1.5">
           <Li><b>Add clips:</b> upload one or more video clips.</Li>
           <Li><b>Trim ends: cut clip tails.</b> <InfoTip text="Especially useful for AI-generated clips." label="Trim ends details" /></Li>
-          <Li><b>Pick platform:</b> Shorts, Feed or YouTube sets the shape.</Li>
+          <Li><b>Pick platform:</b> Reels / Shorts, Feed or YouTube sets the shape (9:16 is 1080×1920).</Li>
           <Li><b>Transitions &amp; sounds:</b> pick a cut style and optional local SFX. <InfoTip text="Sounds are generated at each cut; no stock audio is downloaded." label="Transition sounds" /></Li>
           <Li><b>Local overlay:</b> add your own image badge. <InfoTip text="PNG, JPG or WebP. It stays local until render." label="Local overlay" /></Li>
           <Li><b>Add audio:</b> use an uploaded audio file or one from your saved speech/mix results.</Li>
@@ -105,7 +105,7 @@ export default function InstructionManualPage() {
           <Li><b>Put them in your order:</b> drag a picture card, or use the ▲ / ▼ buttons. <InfoTip text="The export follows the order shown in the list, exactly as you arranged it." label="Picture order" /></Li>
           <Li><b>Set the timing:</b> choose seconds per picture, then adjust any picture individually. <InfoTip text="Shorter times and gentle transitions make a faster slideshow; longer times suit narration." label="Picture timing" /></Li>
           <Li><b>Choose motion:</b> zoom in/out, pan left/right, or keep pictures still.</Li>
-          <Li><b>Pick a platform shape and transition.</b> Override a transition for any gap between two pictures.</Li>
+          <Li><b>Pick a platform shape and transition.</b> Use <b>Facebook Reels setup</b> for vertical full-quality output, then edit the opening hook text.</Li>
           <Li><b>Audio is optional:</b> leave it silent, upload a track, or use saved speech/mix audio. <InfoTip text="With audio, the video loops to match its length. Without audio, the video follows your picture timings." label="Photo audio" /></Li>
           <Li><b>Large sets render in the background:</b> progress is shown while you wait; sets over 12 pictures always queue. <InfoTip text="Turn on the quick preview first to check the result cheaply, then export the full quality render." label="Large batches" /></Li>
         </ul>
@@ -117,16 +117,17 @@ export default function InstructionManualPage() {
           <Li><b>Choose your video:</b> upload a video or pick one from your saved files.</Li>
           <Li><b>Script: paste the exact spoken words.</b> <InfoTip text="Load a saved script; timings are re-estimated from script and duration." label="Script details" /></Li>
           <Li><b>Adjust timing: delays, ratio, chunk size.</b> <InfoTip text="Font, colors, outline and position are fixed by the preset." label="Timing details" /></Li>
-          <Li><b>Preview first:</b> check the timing table, then create the final video with captions burned in.</Li>
+          <Li><b>Opening hook (optional):</b> type a short line, choose how long it stays and whether it sits at the top, middle or bottom. It uses the shared caption style.</Li>
+          <Li><b>Preview first:</b> check the timing table and hook line, then create the final video with captions burned in.</Li>
         </ul>
       </Section>
 
       <Section id="publish" title="Ready to Post">
-        <p>Create a thumbnail and short vertical clips from your finished video.</p>
+        <p>Create a thumbnail and 9:16 vertical clips for Facebook Reels, Instagram Reels, TikTok and YouTube Shorts from your finished video.</p>
         <ul className="space-y-1.5">
           <Li><b>Choose your final video:</b> pick from saved files or upload one.</Li>
           <Li><b>Thumbnail:</b> customize the main text and style, then preview or create it.</Li>
-          <Li><b>Short clips: vertical highlights.</b></Li>
+          <Li><b>Reels / Shorts: vertical highlights.</b> <InfoTip text="Each 1080×1920 clip gets a hook banner for its first 5 seconds." label="Reels clips" /></Li>
           <Li>Download the files you need, or save the package to <b>My Files</b>.</Li>
         </ul>
       </Section>
@@ -163,6 +164,7 @@ export default function InstructionManualPage() {
           <Li><b>Swahili clean-up</b> <InfoTip text="Numbers, dates and times become spoken Swahili; missing full stops are added so passages do not run on." label="Swahili clean-up details" /></Li>
           <Li><b>File naming</b> <InfoTip text="Saved files use your project name and a date folder so they sort logically." label="File naming details" /></Li>
           <Li><b>My Files</b> <InfoTip text="Edited videos, captions, thumbnails and publish packages in one place; speech and mixes stay in audio tools." label="My Files details" /></Li>
+          <Li><b>Facebook Reels + hook text</b> <InfoTip text="Choose the 9:16 Reels setup, add a short opening hook, and export full-resolution vertical MP4s from photos, video or captions." label="Reels and hooks" /></Li>
           <Li><b>Photos → Video</b> <InfoTip text="Arrange many pictures in your own order and export one MP4 animation with motion, transitions and optional audio." label="Photo animation" /></Li>
         </ul>
       </Section>

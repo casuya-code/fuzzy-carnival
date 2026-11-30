@@ -26,9 +26,9 @@ Cloudflare R2 storage, and a FastAPI backend.
 | Text-to-Speech | `/text-to-speech` | Clean, noise-reduced voice cloning (EN/SW), previews, variations, export |
 | Mix Audio | `/speech-and-background` | Three-layer mix (voice + ambient + music) with ducking and mastering |
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
-| Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions and optional audio |
-| Captions | `/animated-captions` | Word-by-word karaoke captions, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
-| Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Shorts → five ready-to-post files |
+| Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
+| Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
+| Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files |
 | Profile | `/profile` | View email, add optional name/phone/avatar, change password |
 | Help | `/instruction-manual` | Public, no account required |
 
@@ -158,9 +158,9 @@ copies — `.gitignore` excludes them.
 | Accounts | `POST /api/v1/auth/signup`, `/login`, `/profile`, `/change-password`, `/logout-all`, `/password-reset/request`, `/password-reset/confirm`; `GET /me`, `/stats` |
 | Speech | `POST /api/v1/synthesize`, `/normalize`, `/warm` |
 | Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx`, `/fonts/upload` |
-| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `POST /api/v1/video/jobs/process` |
-| Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio |
-| Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` |
+| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks |
+| Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio and hook text |
+| Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` — captions, lower thirds and timed hook text |
 | Packaging | `POST /api/v1/packaging/thumbnail`, `/packaging/publish` |
 | Health/static | `GET /health`, `GET /ready`, `GET /static/{outputs,audio,video,thumbs}/...`, `PUT /api/v1/local-upload/{key}` |
 
@@ -193,7 +193,7 @@ is running.
 2. Set `NEXT_PUBLIC_RAILWAY_API_URL` and the `R2_*` variables in Vercel.
 3. Add the deployed URL to backend `ALLOWED_ORIGINS` (or `CORS_ORIGIN_REGEX`).
 
-## Example workflow: Swahili narration to Shorts
+## Example workflow: Swahili narration to Facebook Reels / Shorts
 
 1. Record a clean 10–15s single-speaker reference clip (denoising is on by default).
 2. Pick **🇹🇿 Swahili** and an engine — Azure for neural narration, Msingi/MMS
@@ -201,9 +201,10 @@ is running.
 3. Type the script, generate speech, preview and save the mastered audio.
 4. In **Speech-and-Background**, add ambient/music layers and export the mix.
 5. In **Trimming & Zooming**, add clips, set trim/aspect, attach the audio, export.
-6. In **Animated Captions**, paste the exact script and burn karaoke captions.
+6. In **Animated Captions**, paste the exact script, add a short opening hook and
+   burn both into the 1080×1920 Reels-ready video.
 7. In **Publish Package**, set a 3-word hook, preview the thumbnail and publish
-   the master + thumbnail + three Shorts.
+   the master + thumbnail + three Reels / Shorts.
 
 ## Development
 

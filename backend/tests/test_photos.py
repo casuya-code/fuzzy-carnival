@@ -1,5 +1,6 @@
 """Photo-to-video rendering: command construction, ordering, and job transport."""
 
+import json
 import time
 from pathlib import Path
 
@@ -173,6 +174,40 @@ def test_process_photos_keeps_loudnorm_for_real_audio(client, fake_render, auth_
     assert all(clip["silent_audio"] is False for clip in captured["clips"])
 
 
+def test_process_photos_burns_reels_hook(client, fake_render, auth_headers, monkeypatch):
+    captured, _ = fake_render
+    headers, _ = auth_headers
+    hook_calls: list[dict] = []
+    monkeypatch.setattr(
+        photos,
+        "generate_word_by_word_ass",
+        lambda **kwargs: hook_calls.append(kwargs),
+    )
+
+    r = client.post(
+        "/api/v1/photos/process",
+        files=[_png("a.png")],
+        data={
+            "aspect_ratio": "9:16",
+            "hook_text": "STOP SCROLLING",
+            "hook_duration_sec": "4",
+            "hook_position": "bottom",
+            "text_style": json.dumps({"preset": "neon"}),
+        },
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["hook_text"] == "STOP SCROLLING"
+    assert body["hook_duration_sec"] == 4.0
+    assert body["hook_position"] == "bottom"
+    assert len(hook_calls) == 1
+    assert hook_calls[0]["hook_text"] == "STOP SCROLLING"
+    assert hook_calls[0]["hook_duration_sec"] == 4.0
+    assert hook_calls[0]["hook_position"] == "bottom"
+    assert captured["stitch"]["ass_path"] == hook_calls[0]["ass_output_path"]
+
+
 def test_process_photos_rejects_non_image_content(client, fake_render, auth_headers):
     headers, _ = auth_headers
     r = client.post(
@@ -197,6 +232,8 @@ def test_photos_job_accepts_large_ordered_batch(client, fake_render, auth_header
             "aspect_ratio": "9:16",
             "transition": "fade",
             "preview": "true",
+            "hook_text": "FIRST LOOK",
+            "hook_position": "middle",
         },
         headers=headers,
     )
@@ -204,6 +241,8 @@ def test_photos_job_accepts_large_ordered_batch(client, fake_render, auth_header
     done = _wait(client, r.json()["job_id"], headers)
     assert done["status"] == "succeeded", done
     assert done["result"]["images_processed"] == 2
+    assert done["result"]["hook_text"] == "FIRST LOOK"
+    assert done["result"]["hook_position"] == "middle"
     assert [clip["payload"] for clip in captured["clips"]] == [
         PNG + b"first",
         PNG + b"second",

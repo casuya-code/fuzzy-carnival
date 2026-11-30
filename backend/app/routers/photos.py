@@ -19,8 +19,19 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from app.auth import require_user as require_api_key
 from app.config import TEMP_AUDIO_DIR
 from app.rate_limit import rate_limit
-from app.routers.video import _effect_overlay, _sfx_settings, _transition_settings
+from app.routers.video import (
+    _effect_overlay,
+    _sfx_settings,
+    _text_style_or_400,
+    _transition_settings,
+)
 from app.services.audio_processor import _media_tools_available, get_duration
+from app.services.captions_processor import (
+    generate_word_by_word_ass,
+    normalize_hook_duration,
+    normalize_hook_position,
+    normalize_hook_text,
+)
 from app.services.image_video_processor import (
     DEFAULT_IMAGE_DURATION_SEC,
     DEFAULT_MOTION,
@@ -165,9 +176,15 @@ async def process_photos(
     upscale_2k: bool = Form(False),
     preview: bool = Form(False),
     loudnorm: bool = Form(False),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
+    text_style: Optional[str] = Form(None),
 ):
     """Render ordered pictures into one MP4 animation/slideshow."""
     audio = unwrap_form_value(audio)
+    hook_text = unwrap_form_value(hook_text)
+    text_style = unwrap_form_value(text_style)
     if not _media_tools_available():
         raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
     motion_name, duration, gaps, sfx, sfx_level, overlay_fx = validate_image_settings(
@@ -185,6 +202,10 @@ async def process_photos(
     try:
         order = parse_image_order(image_order, len(images))
         image_durations = parse_image_durations(durations, len(images), duration)
+        hook = normalize_hook_text(hook_text)
+        hook_duration = normalize_hook_duration(hook_duration_sec)
+        hook_pos = normalize_hook_position(hook_position)
+        style = _text_style_or_400(text_style)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -231,6 +252,19 @@ async def process_photos(
 
         check_cancelled()
         report_progress("stitching", 70)
+        ass_path: str | None = None
+        if hook:
+            ass_path = str(work_dir / "hook.ass")
+            generate_word_by_word_ass(
+                script_text="",
+                voice_duration=0,
+                ass_output_path=ass_path,
+                aspect_ratio=aspect_ratio,
+                caption_style=style,
+                hook_text=hook,
+                hook_duration_sec=hook_duration,
+                hook_position=hook_pos,
+            )
         # Photo clips carry generated silence when no track was supplied.
         # loudnorm turns digital silence into NaN samples, so skip it in that case.
         stitch_loudnorm = bool(loudnorm and audio_path)
@@ -238,6 +272,7 @@ async def process_photos(
             processed_paths,
             audio_path,
             final_path,
+            ass_path=ass_path,
             aspect_ratio=aspect_ratio,
             upscale_2k=upscale_2k,
             loudnorm=stitch_loudnorm,
@@ -264,6 +299,9 @@ async def process_photos(
             "motion": motion_name,
             "transition": transition,
             "overlay": overlay_fx,
+            "hook_text": hook,
+            "hook_duration_sec": hook_duration,
+            "hook_position": hook_pos,
         }
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

@@ -475,7 +475,7 @@ function PublishPackagePageInner() {
 
       addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, duration_seconds: r.duration_seconds } });
 
-      r.shorts.forEach((s) => addDeliverable({ kind: "package", title: `Short part ${s.part}`, url: s.url, r2_key: s.r2_key, meta: { start_sec: s.start_sec, length_sec: s.length_sec } }));
+      r.shorts.forEach((s) => addDeliverable({ kind: "package", title: `Reel / Short part ${s.part}`, url: s.url, r2_key: s.r2_key, meta: { start_sec: s.start_sec, length_sec: s.length_sec } }));
 
     } catch (e: any) {
 
@@ -581,7 +581,7 @@ function PublishPackagePageInner() {
 
             <p className="mt-2 flex items-center gap-1.5 text-sm sm:text-base text-gray-600 max-w-3xl">
 
-              Thumbnail and Shorts for your video.
+              Thumbnail and Reels / Shorts for your video.
 
               <InfoTip text="Prepare share-ready files from the finished video." label="About this package" />
 
@@ -613,7 +613,7 @@ function PublishPackagePageInner() {
 
             { label: "Thumbnail", value: "1280×720" },
 
-            { label: "Shorts", value: "3 × 9:16" },
+            { label: "Reels / Shorts", value: "3 × 9:16" },
 
             { label: "Master T", value: knownDuration ? `${knownDuration.toFixed(0)}s` : "—" },
 
@@ -793,7 +793,7 @@ function PublishPackagePageInner() {
 
             <p className="flex items-center gap-1.5 text-[10px] text-gray-400">
 
-              Same style as captions. <InfoTip text="The selected preset and colours also style the Shorts banner." label="Shared text style" />
+              Same style as captions. <InfoTip text="The selected preset and colours also style the Reels / Shorts banner." label="Shared text style" />
 
             </p>
 
@@ -911,13 +911,13 @@ function PublishPackagePageInner() {
 
             <div className="flex items-center justify-between gap-2 border-b pb-2">
 
-              <h2 className="text-base sm:text-lg font-semibold">Shorts <InfoTip text="Cuts 9:16 vertical clips at 1080×1920." label="Shorts" /></h2>
+              <h2 className="text-base sm:text-lg font-semibold">Reels / Shorts <InfoTip text="Cuts 9:16 vertical clips at 1080×1920 for Facebook Reels, Instagram Reels, TikTok and YouTube Shorts." label="Reels / Shorts" /></h2>
 
             </div>
 
             <div className="space-y-2">
 
-              <label className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Series title <InfoTip text="Banner shown on each Short." label="Series title" /></label>
+              <label className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Series title <InfoTip text="Banner shown on each Reel / Short." label="Series title" /></label>
 
               <input value={shortsTitle} onChange={(e) => setShortsTitle(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="MOUNT KILIMANJARO" />
 
@@ -929,7 +929,7 @@ function PublishPackagePageInner() {
 
                 <span className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Intro labels</span>
 
-                <InfoTip text="Speaker, location and topic shown in the first 5 seconds of each Short." label="Shorts intro labels" />
+                <InfoTip text="Speaker, location and topic shown in the first 5 seconds of each Reel / Short." label="Shorts intro labels" />
 
               </div>
 
@@ -1041,7 +1041,7 @@ function PublishPackagePageInner() {
 
             <div className="space-y-1.5">
 
-              <div className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Timeline <InfoTip text="Start and length of each Short." label="Timeline" /></div>
+              <div className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Timeline <InfoTip text="Start and length of each Reel / Short." label="Timeline" /></div>
 
               <div className="relative h-14 overflow-hidden rounded-lg border bg-gray-50">
 
@@ -1057,7 +1057,7 @@ function PublishPackagePageInner() {
 
               </div>
 
-              <p className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">Hook in first 5s <InfoTip text={<>A hook banner covers the first 5s of each Short. Master: 0s — {knownDuration.toFixed(0)}s.</>} label="Hook banner" /></p>
+              <p className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">Hook in first 5s <InfoTip text={<>A hook banner covers the first 5s of each Reel / Short. Master: 0s — {knownDuration.toFixed(0)}s.</>} label="Hook banner" /></p>
 
             </div>
 
@@ -1149,7 +1149,7 @@ function PublishPackagePageInner() {
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b pb-2">
 
-          <h2 className="text-base sm:text-lg font-semibold">Ready <InfoTip text={`Master, hook and Shorts are set. Master: ${sourceReady ? "set" : "missing"} · Hook: ${hookWords.trim() ? "set" : "missing"} · Shorts: 3.`} label="Package readiness" /></h2>
+          <h2 className="text-base sm:text-lg font-semibold">Ready <InfoTip text={`Master, hook and Reels / Shorts are set. Master: ${sourceReady ? "set" : "missing"} · Hook: ${hookWords.trim() ? "set" : "missing"} · Vertical clips: 3.`} label="Package readiness" /></h2>
 
         </div>
 
@@ -1163,7 +1163,7 @@ function PublishPackagePageInner() {
 
           </button>
 
-          <InfoTip text="Thumbnail → 3 center-crop Shorts → upload all to R2." label="Packaging steps" />
+          <InfoTip text="Thumbnail → 3 center-crop Reels / Shorts → upload all to R2." label="Packaging steps" />
 
         </div>
 
@@ -1173,7 +1173,7 @@ function PublishPackagePageInner() {
             <PartProgress
               active={processing}
               activeIndex={activePart}
-              parts={["Thumbnail", "Short 1", "Short 2", "Short 3", "Master upload"]}
+              parts={["Thumbnail", "Reel 1", "Reel 2", "Reel 3", "Master upload"]}
             />
           </div>
         )}
@@ -1240,7 +1240,7 @@ function PublishPackagePageInner() {
 
             <div className="space-y-2">
 
-              <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Shorts (9:16)</div>
+              <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Reels / Shorts (9:16)</div>
 
               <div className="grid gap-4 sm:grid-cols-3">
 
@@ -1258,7 +1258,7 @@ function PublishPackagePageInner() {
 
                     <video controls preload="metadata" src={s.url} className="w-full rounded-lg bg-black max-h-72" />
 
-                    <a href={s.url} download={`short_part_${s.part}_9x16.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">⬇ Short {s.part}</a>
+                    <a href={s.url} download={`short_part_${s.part}_9x16.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">⬇ Reel {s.part}</a>
 
                   </div>
 

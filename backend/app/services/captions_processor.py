@@ -35,6 +35,44 @@ from app.services.text_styles import (
 
 HIGHLIGHT = "&H00FFFF&"  # ASS BGR -> bright yellow
 BASE = "&HFFFFFF&"       # white
+MAX_HOOK_CHARS = 120
+HOOK_POSITIONS = {"top", "middle", "bottom"}
+
+
+def normalize_hook_text(raw: str | None) -> str:
+    """Keep opening hook text short enough for one social-video title card."""
+    text = (raw or "").strip()
+    if len(text) > MAX_HOOK_CHARS:
+        raise ValueError(f"hook_text must be at most {MAX_HOOK_CHARS} characters")
+    return text
+
+
+def normalize_hook_duration(value: object) -> float:
+    try:
+        duration = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("hook_duration_sec must be a number") from exc
+    return max(1.0, min(15.0, duration))
+
+
+def normalize_hook_position(value: str | None) -> str:
+    position = (value or "top").strip().lower()
+    if position not in HOOK_POSITIONS:
+        allowed = ", ".join(sorted(HOOK_POSITIONS))
+        raise ValueError(f"hook_position must be one of {allowed}")
+    return position
+
+
+def _ass_escape(value: str) -> str:
+    """Escape hook text for ASS dialogue (braces, backslashes and newlines)."""
+    return (
+        value.replace("\\", "/")
+        .replace("{", "(")
+        .replace("}", ")")
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .replace("\n", "\\N")
+    )
 
 
 def format_ass_time(seconds: float) -> str:
@@ -141,15 +179,33 @@ def generate_word_by_word_ass(
     lower_third=None,
     lower_third_duration_sec: float = 5.0,
     font_path: str | None = None,
+    hook_text: str | None = None,
+    hook_duration_sec: float = 3.0,
+    hook_position: str = "top",
 ) -> str:
-    """Generate a timed .ass file with karaoke captions and optional lower third."""
+    """Generate a timed .ass file with karaoke captions, lower third and hook."""
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
     caption_line, style = _ass_style(zone, font_size, outline, caption_style, font_path=font_path)
     lower = normalize_lower_third(lower_third)
     show_lower = has_lower_third(lower)
+    hook = normalize_hook_text(hook_text)
+    hook_shown = bool(hook)
+    hook_duration = normalize_hook_duration(hook_duration_sec)
+    hook_pos = normalize_hook_position(hook_position)
 
     style_lines = [caption_line]
+    if hook_shown:
+        style_lines.append(
+            style_to_ass_style(
+                "Hook",
+                style,
+                zone,
+                font_multiplier=1.28,
+                position=hook_pos,
+                background_opacity=max(60, int(style["background_opacity"])),
+            )
+        )
     if show_lower:
         style_lines.append(
             style_to_ass_style(
@@ -213,6 +269,13 @@ def generate_word_by_word_ass(
         lines.append(
             f"Dialogue: 0,0:00:00.00,{format_ass_time(shown_for)},"
             f"LowerThird,,0,0,0,,{'  •  '.join(styled)}"
+        )
+
+    if hook_shown:
+        # Layer 1 keeps the opening hook above karaoke/lower-third text.
+        lines.append(
+            f"Dialogue: 1,0:00:00.00,{format_ass_time(hook_duration)},"
+            f"Hook,,0,0,0,,{{\\c{active_color}}}{_ass_escape(hook)}"
         )
 
     dest = Path(ass_output_path)

@@ -40,6 +40,9 @@ from app.services.captions_processor import (
     SAFE_ZONES,
     chunk_count,
     generate_word_by_word_ass,
+    normalize_hook_duration,
+    normalize_hook_position,
+    normalize_hook_text,
     time_words,
 )
 from app.services.r2_storage import download_reference, upload_output
@@ -90,6 +93,17 @@ def _transition_settings(
 def _text_style_or_400(raw: str | None):
     try:
         return normalize_text_style(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _hook_settings(raw: str | None, duration: object, position: str | None):
+    try:
+        return (
+            normalize_hook_text(raw),
+            normalize_hook_duration(duration),
+            normalize_hook_position(position),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -229,6 +243,9 @@ async def process_video(
     lower_third: Optional[str] = Form(None),
     lower_third_duration_sec: float = Form(5.0),
     font_path: Optional[str] = Form(None),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
 ):
     """Trim tail warp, apply 2.5s retention zoom to each clip, stitch, and attach unified audio.
 
@@ -312,8 +329,9 @@ async def process_video(
         style = _text_style_or_400(caption_style)
         lower = _lower_third_or_400(lower_third)
         font_path = _font_path_or_400(font_path)
+        hook, hook_duration, hook_pos = _hook_settings(hook_text, hook_duration_sec, hook_position)
         script = script_text or ""
-        if (script.strip() or has_lower_third(lower)):
+        if (script.strip() or has_lower_third(lower) or hook):
             intro = (
                 max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
                 if intro_delay_sec is not None
@@ -343,6 +361,9 @@ async def process_video(
                 lower_third=lower,
                 lower_third_duration_sec=lower_third_duration_sec,
                 font_path=font_path,
+                hook_text=hook,
+                hook_duration_sec=hook_duration,
+                hook_position=hook_pos,
             )
             timings = time_words(script, voice_duration, intro)
             caption_meta = {
@@ -354,6 +375,9 @@ async def process_video(
                 "caption_style": style,
                 "lower_third": lower,
                 "lower_third_duration_sec": max(1.0, min(15.0, float(lower_third_duration_sec))),
+                "hook_text": hook,
+                "hook_duration_sec": hook_duration,
+                "hook_position": hook_pos,
             }
 
         check_cancelled()
@@ -584,6 +608,9 @@ async def finalize_video(
     lower_third: Optional[str] = Form(None),
     lower_third_duration_sec: float = Form(5.0),
     font_path: Optional[str] = Form(None),
+    hook_text: Optional[str] = Form(None),
+    hook_duration_sec: float = Form(3.0),
+    hook_position: str = Form("top"),
 ):
     """Finalize one or more processed/intermediate video segments with unified audio (and optional captions).
 
@@ -654,8 +681,9 @@ async def finalize_video(
         style = _text_style_or_400(caption_style)
         lower = _lower_third_or_400(lower_third)
         font_path = _font_path_or_400(font_path)
+        hook, hook_duration, hook_pos = _hook_settings(hook_text, hook_duration_sec, hook_position)
         script = script_text or ""
-        if (script.strip() or has_lower_third(lower)):
+        if (script.strip() or has_lower_third(lower) or hook):
             intro = (
                 max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
                 if intro_delay_sec is not None
@@ -685,6 +713,9 @@ async def finalize_video(
                 lower_third=lower,
                 lower_third_duration_sec=lower_third_duration_sec,
                 font_path=font_path,
+                hook_text=hook,
+                hook_duration_sec=hook_duration,
+                hook_position=hook_pos,
             )
             timings = time_words(script, voice_duration, intro)
             caption_meta = {
@@ -696,6 +727,9 @@ async def finalize_video(
                 "caption_style": style,
                 "lower_third": lower,
                 "lower_third_duration_sec": max(1.0, min(15.0, float(lower_third_duration_sec))),
+                "hook_text": hook,
+                "hook_duration_sec": hook_duration,
+                "hook_position": hook_pos,
             }
 
         check_cancelled()
