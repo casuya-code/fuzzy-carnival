@@ -16,7 +16,10 @@ os.environ.setdefault("COQUI_TOS_AGREED", "1")
 
 from app.config import (  # noqa: E402
     AFRISPEECH_CONFIG,
+    ENABLE_MEDIA_QUALITY_AI,
     HF_TOKEN,
+    MEDIA_QUALITY_AI_MODEL_PATH,
+    MEDIA_QUALITY_AI_MODEL_URL,
     MMS_MODEL_ID,
     PREFETCH_STRICT,
     WEIGHTS_DIR,
@@ -71,9 +74,38 @@ def prefetch_xtts() -> None:
     TTS(MODEL_NAME, gpu=False)
 
 
+def prefetch_media_quality() -> None:
+    """Fetch the optional Real-ESRGAN weights only when Pro mode is enabled."""
+    from pathlib import Path
+
+    if not ENABLE_MEDIA_QUALITY_AI:
+        return
+    if MEDIA_QUALITY_AI_MODEL_PATH and Path(MEDIA_QUALITY_AI_MODEL_PATH).is_file():
+        return
+    if not MEDIA_QUALITY_AI_MODEL_URL:
+        raise RuntimeError(
+            "ENABLE_MEDIA_QUALITY_AI=1 needs MEDIA_QUALITY_AI_MODEL_PATH or "
+            "MEDIA_QUALITY_AI_MODEL_URL"
+        )
+    if not MEDIA_QUALITY_AI_MODEL_URL.startswith("https://"):
+        raise RuntimeError("MEDIA_QUALITY_AI_MODEL_URL must be an HTTPS URL")
+
+    import requests
+
+    target = Path(MEDIA_QUALITY_AI_MODEL_PATH or WEIGHTS_DIR / "RealESRGAN_x4plus.pth")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with requests.get(MEDIA_QUALITY_AI_MODEL_URL, stream=True, timeout=120) as response:
+        response.raise_for_status()
+        with target.open("wb") as out:
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                if chunk:
+                    out.write(chunk)
+
+
 _prefetch("Kyutai Pocket TTS", prefetch_kyutai)
 _prefetch("AfriSpeech Pocket TTS", prefetch_afrispeech)
 _prefetch("Meta MMS-TTS", prefetch_mms)
 _prefetch("XTTS-v2 base (Msingi)", prefetch_xtts)
+_prefetch("Real-ESRGAN (Media Quality Pro)", prefetch_media_quality)
 
 print("Weight prefetch complete.")

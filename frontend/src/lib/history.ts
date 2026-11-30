@@ -150,6 +150,7 @@ export type DeliverableKind =
   | "captioned"
   | "thumbnail"
   | "package"
+  | "quality"
   | "preset";
 
 export interface DeliverableItem {

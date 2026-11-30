@@ -1,0 +1,7 @@
+# Optional Pro upscaling for the Improve Quality hub.
+# Fast image/video enhancement needs no packages beyond requirements.txt.
+# Install this file only when ENABLE_MEDIA_QUALITY_AI=1 and a model is provisioned.
+-r requirements.txt
+
+basicsr>=1.4.2
+realesrgan>=0.3.0

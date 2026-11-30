@@ -10,6 +10,7 @@ const NAV = [
   { href: "/", label: "Home", icon: "🏠", desc: "Start here" },
   { href: "/text-to-speech", label: "Speech", icon: "🎙️", desc: "Turn text into audio" },
   { href: "/speech-and-background", label: "Mix Audio", icon: "🎵", desc: "Mix voice with background" },
+  { href: "/improve-quality", label: "Improve Quality", icon: "✨", desc: "Clean up photos and videos" },
   { href: "/trimming-and-zooming", label: "Edit Video", icon: "✂️", desc: "Trim and zoom clips" },
   { href: "/photos", label: "Photos → Video", icon: "🖼️", desc: "Animation from your pictures" },
   { href: "/animated-captions", label: "Captions", icon: "💬", desc: "Put words on your video" },

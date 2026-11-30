@@ -15,9 +15,16 @@ const ALLOWED_AUDIO_TYPES = new Set([
   "audio/ogg",
   "audio/flac",
   "video/mp4",
+  "video/quicktime",
   "video/webm",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
 ]);
-const ALLOWED_EXTS = new Set(["webm", "wav", "mp3", "m4a", "aac", "ogg", "flac", "mp4"]);
+const ALLOWED_EXTS = new Set([
+  "webm", "wav", "mp3", "m4a", "aac", "ogg", "flac", "mp4", "mov",
+  "png", "jpg", "jpeg", "webp",
+]);
 
 export async function POST(req: NextRequest) {
   // Never mint a write URL for an anonymous caller. Do not fall back to

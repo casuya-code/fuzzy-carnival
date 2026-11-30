@@ -1357,3 +1357,285 @@ export async function buildSpeechTimeline(payload: {
   }
   return res.json();
 }
+
+// ---------- Improve Quality (shared image + video hub) ----------
+
+export type MediaQualityKind = "image" | "video";
+export type MediaQualityMode = "fast" | "pro";
+
+export interface MediaQualityRequest {
+  file?: File | null;
+  video_r2_key?: string | null;
+  mode?: MediaQualityMode;
+  preset?: string;
+  steps?: string[] | string;
+  denoise?: boolean;
+  denoise_strength?: number;
+  sharpen?: boolean;
+  sharpen_amount?: number;
+  sharpen_sigma?: number;
+  upscale?: boolean;
+  upscale_factor?: number;
+  upscale_algorithm?: "lanczos" | "cubic";
+  color_correct?: boolean;
+  clip_limit?: number;
+  white_balance?: boolean;
+  color_strength?: number;
+  stabilize?: boolean;
+  loudnorm?: boolean;
+  output_format?: string;
+  background?: boolean;
+  topic?: string;
+  language?: string;
+}
+
+export interface MediaQualityResult {
+  kind: MediaQualityKind;
+  url: string;
+  image_url?: string;
+  video_url?: string;
+  r2_key: string;
+  engine_used?: string;
+  mode?: MediaQualityMode;
+  steps?: string[];
+  width?: number;
+  height?: number;
+  output_width?: number;
+  output_height?: number;
+  effective_factor?: number;
+  duration_seconds?: number;
+  stabilized?: boolean;
+  loudnorm?: boolean;
+  ai_upscale?: boolean;
+  fallback_reason?: string | null;
+  processing_ms?: number;
+}
+
+export interface MediaQualityJobAccepted {
+  job_id: string;
+  status: string;
+  status_url: string;
+}
+
+export interface MediaQualityJobStatus {
+  job_id: string;
+  kind: string;
+  status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  progress: number;
+  stage: string;
+  result?: MediaQualityResult;
+  error?: string;
+  error_status?: number;
+}
+
+export type MediaQualityResponse = MediaQualityResult | MediaQualityJobAccepted;
+
+export function isMediaQualityJob(value: unknown): value is MediaQualityJobAccepted {
+  return Boolean(value) && typeof (value as MediaQualityJobAccepted).job_id === "string";
+}
+
+function appendQualityNumber(fd: FormData, key: string, value: number | undefined): void {
+  if (typeof value === "number" && Number.isFinite(value)) fd.append(key, String(value));
+}
+
+function appendQualityBool(fd: FormData, key: string, value: boolean | undefined): void {
+  // Explicit false matters: the backend Form defaults are true for most steps.
+  if (typeof value === "boolean") fd.append(key, String(value));
+}
+
+/** Pure payload builder so tests can assert every field without a network call. */
+export function buildMediaQualityForm(
+  kind: MediaQualityKind,
+  payload: MediaQualityRequest,
+): FormData {
+  const fd = new FormData();
+  if (kind === "image") {
+    if (payload.file) fd.append("image", payload.file, payload.file.name);
+  } else if (payload.file) {
+    fd.append("video", payload.file, payload.file.name);
+  } else if (payload.video_r2_key) {
+    fd.append("video_r2_key", payload.video_r2_key);
+  }
+
+  if (payload.mode) fd.append("mode", payload.mode);
+  if (payload.preset) fd.append("preset", payload.preset);
+  if (payload.steps) {
+    fd.append("steps", Array.isArray(payload.steps) ? payload.steps.join(",") : payload.steps);
+  }
+  if (payload.upscale_algorithm) fd.append("upscale_algorithm", payload.upscale_algorithm);
+  if (payload.output_format) fd.append("output_format", payload.output_format);
+  if (payload.topic) fd.append("topic", payload.topic);
+  if (payload.language) fd.append("language", payload.language);
+
+  appendQualityBool(fd, "denoise", payload.denoise);
+  appendQualityNumber(fd, "denoise_strength", payload.denoise_strength);
+  appendQualityBool(fd, "sharpen", payload.sharpen);
+  appendQualityNumber(fd, "sharpen_amount", payload.sharpen_amount);
+  appendQualityNumber(fd, "sharpen_sigma", payload.sharpen_sigma);
+  appendQualityBool(fd, "upscale", payload.upscale);
+  appendQualityNumber(fd, "upscale_factor", payload.upscale_factor);
+  appendQualityBool(fd, "color_correct", payload.color_correct);
+  appendQualityNumber(fd, "clip_limit", payload.clip_limit);
+  appendQualityBool(fd, "white_balance", payload.white_balance);
+  appendQualityNumber(fd, "color_strength", payload.color_strength);
+  appendQualityBool(fd, "stabilize", payload.stabilize);
+  appendQualityBool(fd, "loudnorm", payload.loudnorm);
+  appendQualityBool(fd, "background", payload.background);
+  return fd;
+}
+
+function qualityJobId(statusUrl: string): string {
+  try {
+    return decodeURIComponent(statusUrl.split("?")[0].split("/").filter(Boolean).pop() || statusUrl);
+  } catch {
+    return statusUrl;
+  }
+}
+
+function qualityStatusUrl(statusUrl: string): string {
+  return statusUrl.startsWith("http") ? statusUrl : `${API_BASE}${statusUrl}`;
+}
+
+/** Process immediately when small, or receive a job for large/Pro requests. */
+export function processMediaQuality(
+  kind: MediaQualityKind,
+  payload: MediaQualityRequest,
+): Promise<MediaQualityResponse> {
+  return measured("media_quality.process", { kind }, async () => {
+    const headers = backendAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/${kind}-quality/process`, {
+      method: "POST",
+      body: buildMediaQualityForm(kind, payload),
+      headers,
+    });
+    if (!res.ok) {
+      const detail = extractDetail(await res.text());
+      throw new Error(detail || `Media quality processing failed (${res.status})`);
+    }
+    const body = (await res.json()) as MediaQualityResponse;
+    if (isMediaQualityJob(body)) jobHeaders.set(body.job_id, headers);
+    return body;
+  });
+}
+
+/** Always enqueue, even for small inputs (used by the explicit Background button). */
+export function submitMediaQualityJob(
+  kind: MediaQualityKind,
+  payload: MediaQualityRequest,
+): Promise<MediaQualityJobAccepted> {
+  return measured("media_quality.job.submit", { kind }, async () => {
+    const headers = backendAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/${kind}-quality/jobs`, {
+      method: "POST",
+      body: buildMediaQualityForm(kind, payload),
+      headers,
+    });
+    if (!res.ok) {
+      const detail = extractDetail(await res.text());
+      throw new Error(detail || `Media quality job submission failed (${res.status})`);
+    }
+    const accepted = (await res.json()) as MediaQualityJobAccepted;
+    jobHeaders.set(accepted.job_id, headers);
+    return accepted;
+  });
+}
+
+export async function getMediaQualityJob(
+  statusUrl: string,
+  options: JobRequestOptions = {},
+): Promise<MediaQualityJobStatus> {
+  const res = await fetch(qualityStatusUrl(statusUrl), {
+    headers: pinnedJobHeaders(qualityJobId(statusUrl)),
+    signal: options.signal,
+  });
+  if (!res.ok) {
+    const detail = extractDetail(await res.text());
+    throw new Error(detail || `Media quality job status failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function cancelMediaQualityJob(
+  statusUrl: string,
+  options: JobRequestOptions = {},
+): Promise<void> {
+  const res = await fetch(qualityStatusUrl(statusUrl), {
+    method: "DELETE",
+    headers: pinnedJobHeaders(qualityJobId(statusUrl)),
+    signal: options.signal,
+  });
+  if (!res.ok) throw new Error(`Media quality job cancel failed (${res.status})`);
+  jobHeaders.delete(qualityJobId(statusUrl));
+}
+
+/** Poll a quality job until it finishes, forwarding stage/progress updates. */
+export async function waitForMediaQualityJob(
+  statusUrl: string,
+  options: {
+    signal?: AbortSignal;
+    intervalMs?: number;
+    timeoutMs?: number;
+    onProgress?: (status: MediaQualityJobStatus) => void;
+  } = {},
+): Promise<MediaQualityJobStatus> {
+  const started = performance.now();
+  const interval = options.intervalMs ?? 800;
+  const timeout = options.timeoutMs ?? 900_000;
+  const controller = new AbortController();
+  let externallyAborted = false;
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    externallyAborted = true;
+    controller.abort();
+  };
+  if (options.signal?.aborted) onExternalAbort();
+  else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+
+  const failure = () => {
+    const error = new Error(timedOut ? "Media quality job timed out" : "Media quality job cancelled");
+    error.name = timedOut ? "TimeoutError" : "AbortError";
+    return error;
+  };
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
+
+  try {
+    while (true) {
+      if (controller.signal.aborted) throw failure();
+      let status: MediaQualityJobStatus;
+      try {
+        status = await getMediaQualityJob(statusUrl, { signal: controller.signal });
+      } catch (e) {
+        if (controller.signal.aborted) throw failure();
+        throw e;
+      }
+      if (controller.signal.aborted) throw failure();
+      options.onProgress?.(status);
+      if (["succeeded", "failed", "cancelled"].includes(status.status)) {
+        reportMetric("media_quality.job.total", performance.now() - started, {
+          kind: status.kind,
+          status: status.status,
+        });
+        jobHeaders.delete(qualityJobId(statusUrl));
+        if (status.status === "failed") throw new Error(status.error || "Media quality job failed");
+        if (status.status === "cancelled") throw new Error("Media quality job cancelled");
+        return status;
+      }
+      await abortableSleep(interval, controller.signal, failure);
+    }
+  } catch (e) {
+    if (externallyAborted) {
+      try {
+        await cancelMediaQualityJob(statusUrl);
+      } catch {}
+      jobHeaders.delete(qualityJobId(statusUrl));
+    }
+    throw e;
+  } finally {
+    clearTimeout(deadline);
+    options.signal?.removeEventListener("abort", onExternalAbort);
+  }
+}

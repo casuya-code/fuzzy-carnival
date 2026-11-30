@@ -263,3 +263,22 @@ SOCIAL_AUDIO_BITRATE = os.getenv("SOCIAL_AUDIO_BITRATE", "160k")
 SOCIAL_AUDIO_RATE = _env_int("SOCIAL_AUDIO_RATE", 44100, min_value=8000, max_value=192_000)
 SOCIAL_MAXRATE = os.getenv("SOCIAL_MAXRATE", "12M")
 SOCIAL_BUFSIZE = os.getenv("SOCIAL_BUFSIZE", "24M")
+
+# --- Media quality (image + video) -------------------------------------------
+# Fast mode uses OpenCV for images and a single FFmpeg filtergraph for video.
+# Pro mode is off by default: Real-ESRGAN is an optional dependency and its
+# weights must be provisioned explicitly (ENABLE_MEDIA_QUALITY_AI=1).
+ENABLE_MEDIA_QUALITY_AI = _env_bool("ENABLE_MEDIA_QUALITY_AI", False)
+MEDIA_QUALITY_MAX_INPUT_MP = _env_int("MEDIA_QUALITY_MAX_INPUT_MP", 16, min_value=1, max_value=200)
+MEDIA_QUALITY_MAX_OUTPUT_SIDE = _env_int("MEDIA_QUALITY_MAX_OUTPUT_SIDE", 4096, min_value=512, max_value=8192)
+MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC = _env_int(
+    "MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC", 300, min_value=1, max_value=86_400
+)
+MEDIA_QUALITY_JOB_MAX_CONCURRENT = _env_int("MEDIA_QUALITY_JOB_MAX_CONCURRENT", 1, min_value=1, max_value=16)
+MEDIA_QUALITY_AI_MODEL_PATH = os.getenv("MEDIA_QUALITY_AI_MODEL_PATH", "").strip()
+MEDIA_QUALITY_AI_MODEL_URL = os.getenv("MEDIA_QUALITY_AI_MODEL_URL", "").strip()
+# Inputs above these thresholds are queued instead of blocking the request.
+MEDIA_QUALITY_ASYNC_MP = _env_int("MEDIA_QUALITY_ASYNC_MP", 4, min_value=1, max_value=200)
+MEDIA_QUALITY_ASYNC_VIDEO_SEC = _env_int("MEDIA_QUALITY_ASYNC_VIDEO_SEC", 20, min_value=1, max_value=86_400)
+# Frame-level AI upscale is bounded tightly; longer videos use the FFmpeg Pro path.
+MEDIA_QUALITY_AI_VIDEO_MAX_SEC = _env_int("MEDIA_QUALITY_AI_VIDEO_MAX_SEC", 30, min_value=1, max_value=300)

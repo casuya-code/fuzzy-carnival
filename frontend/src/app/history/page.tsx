@@ -16,6 +16,7 @@ const KIND_LABEL: Record<DeliverableItem["kind"], string> = {
   captioned: "Animated Captions",
   thumbnail: "Thumbnail",
   package: "Published Package",
+  quality: "Improved Quality",
   preset: "Saved Presets",
 };
 
@@ -25,6 +26,7 @@ const KIND_ICON: Record<DeliverableItem["kind"], string> = {
   captioned: "💬",
   thumbnail: "🖼️",
   package: "📦",
+  quality: "✨",
   preset: "⚙️",
 };
 
@@ -43,6 +45,15 @@ function MetaDetails({ meta }: { meta?: Record<string, unknown> }) {
   }
   if (typeof meta.aspect_ratio === "string") {
     bits.push(<span key="ar">{meta.aspect_ratio}</span>);
+  }
+  if (typeof meta.effective_factor === "number") {
+    bits.push(<span key="factor">{meta.effective_factor}× upscale</span>);
+  }
+  if (typeof meta.engine_used === "string") {
+    bits.push(<span key="engine">{meta.engine_used}</span>);
+  }
+  if (Array.isArray(meta.steps)) {
+    bits.push(<span key="steps">{(meta.steps as string[]).join(" → ")}</span>);
   }
   if (typeof meta.images_processed === "number") {
     bits.push(<span key="photos">{meta.images_processed} pictures</span>);
@@ -106,7 +117,7 @@ export default function HistoryPage() {
     setItems([]);
   };
 
-  const grouped = (["preset", "trimmed", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
+  const grouped = (["preset", "quality", "trimmed", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
     kind,
     list: items.filter((i) => i.kind === kind),
   }));

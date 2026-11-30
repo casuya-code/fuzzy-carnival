@@ -24,6 +24,14 @@ const tools = [
     step: "2",
   },
   {
+    href: "/improve-quality",
+    icon: "✨",
+    title: "Improve Quality",
+    desc: "Clean up a photo or video.",
+    tip: "Denoise, sharpen, upscale and correct colour on a single image or video before you edit it.",
+    step: "2a",
+  },
+  {
     href: "/trimming-and-zooming",
     icon: "✂️",
     title: "Edit Video",

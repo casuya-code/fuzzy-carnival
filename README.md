@@ -25,6 +25,7 @@ Cloudflare R2 storage, and a FastAPI backend.
 |---|---|---|
 | Text-to-Speech | `/text-to-speech` | Clean, noise-reduced voice cloning (EN/SW), previews, variations, export |
 | Mix Audio | `/speech-and-background` | Three-layer mix (voice + ambient + music) with ducking and mastering |
+| Improve Quality | `/improve-quality` | Denoise, sharpen, upscale and colour-correct one image or video, with optional Pro AI mode |
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
 | Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
 | Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
@@ -77,6 +78,9 @@ from the backend's output-only `/static/{outputs,audio,video,thumbs}` mounts.
   font for captions and thumbnails
 - **Cloudflare R2** bucket (optional locally; required in production)
 - **Hugging Face token** with access to gated Kyutai weights (local cloning engines)
+- **Optional:** install `backend/requirements-quality-ai.txt` and set
+  `ENABLE_MEDIA_QUALITY_AI=1` plus a model path/URL only if you want Pro upscaling
+  in Improve Quality; Fast mode needs no extra packages
 - Optional cloud keys: Azure Speech, ElevenLabs
 - Optional hosting: Railway and Vercel accounts
 
@@ -140,6 +144,7 @@ copies — `.gitignore` excludes them.
 | Uploads | `MAX_UPLOAD_MB`, `SERVE_STATIC`, `PUBLIC_BASE_URL`, `ALLOW_LOCAL_MEDIA_FALLBACK`, `UPLOAD_SCAN_URL` | Size limits, output URLs, optional AV scan webhook |
 | R2 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL` | Object storage; omit for local fallback |
 | Models | `HF_TOKEN`, `HF_HUB_CACHE`, `ENABLE_*`, `MMS_MODEL_ID`, `MSINGI_CHECKPOINT_PATH` | Gated weights, engine flags, checkpoints |
+| Media quality | `ENABLE_MEDIA_QUALITY_AI`, `MEDIA_QUALITY_AI_MODEL_PATH`, `MEDIA_QUALITY_AI_MODEL_URL`, `MEDIA_QUALITY_MAX_INPUT_MP`, `MEDIA_QUALITY_MAX_OUTPUT_SIDE`, `MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC`, `MEDIA_QUALITY_JOB_MAX_CONCURRENT` | Optional Pro upscaling, input/output caps and job concurrency for the Improve Quality hub |
 | Cloud TTS | `AZURE_SPEECH_*`, `ELEVENLABS_*` | Provider credentials and voice/model defaults |
 | Limits | `REDIS_URL`, `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_BURST`, `REF_CACHE_*` | Shared (Redis) or process-local rate limits; reference cache |
 
@@ -160,6 +165,7 @@ copies — `.gitignore` excludes them.
 | Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx`, `/fonts/upload` |
 | Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks |
 | Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio and hook text |
+| Improve Quality | `POST /api/v1/image-quality/process`, `/api/v1/video-quality/process`; `POST /api/v1/{image,video}-quality/jobs`, `GET /jobs/{id}`, `DELETE /jobs/{id}` — shared ordered enhancement pipeline and bounded background jobs |
 | Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` — captions, lower thirds and timed hook text |
 | Packaging | `POST /api/v1/packaging/thumbnail`, `/packaging/publish` |
 | Health/static | `GET /health`, `GET /ready`, `GET /static/{outputs,audio,video,thumbs}/...`, `PUT /api/v1/local-upload/{key}` |

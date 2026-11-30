@@ -67,10 +67,12 @@ class VideoJob:
 class VideoJobStore:
     """Thread-safe job registry with a bounded number of concurrent renders."""
 
-    def __init__(self) -> None:
+    def __init__(self, max_concurrent: int | None = None) -> None:
         self._jobs: dict[str, VideoJob] = {}
         self._lock = threading.RLock()
-        limit = max(1, int(os.getenv("VIDEO_JOB_MAX_CONCURRENT", "2")))
+        if max_concurrent is None:
+            max_concurrent = int(os.getenv("VIDEO_JOB_MAX_CONCURRENT", "2"))
+        limit = max(1, int(max_concurrent))
         self._slots: dict[str, threading.BoundedSemaphore] = {}
         self._slots_lock = threading.Lock()
         self.max_concurrent = limit

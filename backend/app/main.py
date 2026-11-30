@@ -27,6 +27,7 @@ from app.config import (
 from app.routers import (
     auth,
     captions,
+    image_quality,
     observability,
     packaging,
     photos,
@@ -36,6 +37,7 @@ from app.routers import (
     timeline,
     video,
     video_jobs,
+    video_quality,
 )
 from app.schemas.tts import HealthResponse
 
@@ -106,6 +108,12 @@ async def lifespan(_: FastAPI):
         get_synthesis_worker().stop()
     except Exception as e:
         logger.warning("Synthesis worker shutdown failed: %s", e, exc_info=True)
+    try:
+        from app.routers.media_quality_common import drain_media_quality_jobs
+
+        await drain_media_quality_jobs()
+    except Exception as e:
+        logger.warning("Media quality job drain failed: %s", e, exc_info=True)
 
 
 app = FastAPI(title="Bilingual Voice Clone API", version="1.0.0", lifespan=lifespan)
@@ -138,6 +146,8 @@ app.include_router(text.router)
 app.include_router(video.router)
 app.include_router(video_jobs.router)
 app.include_router(photos.router)
+app.include_router(image_quality.router)
+app.include_router(video_quality.router)
 app.include_router(captions.router)
 app.include_router(packaging.router)
 app.include_router(timeline.router)

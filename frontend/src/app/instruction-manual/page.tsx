@@ -7,6 +7,7 @@ const SECTIONS = [
   { id: "getting-started", title: "Getting started" },
   { id: "tts", title: "Create Speech" },
   { id: "speech-bg", title: "Add Music & Sounds" },
+  { id: "quality", title: "Improve Quality" },
   { id: "trimming", title: "Edit Video" },
   { id: "photos", title: "Photos → Video" },
   { id: "captions", title: "Add Captions" },
@@ -43,6 +44,7 @@ export default function InstructionManualPage() {
         <ul className="space-y-1.5">
           <Li><b>Create Speech</b> — type text and get spoken audio in English or Swahili.</Li>
           <Li><b>Add Music & Sounds</b> — mix your voice with background music or ambient sound.</Li>
+          <Li><b>Improve Quality</b> — clean up one photo or video before editing.</Li>
           <Li><b>Edit Video</b> — trim clips, add gentle zoom, and attach your audio.</Li>
           <Li><b>Photos → Video</b> — arrange pictures in your own order and make an animation.</Li>
           <Li><b>Add Captions — on-screen words</b> <InfoTip text="Words come from your script; audio is not transcribed." label="Add Captions details" /></Li>
@@ -54,7 +56,7 @@ export default function InstructionManualPage() {
       <Section id="getting-started" title="Getting started">
         <ul className="space-y-1.5">
           <Li>Use the <b>left menu</b> (<b>Menu</b> on phones).</Li>
-          <Li>A common order is: <b>Create Speech → Add Music & Sounds → Edit Video → Add Captions → Ready to Post</b>.</Li>
+          <Li>A common order is: <b>Create Speech → Add Music & Sounds → Improve Quality → Edit Video → Add Captions → Ready to Post</b>.</Li>
           <Li><b>Saved on this device.</b> <InfoTip text="Videos appear in My Files; speech and mixes stay in audio tools." label="Where files are saved" /></Li>
           <Li><b>Waking up</b> <InfoTip text="The first action may be slow while the service starts." label="Waking up details" /></Li>
         </ul>
@@ -82,6 +84,18 @@ export default function InstructionManualPage() {
           <Li><b>Background sound (optional):</b> add ambience like nature or crowd sounds.</Li>
           <Li><b>Music: auto-lowered while speaking.</b> <InfoTip text="Background music ducks under speech for clarity." label="Music details" /></Li>
           <Li><b>Save layers, then Mix &amp; export.</b> <InfoTip text="Saved audio can be reused; mixing produces the final file." label="Mixing details" /></Li>
+        </ul>
+      </Section>
+
+      <Section id="quality" title="Improve Quality">
+        <p>One hub for a single photo or video. The steps always run in this order: denoise → sharpen → upscale → colour correct. Video can be stabilized first.</p>
+        <ul className="space-y-1.5">
+          <Li><b>Pick Image or Video:</b> upload a PNG, JPG or WebP, or an MP4, MOV or WebM. A saved video can also be improved.</Li>
+          <Li><b>Choose a preset:</b> Natural, Portrait or Text for images; Social, Low-light, Screen, Animation or Old-Shaky for video.</Li>
+          <Li><b>Adjust the sliders:</b> you can turn any step on or off and change its strength before processing.</Li>
+          <Li><b>Fast vs Pro:</b> <InfoTip text="Fast uses OpenCV for images and FFmpeg filters for video. Pro adds AI upscaling only when the server has the optional model and weights." label="Engine details" /></Li>
+          <Li><b>Background jobs:</b> large files and Pro requests are queued automatically; progress and cancellation are shown in the page.</Li>
+          <Li><b>Download or save:</b> the improved file is added to <b>My Files</b> under Improved Quality.</Li>
         </ul>
       </Section>
 
@@ -164,6 +178,7 @@ export default function InstructionManualPage() {
           <Li><b>Swahili clean-up</b> <InfoTip text="Numbers, dates and times become spoken Swahili; missing full stops are added so passages do not run on." label="Swahili clean-up details" /></Li>
           <Li><b>File naming</b> <InfoTip text="Saved files use your project name and a date folder so they sort logically." label="File naming details" /></Li>
           <Li><b>My Files</b> <InfoTip text="Edited videos, captions, thumbnails and publish packages in one place; speech and mixes stay in audio tools." label="My Files details" /></Li>
+          <Li><b>Improve Quality</b> <InfoTip text="Denoise, sharpen, upscale and colour-correct one image or video in a shared hub, with optional AI upscaling when configured." label="Improve Quality" /></Li>
           <Li><b>Facebook Reels + hook text</b> <InfoTip text="Choose the 9:16 Reels setup, add a short opening hook, and export full-resolution vertical MP4s from photos, video or captions." label="Reels and hooks" /></Li>
           <Li><b>Photos → Video</b> <InfoTip text="Arrange many pictures in your own order and export one MP4 animation with motion, transitions and optional audio." label="Photo animation" /></Li>
         </ul>
