@@ -13,6 +13,7 @@ ENGINE_CODES = {
     "azure": "AZR",
     "elevenlabs": "ELV",
     "cartesia": "CRT",
+    "cut": "CUT",
 }
 
 LANG_CODES = {

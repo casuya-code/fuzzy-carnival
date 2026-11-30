@@ -25,6 +25,7 @@ from app.config import (
     TEMP_AUDIO_DIR,
 )
 from app.services.audio_processor import _media_tools_available, get_duration
+from app.services.media_cut import CutValidationError, MediaCutError, cut_media
 from app.services.local_overlays import (
     ALLOWED_IMAGE_SUFFIXES,
     DEFAULT_OVERLAY_OPACITY,
@@ -47,7 +48,11 @@ from app.services.captions_processor import (
 )
 from app.services.r2_storage import download_reference, upload_output
 from app.services.sfx_generator import DEFAULT_SFX, DEFAULT_SFX_LEVEL, normalize_sfx, normalize_sfx_level
-from app.services.upload_validation import copy_upload_capped, resolve_brand_font_path
+from app.services.upload_validation import (
+    copy_upload_capped,
+    resolve_brand_font_path,
+    validate_video_upload,
+)
 from app.services.text_styles import has_lower_third, normalize_lower_third, normalize_text_style
 from app.services.video_overlays import DEFAULT_OVERLAY as DEFAULT_EFFECT_OVERLAY, normalize_overlay as normalize_effect_overlay
 from app.services.video_transitions import (
@@ -788,5 +793,78 @@ async def finalize_video(
         raise HTTPException(status_code=500, detail=f"Video finalize failed: {err[-500:]}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Video finalize failed: {e}")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+
+
+_ALLOWED_CUT_VIDEO_EXTS = {".mp4", ".mov", ".webm"}
+
+
+@router.post("/cut")
+def cut_video(
+    video: Optional[UploadFile] = File(None),
+    video_r2_key: Optional[str] = Form(None),
+    remove_start_sec: float = Form(...),
+    remove_end_sec: float = Form(...),
+    topic: str = Form("Untitled"),
+    language: str = Form("en"),
+):
+    """Remove a time interval from a video and return the remaining clip."""
+    if not _media_tools_available():
+        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video cutting")
+    saved_key = (video_r2_key or "").strip()
+    if video is None and not saved_key:
+        raise HTTPException(status_code=400, detail="Provide a video file or video_r2_key")
+    if video is not None and saved_key:
+        raise HTTPException(status_code=400, detail="Provide a file or a saved key, not both")
+
+    job_id = uuid.uuid4().hex
+    work_dir = TEMP_AUDIO_DIR / "cut_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        if video is not None:
+            suffix = Path(video.filename or "").suffix.lower()
+            if suffix not in _ALLOWED_CUT_VIDEO_EXTS:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Unsupported video type. Use MP4, MOV or WebM.",
+                )
+            src_path = work_dir / f"source{suffix}"
+            _, prefix = copy_upload_capped(video, src_path)
+            try:
+                validate_video_upload(video.filename or f"source{suffix}", video.content_type, prefix)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            src = str(src_path)
+        else:
+            if ".." in saved_key:
+                raise HTTPException(status_code=400, detail="Invalid video key")
+            suffix = Path(saved_key).suffix.lower()
+            if suffix not in _ALLOWED_CUT_VIDEO_EXTS:
+                suffix = ".mp4"
+            try:
+                src = download_reference(saved_key, dest=work_dir / f"source{suffix}")
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except RuntimeError as exc:
+                raise HTTPException(status_code=404, detail=f"Video key not found: {saved_key}") from exc
+
+        result = cut_media(src, str(work_dir / "cut.mp4"), remove_start_sec, remove_end_sec, "video")
+        r2_key = build_video_r2_key("Video_Cut", language, topic, "mp4")
+        url = upload_output(str(work_dir / "cut.mp4"), r2_key)
+        return {
+            "video_r2_key": r2_key,
+            "video_url": url,
+            "duration_seconds": result.duration_seconds,
+            "removed_start_sec": result.removed_start_sec,
+            "removed_end_sec": result.removed_end_sec,
+        }
+    except HTTPException:
+        raise
+    except (CutValidationError, MediaCutError) as exc:
+        status = 400 if isinstance(exc, CutValidationError) else 500
+        raise HTTPException(status_code=status, detail=f"Video cut failed: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Video cut failed: {exc}") from exc
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

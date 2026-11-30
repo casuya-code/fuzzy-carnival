@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { clearDeliverables, DeliverableItem, loadDeliverables, removeDeliverable } from "@/lib/history";
 import { refreshMediaUrl } from "@/lib/api";
 import { mapWithConcurrency } from "@/lib/asyncPool";
+import { downloadUrl } from "@/lib/download";
 import InfoTip from "@/components/InfoTip";
 
 const KIND_LABEL: Record<DeliverableItem["kind"], string> = {
@@ -17,6 +18,7 @@ const KIND_LABEL: Record<DeliverableItem["kind"], string> = {
   thumbnail: "Thumbnail",
   package: "Published Package",
   quality: "Improved Quality",
+  cut: "Cut Segments",
   preset: "Saved Presets",
 };
 
@@ -27,6 +29,7 @@ const KIND_ICON: Record<DeliverableItem["kind"], string> = {
   thumbnail: "🖼️",
   package: "📦",
   quality: "✨",
+  cut: "🪄",
   preset: "⚙️",
 };
 
@@ -63,6 +66,13 @@ function MetaDetails({ meta }: { meta?: Record<string, unknown> }) {
   }
   if (typeof meta.start_sec === "number" && typeof meta.length_sec === "number") {
     bits.push(<span key="range">Range {meta.start_sec}s · {meta.length_sec}s</span>);
+  }
+  if (typeof meta.removed_start_sec === "number" && typeof meta.removed_end_sec === "number") {
+    bits.push(
+      <span key="removed">
+        Removed {meta.removed_start_sec.toFixed(1)}–{meta.removed_end_sec.toFixed(1)}s
+      </span>
+    );
   }
   if (typeof meta.ass_url === "string" && meta.ass_url) {
     bits.push(
@@ -117,7 +127,7 @@ export default function HistoryPage() {
     setItems([]);
   };
 
-  const grouped = (["preset", "quality", "trimmed", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
+  const grouped = (["preset", "quality", "trimmed", "cut", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
     kind,
     list: items.filter((i) => i.kind === kind),
   }));
@@ -129,7 +139,7 @@ export default function HistoryPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">🗂️ My Files</h1>
           <p className="mt-2 text-sm sm:text-base text-gray-600 max-w-2xl">
-            Recent saved files. <InfoTip text="Videos, thumbnails and packages you created appear here." label="My Files details" />
+            Recent saved files. <InfoTip text="Videos, audio cuts, thumbnails and packages you created appear here." label="My Files details" />
           </p>
         </div>
         {items.length > 0 && (
@@ -212,6 +222,13 @@ export default function HistoryPage() {
                         {typeof item.meta?.route === "string" ? `Opens ${item.meta.route}` : "Saved settings"}
                       </div>
                     </div>
+                  ) : item.kind === "cut" && item.meta?.media_type === "audio" ? (
+                    <audio
+                      src={item.url}
+                      className="mt-4 w-full"
+                      controls
+                      preload="none"
+                    />
                   ) : (
                     <video
                       src={item.url}
@@ -236,15 +253,20 @@ export default function HistoryPage() {
                         Load
                       </button>
                     ) : (
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        download
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void downloadUrl(
+                            item.url,
+                            item.r2_key?.split("/").pop() ||
+                              item.url.split("?")[0].split("/").pop() ||
+                              "download"
+                          )
+                        }
                         className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                       >
                         Download
-                      </a>
+                      </button>
                     )}
                     {item.kind !== "preset" && item.r2_key && (
                       <span className="truncate text-[10px] text-gray-400">{item.r2_key}</span>

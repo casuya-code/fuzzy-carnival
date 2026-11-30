@@ -5,7 +5,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field
 
 from app.config import (
@@ -30,6 +30,8 @@ from app.services.beat_sync_processor import (
     detect_bpm_lightweight,
     get_beat_synced_zoom_expr,
 )
+from app.services.media_cut import CutValidationError, MediaCutError, cut_media
+from app.services.naming_utils import build_speech_r2_key
 from app.services.r2_storage import download_reference, public_url, upload_output
 from app.services.upload_validation import (
     copy_stream_capped,
@@ -412,3 +414,112 @@ async def upload_brand_font(font: UploadFile = File(...)):
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="Invalid font file")
     return {"font_path": str(dest), "font_name": family or Path(name).stem, "font_style": style or ""}
+
+
+class AudioCutRequest(BaseModel):
+    audio_r2_key: str = Field(..., min_length=1)
+    remove_start_sec: float = Field(..., ge=0)
+    remove_end_sec: float = Field(..., gt=0)
+    topic: str = Field("Untitled")
+    language: str = Field("en")
+
+
+def _audio_cut_errors(exc: Exception) -> HTTPException:
+    if isinstance(exc, CutValidationError):
+        return HTTPException(status_code=400, detail=str(exc))
+    if isinstance(exc, MediaCutError):
+        return HTTPException(status_code=500, detail=f"Audio cut failed: {exc}")
+    return HTTPException(status_code=500, detail=f"Audio cut failed: {exc}")
+
+
+def _finish_audio_cut(
+    src: str,
+    work_dir: Path,
+    remove_start_sec: float,
+    remove_end_sec: float,
+    topic: str,
+    language: str,
+) -> dict:
+    final_path = work_dir / "cut.mp3"
+    try:
+        result = cut_media(
+            src,
+            str(final_path),
+            remove_start_sec,
+            remove_end_sec,
+            "audio",
+        )
+        r2_key = build_speech_r2_key("cut", language, topic, "mp3")
+        url = upload_output(str(final_path), r2_key)
+    except (CutValidationError, MediaCutError) as exc:
+        raise _audio_cut_errors(exc) from exc
+    except Exception as exc:
+        raise _audio_cut_errors(exc) from exc
+    return {
+        "audio_r2_key": r2_key,
+        "audio_url": url,
+        "duration_seconds": result.duration_seconds,
+        "removed_start_sec": result.removed_start_sec,
+        "removed_end_sec": result.removed_end_sec,
+    }
+
+
+@router.post("/audio/cut")
+def cut_audio(req: AudioCutRequest):
+    """Remove a time interval from a saved audio file, keeping the remainder."""
+    if not _ffmpeg_available():
+        raise HTTPException(status_code=503, detail="FFmpeg required for audio cutting")
+    key = req.audio_r2_key.strip()
+    if not key or ".." in key:
+        raise HTTPException(status_code=400, detail="Invalid audio key")
+
+    job_id = uuid.uuid4().hex
+    work_dir = TEMP_AUDIO_DIR / "audio_cut_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        ext = Path(key).suffix.lower()
+        if ext not in _ALLOWED_AUDIO_EXTS:
+            ext = ".mp3"
+        src = _resolve_audio_key(key, dest=work_dir / f"source{ext}")
+        return _finish_audio_cut(
+            src, work_dir, req.remove_start_sec, req.remove_end_sec,
+            req.topic, req.language,
+        )
+    finally:
+        _cleanup_dir(work_dir)
+
+
+@router.post("/audio/cut/upload")
+def cut_audio_upload(
+    audio: UploadFile = File(...),
+    remove_start_sec: float = Form(...),
+    remove_end_sec: float = Form(...),
+    topic: str = Form("Untitled"),
+    language: str = Form("en"),
+):
+    """Upload an audio file and remove a time interval from it."""
+    if not _ffmpeg_available():
+        raise HTTPException(status_code=503, detail="FFmpeg required for audio cutting")
+    suffix = Path(audio.filename or "").suffix.lower()
+    if suffix not in _ALLOWED_AUDIO_EXTS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported audio type. Use MP3, WAV, M4A, OGG, FLAC, AAC or WebM.",
+        )
+
+    job_id = uuid.uuid4().hex
+    work_dir = TEMP_AUDIO_DIR / "audio_cut_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    src_path = work_dir / f"source{suffix}"
+    try:
+        _, prefix = copy_upload_capped(audio, src_path)
+        try:
+            validate_audio_upload(audio.filename or f"source{suffix}", audio.content_type, prefix)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return _finish_audio_cut(
+            str(src_path), work_dir, remove_start_sec, remove_end_sec,
+            topic, language,
+        )
+    finally:
+        _cleanup_dir(work_dir)

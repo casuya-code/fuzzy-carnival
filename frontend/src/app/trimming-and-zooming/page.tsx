@@ -68,6 +68,7 @@ import {
 } from "@/lib/localOverlay";
 
 import { createObjectUrlRegistry } from "@/lib/objectUrls";
+import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
 
 import type { AspectRatio } from "@/lib/platformAspects";
 
@@ -115,6 +116,9 @@ function TrimmingAndZoomingPageInner() {
   const [clips, setClips] = useState<ClipItem[]>([]);
 
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
+  const [hookText, setHookText] = useState("");
+  const [hookDuration, setHookDuration] = useState(3);
+  const [hookPosition, setHookPosition] = useState<HookPosition>("top");
 
   const [trimEndSec, setTrimEndSec] = useState(0.5);
 
@@ -660,6 +664,12 @@ function TrimmingAndZoomingPageInner() {
 
           preview: quickPreview,
 
+          hook_text: hookText.trim() || undefined,
+
+          hook_duration_sec: hookText.trim() ? hookDuration : undefined,
+
+          hook_position: hookText.trim() ? hookPosition : undefined,
+
         }, finalizeVideo);
 
       } else {
@@ -709,6 +719,12 @@ function TrimmingAndZoomingPageInner() {
           font_path: loadBrandFont()?.font_path,
 
           preview: quickPreview,
+
+          hook_text: hookText.trim() || undefined,
+
+          hook_duration_sec: hookText.trim() ? hookDuration : undefined,
+
+          hook_position: hookText.trim() ? hookPosition : undefined,
 
         }, processVideo);
 
@@ -1280,13 +1296,33 @@ function TrimmingAndZoomingPageInner() {
 
 
 
+        {/* Reels hook */}
+        <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
+          <div className="flex items-center justify-between gap-2 border-b pb-2">
+            <h2 className="text-base sm:text-lg font-semibold">④ Reels hook</h2>
+            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-mono text-blue-700">
+              {hookText.trim() ? "On" : "Off"}
+            </span>
+          </div>
+          <HookTextEditor
+            text={hookText}
+            duration={hookDuration}
+            position={hookPosition}
+            onTextChange={setHookText}
+            onDurationChange={setHookDuration}
+            onPositionChange={setHookPosition}
+          />
+        </section>
+
+
+
         {/* Audio + settings */}
 
         <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
 
           <div className="flex items-center justify-between gap-2 border-b pb-2">
 
-            <h2 className="text-base sm:text-lg font-semibold">④ Audio &amp; Parameters</h2>
+            <h2 className="text-base sm:text-lg font-semibold">⑤ Audio &amp; Parameters</h2>
 
           </div>
 

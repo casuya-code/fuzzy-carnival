@@ -33,6 +33,7 @@ import {
   type VideoQualitySettings,
 } from "@/lib/mediaQuality";
 import { createObjectUrlRegistry } from "@/lib/objectUrls";
+import { downloadUrl } from "@/lib/download";
 import { useEffect, useRef, useState } from "react";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -120,14 +121,14 @@ function ModePicker({
   return (
     <div>
       <div className="mb-1 text-xs font-medium text-gray-600">Engine</div>
-      <div className="inline-flex rounded-lg border bg-gray-50 p-1" role="group" aria-label="Quality engine">
+      <div className="grid grid-cols-2 gap-2 rounded-lg border bg-gray-50 p-1" role="group" aria-label="Quality engine">
         {(["fast", "pro"] as const).map((mode) => (
           <button
             key={mode}
             type="button"
             onClick={() => onChange(mode)}
             aria-pressed={value === mode}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+            className={`flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition ${
               value === mode ? "bg-white text-blue-700 shadow-sm" : "text-gray-500 hover:text-gray-700"
             }`}
           >
@@ -320,7 +321,7 @@ function ImproveQualityPageInner() {
         </p>
       </div>
 
-      <div className="flex gap-2 border-b border-gray-200" role="tablist" aria-label="Media type">
+      <div className="grid grid-cols-2 gap-2 border-b border-gray-200" role="tablist" aria-label="Media type">
         {(["image", "video"] as const).map((kind) => (
           <button
             key={kind}
@@ -329,7 +330,7 @@ function ImproveQualityPageInner() {
             aria-selected={tab === kind}
             onClick={() => switchTab(kind)}
             disabled={busy}
-            className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${
+            className={`flex items-center justify-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
               tab === kind
                 ? "border-blue-600 text-blue-700"
                 : "border-transparent text-gray-500 hover:text-gray-700"
@@ -641,13 +642,13 @@ function ImproveQualityPageInner() {
               <p className="text-xs text-amber-700">Note: {result.fallback_reason}</p>
             )}
             <div className="flex flex-wrap gap-3">
-              <a
-                href={result.url}
-                download={resultName}
+              <button
+                type="button"
+                onClick={() => void downloadUrl(result.url, resultName)}
                 className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 Download
-              </a>
+              </button>
               <a
                 href={result.url}
                 target="_blank"

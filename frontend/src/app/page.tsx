@@ -40,6 +40,14 @@ const tools = [
     step: "3",
   },
   {
+    href: "/cut",
+    icon: "🪄",
+    title: "Cut Segment",
+    desc: "Remove a time range.",
+    tip: "Remove a time interval from a video or audio file and keep the rest.",
+    step: "3b",
+  },
+  {
     href: "/photos",
     icon: "🖼️",
     title: "Photos → Video",

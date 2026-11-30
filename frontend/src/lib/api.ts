@@ -1639,3 +1639,107 @@ export async function waitForMediaQualityJob(
     options.signal?.removeEventListener("abort", onExternalAbort);
   }
 }
+
+// ---------- Cut a segment out of a video or audio file ----------
+
+export interface CutResult {
+  duration_seconds?: number;
+  removed_start_sec?: number;
+  removed_end_sec?: number;
+}
+
+export interface VideoCutResult extends CutResult {
+  video_r2_key: string;
+  video_url: string;
+}
+
+export interface AudioCutResult extends CutResult {
+  audio_r2_key: string;
+  audio_url: string;
+}
+
+export interface CutVideoRequest {
+  file?: File | null;
+  video_r2_key?: string | null;
+  remove_start_sec: number;
+  remove_end_sec: number;
+  topic?: string;
+  language?: string;
+}
+
+export interface CutAudioRequest {
+  file?: File | null;
+  audio_r2_key?: string | null;
+  remove_start_sec: number;
+  remove_end_sec: number;
+  topic?: string;
+  language?: string;
+}
+
+export async function cutVideo(payload: CutVideoRequest): Promise<VideoCutResult> {
+  if (!payload.file && !payload.video_r2_key) {
+    throw new Error("Choose a video file or a saved video first");
+  }
+  const fd = new FormData();
+  if (payload.file) fd.append("video", payload.file, payload.file.name);
+  if (payload.video_r2_key) fd.append("video_r2_key", payload.video_r2_key);
+  fd.append("remove_start_sec", String(payload.remove_start_sec));
+  fd.append("remove_end_sec", String(payload.remove_end_sec));
+  fd.append("topic", payload.topic || "Cut");
+  fd.append("language", payload.language || "en");
+  const res = await fetch(`${API_BASE}/api/v1/video/cut`, {
+    method: "POST",
+    body: fd,
+    headers: backendAuthHeaders(),
+  });
+  if (!res.ok) {
+    const detail = extractDetail(await res.text());
+    throw new Error(detail || `Video cut failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function cutAudio(payload: CutAudioRequest): Promise<AudioCutResult> {
+  if (!payload.file && !payload.audio_r2_key) {
+    throw new Error("Choose an audio file or a saved audio file first");
+  }
+
+  if (payload.file) {
+    if (payload.audio_r2_key) {
+      throw new Error("Choose a file or a saved audio file, not both");
+    }
+    const fd = new FormData();
+    fd.append("audio", payload.file, payload.file.name);
+    fd.append("remove_start_sec", String(payload.remove_start_sec));
+    fd.append("remove_end_sec", String(payload.remove_end_sec));
+    fd.append("topic", payload.topic || "Cut");
+    fd.append("language", payload.language || "en");
+    const res = await fetch(`${API_BASE}/api/v1/audio/cut/upload`, {
+      method: "POST",
+      body: fd,
+      headers: backendAuthHeaders(),
+    });
+    if (!res.ok) {
+      const detail = extractDetail(await res.text());
+      throw new Error(detail || `Audio cut failed (${res.status})`);
+    }
+    return res.json();
+  }
+
+  const res = await fetch(`${API_BASE}/api/v1/audio/cut`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...backendAuthHeaders() },
+    body: JSON.stringify({
+      audio_r2_key: payload.audio_r2_key,
+      remove_start_sec: payload.remove_start_sec,
+      remove_end_sec: payload.remove_end_sec,
+      topic: payload.topic || "Cut",
+      language: payload.language || "en",
+    }),
+  });
+  if (!res.ok) {
+    const detail = extractDetail(await res.text());
+    throw new Error(detail || `Audio cut failed (${res.status})`);
+  }
+  return res.json();
+}

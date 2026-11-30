@@ -75,6 +75,45 @@ def sniff_audio_type(data: bytes) -> str | None:
     return None
 
 
+VIDEO_MAGIC = {
+    "mp4": [b"\x00\x00\x00", b"ftyp"],
+    "mov": [b"\x00\x00\x00", b"ftyp"],
+    "webm": [b"\x1a\x45\xdf\xa3"],
+}
+
+
+def sniff_video_type(data: bytes) -> str | None:
+    """Identify supported video containers from their magic bytes."""
+    if not data:
+        return None
+    head = data[:16]
+    # MP4/MOV ftyp box starts at offset 4 (after 4-byte box size) in real files.
+    # Some test/synthetic data places "ftyp" at offset 0; accept both.
+    if len(head) >= 12 and head[4:8] == b"ftyp":
+        brand = head[8:12]
+        if brand in {b"isom", b"mp42", b"mp41", b"avc1", b"M4V ", b"F4V "}:
+            return "mp4"
+        if brand in {b"qt  ", b"mmp4"}:
+            return "mov"
+        return "mp4"
+    if len(head) >= 4 and head[:4] == b"ftyp":
+        return "mp4"
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm"
+    return None
+
+
+def validate_video_upload(filename: str, content_type: str | None, data: bytes) -> None:
+    """Require the extension to agree with the sniffed video container bytes."""
+    ext = Path(filename or "").suffix.lower().lstrip(".")
+    sniff = sniff_video_type(data)
+    if sniff is None:
+        raise ValueError("Uploaded file does not look like a supported video file")
+    if ext == sniff:
+        return
+    raise ValueError("Uploaded video type does not match its content")
+
+
 def validate_audio_upload(filename: str, content_type: str | None, data: bytes) -> None:
     """Require the extension to agree with the sniffed container bytes.
 

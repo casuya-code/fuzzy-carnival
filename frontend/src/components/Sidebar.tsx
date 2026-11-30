@@ -12,6 +12,7 @@ const NAV = [
   { href: "/speech-and-background", label: "Mix Audio", icon: "🎵", desc: "Mix voice with background" },
   { href: "/improve-quality", label: "Improve Quality", icon: "✨", desc: "Clean up photos and videos" },
   { href: "/trimming-and-zooming", label: "Edit Video", icon: "✂️", desc: "Trim and zoom clips" },
+  { href: "/cut", label: "Cut Segment", icon: "🪄", desc: "Remove a time range" },
   { href: "/photos", label: "Photos → Video", icon: "🖼️", desc: "Animation from your pictures" },
   { href: "/animated-captions", label: "Captions", icon: "💬", desc: "Put words on your video" },
   { href: "/publish-package", label: "Publish", icon: "📦", desc: "Thumbnail and short clips" },

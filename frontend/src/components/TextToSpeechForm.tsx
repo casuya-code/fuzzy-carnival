@@ -168,7 +168,7 @@ export default function TextToSpeechForm({
           <button
             type="button"
             onClick={() => setLanguage("en")}
-            className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${language === "en" ? "border-blue-500 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${language === "en" ? "border-blue-500 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
           >
             🇬🇧 English
           </button>
