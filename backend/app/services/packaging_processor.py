@@ -8,6 +8,7 @@ import logging
 import os
 import shutil
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageStat
@@ -292,6 +293,7 @@ def generate_viral_thumbnail(
     return output_thumb_path
 
 
+@lru_cache(maxsize=256)
 def _has_audio(path: str) -> bool:
     try:
         res = subprocess.run(

@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -383,6 +384,7 @@ def validate_reference(path: str, min_seconds: float = 3.0, max_seconds: float =
     return info
 
 
+@lru_cache(maxsize=256)
 def get_duration(path: str) -> float:
     """Return media duration in seconds (ffprobe, then WAV header, else 0)."""
     if _ffprobe_available():

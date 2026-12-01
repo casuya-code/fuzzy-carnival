@@ -1,4 +1,5 @@
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from app.services.job_context import check_cancelled, run_ffmpeg
@@ -68,6 +69,7 @@ def preview_dims(aspect_ratio: str) -> tuple[int, int]:
     return PREVIEW_WIDTH, max(2, height)
 
 
+@lru_cache(maxsize=256)
 def _has_audio_stream(path: str) -> bool:
     """Return True when the file has at least one audio stream."""
     try:

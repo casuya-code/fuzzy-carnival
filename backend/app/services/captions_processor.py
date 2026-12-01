@@ -8,6 +8,7 @@ FFmpeg's libass renderer burns the generated .ass file into the video.
 import os
 import re
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from app.config import (
@@ -32,6 +33,21 @@ from app.services.text_styles import (
     normalize_text_style,
     style_to_ass_style,
 )
+
+
+@lru_cache(maxsize=256)
+def _has_audio_stream_cached(path: str) -> bool:
+    try:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=True,
+        )
+        return bool(probe.stdout.strip())
+    except Exception:
+        return True
 
 HIGHLIGHT = "&H00FFFF&"  # ASS BGR -> bright yellow
 BASE = "&HFFFFFF&"       # white
@@ -328,19 +344,7 @@ def burn_captions_onto_video(
         vf_parts.append(f"scale={dims[0]}:{dims[1]}:flags=lanczos")
     vf_parts.append("format=yuv420p")
 
-    # Detect audio stream to avoid failing on silent videos.
-    has_audio = False
-    try:
-        probe = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", in_abs],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=True,
-        )
-        has_audio = bool(probe.stdout.strip())
-    except Exception:
-        has_audio = True
+    has_audio = _has_audio_stream_cached(in_abs)
 
     cmd = [
         "ffmpeg", "-nostdin", "-y",

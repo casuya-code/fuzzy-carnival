@@ -3,6 +3,7 @@
 import RequireAuth from "@/components/RequireAuth";
 
 import Image from "next/image";
+import { memo } from "react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearDeliverables, DeliverableItem, loadDeliverables, removeDeliverable } from "@/lib/history";
@@ -34,7 +35,7 @@ const KIND_ICON: Record<DeliverableItem["kind"], string> = {
 };
 
 /** Show the metadata we already persist for each deliverable instead of hiding it. */
-function MetaDetails({ meta }: { meta?: Record<string, unknown> }) {
+const MetaDetails = memo(function MetaDetails({ meta }: { meta?: Record<string, unknown> }) {
   if (!meta) return null;
   const bits: React.ReactNode[] = [];
   if (typeof meta.width === "number" && typeof meta.height === "number") {
@@ -96,7 +97,7 @@ function MetaDetails({ meta }: { meta?: Record<string, unknown> }) {
       {bits}
     </div>
   );
-}
+});
 
 export default function HistoryPage() {
   const router = useRouter();
