@@ -128,11 +128,24 @@ export default function Home() {
             {totalUsers === null ? "…" : totalUsers.toLocaleString()} {totalUsers === 1 ? "user" : "users"}
           </span>
         </div>
-        <p className="mt-2 text-sm sm:text-base text-gray-600 max-w-3xl">Speech and video, in a few steps.</p>
+        <p className="mt-2 text-sm sm:text-base text-gray-600 max-w-3xl">
+          Speech, audio, quality, video, captions, and publish — all in one place.
+        </p>
         <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3 text-sm w-full">
           <span className="flex items-center justify-center rounded-full bg-blue-50 px-2 sm:px-3 py-2 text-blue-700 font-medium text-center">Easy</span>
           <span className="flex items-center justify-center rounded-full bg-emerald-50 px-2 sm:px-3 py-2 text-emerald-700 font-medium text-center">EN &amp; SW</span>
           <span className="flex items-center justify-center rounded-full bg-gray-100 px-2 sm:px-3 py-2 text-gray-700 font-medium text-center">Save &amp; download</span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5 text-xs text-gray-500">
+          <span className="rounded-full bg-gray-50 px-2 py-1">🎙️ Speech</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">🎵 Mix Audio</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">✨ Improve Quality</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">✂️ Edit Video</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">🪄 Cut Segment</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">🖼️ Photos → Video</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">💬 Captions</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">📦 Publish</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">🗂️ Files</span>
         </div>
         {!loading && !user ? (
           <div className="mt-5 grid w-full grid-cols-2 gap-3 border-t border-gray-100 pt-5">

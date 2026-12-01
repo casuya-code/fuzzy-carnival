@@ -1,9 +1,10 @@
 # Yakodonyo Studio
 
 Clone voices and produce short-form video in **English** and **Swahili** from one
-browser app: generate speech, mix audio, trim and zoom video, burn karaoke
-captions, and publish a YouTube-ready package — with cloud and local TTS engines,
-Cloudflare R2 storage, and a FastAPI backend.
+browser app: generate speech, mix audio, improve quality, trim and zoom video,
+cut unwanted segments, burn karaoke captions, animate photos, and publish a
+YouTube-ready package — with cloud and local TTS engines, Cloudflare R2 storage,
+and a FastAPI backend.
 
 ![Yakodonyo Studio home screen](docs/screenshots/home.jpeg)
 
