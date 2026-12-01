@@ -8,6 +8,8 @@ and a FastAPI backend.
 
 ![Yakodonyo Studio home screen](docs/screenshots/home.jpeg)
 
+![Cut Segment page](docs/screenshots/cut.jpeg)
+
 ## At a glance
 
 | | |
