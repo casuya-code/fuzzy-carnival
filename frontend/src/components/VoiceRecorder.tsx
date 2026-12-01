@@ -313,11 +313,11 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="flex flex-nowrap gap-2">
         <button
           type="button"
           onClick={() => setMode("record")}
-          className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${mode === "record" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
+          className={`flex-1 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${mode === "record" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
         >
           Record{" "}
           <InfoTip text="Record a sample with your microphone." label="Record details" focusable={false} />
@@ -325,7 +325,7 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
         <button
           type="button"
           onClick={() => setMode("upload")}
-          className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition ${mode === "upload" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
+          className={`flex-1 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${mode === "upload" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
         >
           Upload{" "}
           <InfoTip text="Upload a saved voice sample file." label="Upload details" focusable={false} />
@@ -334,14 +334,14 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
           <button
             onClick={start}
             disabled={uploading}
-            className="rounded-lg bg-red-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+            className="flex-1 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
           >
             {uploading ? "Uploading..." : done ? "Record again" : "Start recording"}
           </button>
         ) : mode === "record" && recording ? (
           <button
             onClick={stop}
-            className="rounded-lg bg-gray-800 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900"
+            className="flex-1 rounded-lg bg-gray-800 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900"
           >
             Stop ({seconds}s)
           </button>
