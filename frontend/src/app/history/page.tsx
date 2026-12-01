@@ -226,7 +226,7 @@ export default function HistoryPage() {
                   ) : item.kind === "cut" && item.meta?.media_type === "audio" ? (
                     <audio
                       src={item.url}
-                      className="mt-4 w-full"
+                      className="mt-4 h-10 w-full"
                       controls
                       preload="none"
                     />
@@ -242,14 +242,14 @@ export default function HistoryPage() {
 
                   <MetaDetails meta={item.meta} />
 
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex items-center gap-2 min-w-0">
                     {item.kind === "preset" ? (
                       <button
                         onClick={() => {
                           const route = typeof item.meta?.route === "string" ? item.meta.route : "/publish-package";
                           router.push(`${route}?preset=${encodeURIComponent(item.id)}`);
                         }}
-                        className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                        className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                       >
                         Load
                       </button>
@@ -264,13 +264,13 @@ export default function HistoryPage() {
                               "download"
                           )
                         }
-                        className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                        className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                       >
                         Download
                       </button>
                     )}
                     {item.kind !== "preset" && item.r2_key && (
-                      <span className="truncate text-[10px] text-gray-400">{item.r2_key}</span>
+                      <span className="min-w-0 truncate text-[10px] text-gray-400" title={item.r2_key}>{item.r2_key}</span>
                     )}
                   </div>
                 </div>

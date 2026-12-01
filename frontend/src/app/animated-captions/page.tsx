@@ -1056,7 +1056,7 @@ function AnimatedCaptionsPageInner() {
 
                   <div className="space-y-2">
 
-                    <video controls preload="metadata" src={selectedVideo.video_url} className="w-full rounded-lg bg-black max-h-64" />
+                    <video controls preload="metadata" src={selectedVideo.video_url} className="aspect-video w-full rounded-lg bg-black" />
 
                     <p className="text-[11px] font-mono text-gray-500 truncate">{selectedVideo.video_r2_key || selectedVideo.video_url}</p>
 
@@ -1844,7 +1844,7 @@ function AnimatedCaptionsPageInner() {
 
             )}
 
-            <video controls preload="metadata" src={result.video_url} className="w-full rounded-lg bg-black max-h-[520px]" />
+            <video controls preload="metadata" src={result.video_url} className="aspect-video w-full rounded-lg bg-black" />
 
             <div className="flex items-center gap-3 flex-wrap">
 

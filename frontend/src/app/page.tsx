@@ -121,7 +121,7 @@ export default function Home() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">Yakodonyo Studio</h1>
           <InfoTip text="Create speech and videos in a few easy steps. Use the menu or pick a tool below." label="About" />
           <span
-            className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 min-w-[4.5rem]"
             title="Registered accounts"
           >
             <span aria-hidden="true">👥</span>

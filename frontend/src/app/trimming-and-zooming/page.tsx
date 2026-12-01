@@ -1633,7 +1633,7 @@ function TrimmingAndZoomingPageInner() {
 
             </div>
 
-            <video controls preload="metadata" src={result.video_url} className="w-full rounded-lg bg-black max-h-[480px]" />
+            <video controls preload="metadata" src={result.video_url} className="aspect-video w-full rounded-lg bg-black" />
 
             <div className="flex items-center gap-3 flex-wrap">
 

@@ -343,19 +343,19 @@ function CutInner() {
               <label htmlFor="cut-video-file" className="mb-1 block text-xs font-medium text-gray-600">
                 Video file
               </label>
-              <div className="flex gap-2">
+              <div className="flex min-w-0 gap-2">
                 <input
                   id="cut-video-file"
                   type="file"
                   accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
                   onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
-                  className="flex-1 text-sm text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-blue-700"
+                  className="min-w-0 flex-1 text-sm text-gray-600 file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2 file:py-1.5 file:text-xs file:font-medium file:text-blue-700 sm:file:mr-3 sm:file:px-3 sm:file:text-sm"
                 />
                 {videoFile && (
                   <button
                     type="button"
                     onClick={() => setVideoFile(null)}
-                    className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 transition"
+                    className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50 transition"
                   >
                     Clear
                   </button>
@@ -391,19 +391,19 @@ function CutInner() {
               <label htmlFor="cut-audio-file" className="mb-1 block text-xs font-medium text-gray-600">
                 Audio file
               </label>
-              <div className="flex gap-2">
+              <div className="flex min-w-0 gap-2">
                 <input
                   id="cut-audio-file"
                   type="file"
                   accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm"
                   onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
-                  className="flex-1 text-sm text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-blue-700"
+                  className="min-w-0 flex-1 text-sm text-gray-600 file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2 file:py-1.5 file:text-xs file:font-medium file:text-blue-700 sm:file:mr-3 sm:file:px-3 sm:file:text-sm"
                 />
                 {audioFile && (
                   <button
                     type="button"
                     onClick={() => setAudioFile(null)}
-                    className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
+                    className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50"
                   >
                     Clear
                   </button>
@@ -569,9 +569,9 @@ function CutInner() {
             )}
           </div>
           {outcome.kind === "video" ? (
-            <video src={outcome.url} controls playsInline className="w-full rounded-lg bg-black" />
+            <video src={outcome.url} controls playsInline className="aspect-video w-full rounded-lg bg-black" />
           ) : (
-            <audio src={outcome.url} controls className="w-full" />
+            <audio src={outcome.url} controls className="h-10 w-full" />
           )}
           <div className="flex flex-wrap gap-3">
             <button

@@ -823,7 +823,7 @@ function PhotosPageInner() {
               controls
               preload="metadata"
               src={result.video_url}
-              className="max-h-[480px] w-full rounded-lg bg-black"
+              className="aspect-video w-full rounded-lg bg-black"
             />
             <div className="flex flex-wrap items-center gap-3">
               <a
