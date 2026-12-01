@@ -1,0 +1,20 @@
+# Code owners for Yakodonyo Studio
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything
+* @casuya-code
+
+# Backend (Python / FastAPI)
+/backend/ @casuya-code
+
+# Frontend (Next.js / TypeScript / React)
+/frontend/ @casuya-code
+
+# CI/CD and GitHub config
+/.github/ @casuya-code
+
+# Documentation
+/docs/ @casuya-code
+README.md @casuya-code
+CONTRIBUTING.md @casuya-code
+SECURITY.md @casuya-code

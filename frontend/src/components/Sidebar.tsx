@@ -18,6 +18,7 @@ const NAV = [
   { href: "/publish-package", label: "Publish", icon: "📦", desc: "Thumbnail and short clips" },
   { href: "/history", label: "Files", icon: "🗂️", desc: "Find saved results" },
   { href: "/instruction-manual", label: "Help", icon: "📖", desc: "How to use each tool" },
+  { href: "/about", label: "About", icon: "ℹ️", desc: "About this app" },
 ];
 
 export default function Sidebar() {
