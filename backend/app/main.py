@@ -115,6 +115,10 @@ async def lifespan(_: FastAPI):
         await drain_media_quality_jobs()
     except Exception as e:
         logger.warning("Media quality job drain failed: %s", e, exc_info=True)
+    try:
+        await video_jobs.drain_jobs()
+    except Exception as e:
+        logger.warning("Video job drain failed: %s", e, exc_info=True)
 
 
 app = FastAPI(title="Bilingual Voice Clone API", version="1.0.0", lifespan=lifespan)
@@ -135,9 +139,16 @@ async def static_cache_control(request, call_next):
     response = await call_next(request)
     path = request.url.path
     # Generated output files are content-addressed/timestamped and immutable.
-    if request.method in {"GET", "HEAD"} and path.startswith("/static/") and response.status_code == 200:
-        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    if (
+        request.method in {"GET", "HEAD"}
+        and path.startswith("/static/")
+        and response.status_code == 200
+    ):
+        response.headers.setdefault(
+            "Cache-Control", "public, max-age=31536000, immutable"
+        )
     return response
+
 
 app.include_router(auth.router)
 app.include_router(observability.router)

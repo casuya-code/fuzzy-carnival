@@ -1,7 +1,12 @@
 import os
 from pathlib import Path
 
-from app.config import MSINGI_CHECKPOINT_PATH, MSINGI_LANGUAGE, TEMP_AUDIO_DIR, WEIGHTS_DIR
+from app.config import (
+    MSINGI_CHECKPOINT_PATH,
+    MSINGI_LANGUAGE,
+    TEMP_AUDIO_DIR,
+    WEIGHTS_DIR,
+)
 from app.engines.base import BaseTTSEngine
 
 # Coqui XTTS prompts for license acceptance on first use. In a server process
@@ -74,7 +79,9 @@ class MsingiSautiEngine(BaseTTSEngine):
         _patch_xtts_audio_loader()
 
         if self.custom_checkpoint and Path(self.custom_checkpoint).exists():
-            self.model = TTS(model_path=self.custom_checkpoint, config_path=None, gpu=False)
+            self.model = TTS(
+                model_path=self.custom_checkpoint, config_path=None, gpu=False
+            )
         else:
             self.model = TTS(MODEL_NAME, gpu=False)
         self._loaded = True
@@ -84,6 +91,7 @@ class MsingiSautiEngine(BaseTTSEngine):
         self._loaded = False
         try:
             import torch
+
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
         except Exception:

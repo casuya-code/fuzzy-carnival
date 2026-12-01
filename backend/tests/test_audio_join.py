@@ -31,8 +31,10 @@ def test_join_audio_files_builds_ffmpeg_command(monkeypatch, tmp_path):
     def fake_run(cmd, stdout=None, stderr=None, check=None):
         calls.append(cmd)
         Path(cmd[-1]).write_bytes(b"joined")
+
         class R:
             returncode = 0
+
         return R()
 
     monkeypatch.setattr(audio_processor, "_ffmpeg_available", lambda: True)
@@ -79,17 +81,25 @@ def test_join_endpoint_happy_path(monkeypatch, tmp_path):
     monkeypatch.setattr(storage, "_ffmpeg_available", lambda: True)
     monkeypatch.setattr(storage, "_resolve_audio_key", fake_resolve)
     monkeypatch.setattr(storage, "join_audio_files", fake_join)
-    monkeypatch.setattr(storage, "upload_output", lambda path, key: f"https://cdn.example/{key}")
+    monkeypatch.setattr(
+        storage, "upload_output", lambda path, key: f"https://cdn.example/{key}"
+    )
     monkeypatch.setattr(storage, "get_duration", lambda path: 12.34)
 
-    r = client.post("/api/v1/audio/join", json={
-        "audio_keys": ["a.mp3", "b.mp3"],
-        "gap_ms": 250,
-        "crossfade_ms": 0,
-        "output_format": "mp3",
-    })
+    r = client.post(
+        "/api/v1/audio/join",
+        json={
+            "audio_keys": ["a.mp3", "b.mp3"],
+            "gap_ms": 250,
+            "crossfade_ms": 0,
+            "output_format": "mp3",
+        },
+    )
     assert r.status_code == 200
     body = r.json()
-    assert body["audio_url"] == "https://cdn.example/outputs/" + body["audio_r2_key"].split("/")[-1]
+    assert (
+        body["audio_url"]
+        == "https://cdn.example/outputs/" + body["audio_r2_key"].split("/")[-1]
+    )
     assert body["duration_seconds"] == 12.34
     assert body["parts"] == 2

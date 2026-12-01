@@ -40,9 +40,7 @@ class CartesiaEngine(BaseTTSEngine):
         emotion=None,
     ) -> str:
         if not CARTESIA_API_KEY:
-            raise RuntimeError(
-                "Cartesia is not configured (set CARTESIA_API_KEY)"
-            )
+            raise RuntimeError("Cartesia is not configured (set CARTESIA_API_KEY)")
         if output_path is None:
             output_path = str(TEMP_AUDIO_DIR / f"cartesia_{uuid.uuid4().hex}.mp3")
         else:

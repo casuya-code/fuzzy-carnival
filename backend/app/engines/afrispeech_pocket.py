@@ -57,6 +57,10 @@ class AfriSpeechPocketEngine(BaseTTSEngine):
         self.last_warning = warning
 
         audio = self.model.generate_audio(voice_state, text)
-        arr = audio.detach().cpu().numpy() if hasattr(audio, "detach") else np.asarray(audio)
+        arr = (
+            audio.detach().cpu().numpy()
+            if hasattr(audio, "detach")
+            else np.asarray(audio)
+        )
         scipy.io.wavfile.write(output_path, self.sample_rate, arr)
         return output_path

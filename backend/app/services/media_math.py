@@ -4,9 +4,33 @@
 # covered by platform UI and the right ~150px by like/share buttons, so captions
 # are locked into the clean center-lower zone via MarginV=520 / MarginR=160.
 SAFE_ZONES = {
-    "9:16": {"w": 1080, "h": 1920, "font": 78, "ml": 90, "mr": 160, "mv": 520, "align": 2},
-    "1:1": {"w": 1080, "h": 1080, "font": 72, "ml": 80, "mr": 80, "mv": 180, "align": 2},
-    "16:9": {"w": 1920, "h": 1080, "font": 68, "ml": 140, "mr": 140, "mv": 120, "align": 2},
+    "9:16": {
+        "w": 1080,
+        "h": 1920,
+        "font": 78,
+        "ml": 90,
+        "mr": 160,
+        "mv": 520,
+        "align": 2,
+    },
+    "1:1": {
+        "w": 1080,
+        "h": 1080,
+        "font": 72,
+        "ml": 80,
+        "mr": 80,
+        "mv": 180,
+        "align": 2,
+    },
+    "16:9": {
+        "w": 1920,
+        "h": 1080,
+        "font": 68,
+        "ml": 140,
+        "mr": 140,
+        "mv": 120,
+        "align": 2,
+    },
 }
 
 DEFAULT_ASPECT_RATIO = "9:16"

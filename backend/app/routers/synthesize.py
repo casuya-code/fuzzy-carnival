@@ -60,7 +60,11 @@ from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 from app.observability import record, timed
 
-router = APIRouter(prefix="/api/v1", tags=["synthesize"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["synthesize"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 logger = logging.getLogger(__name__)
 
 # Prevent concurrent heavy synthesis jobs from piling up after client cancel/retry.
@@ -74,6 +78,7 @@ def is_synthesis_busy() -> bool:
 def _check_cancel(cancel_event: threading.Event | None) -> None:
     if cancel_event is not None and cancel_event.is_set():
         raise HTTPException(status_code=499, detail="Speech creation cancelled")
+
 
 # Singleton model manager
 _manager: ModelManager | None = None
@@ -117,11 +122,14 @@ def _cleanup_ref_cache() -> None:
     except Exception as e:
         logger.debug("Ref cache cleanup failed: %s", e)
 
+
 CLONING_ENGINES = {"kyutai", "afrispeech", "msingi"}
 
 
 def _uses_reference_sample(engine_name: str) -> bool:
-    return engine_name in CLONING_ENGINES or (engine_name == "elevenlabs" and ELEVENLABS_ENABLE_CLONING)
+    return engine_name in CLONING_ENGINES or (
+        engine_name == "elevenlabs" and ELEVENLABS_ENABLE_CLONING
+    )
 
 
 def get_manager() -> ModelManager:
@@ -189,7 +197,9 @@ def _split_with_pauses(text: str, max_len: int = 400) -> tuple[list[str], list[i
     return segments, gaps
 
 
-def _run_ffmpeg_cancellable(cmd: list[str], cancel_event: threading.Event | None) -> None:
+def _run_ffmpeg_cancellable(
+    cmd: list[str], cancel_event: threading.Event | None
+) -> None:
     """Run ffmpeg with periodic cancellation checks; kill the child on cancel."""
     proc = subprocess.Popen(
         cmd,
@@ -231,7 +241,9 @@ def _stitch_crossfade_cancellable(
         inputs.extend(["-i", chunk])
         if idx < len(chunks) - 1:
             gap = gaps_ms[idx] if gaps_ms and idx < len(gaps_ms) else pause_ms
-            filters.append(f"[{idx}:a]aresample=24000,apad=pad_dur={gap / 1000.0}[a{idx}];")
+            filters.append(
+                f"[{idx}:a]aresample=24000,apad=pad_dur={gap / 1000.0}[a{idx}];"
+            )
         else:
             filters.append(f"[{idx}:a]aresample=24000[a{idx}];")
     prev = "a0"
@@ -240,11 +252,20 @@ def _stitch_crossfade_cancellable(
         filters.append(f"[{prev}][a{idx}]acrossfade=d=0.020:c1=tri:c2=tri[{label}];")
         prev = label
     cmd = [
-        "ffmpeg", "-nostdin", "-y", "-loglevel", "error",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "error",
         *inputs,
-        "-filter_complex", "".join(filters).rstrip(";"),
-        "-map", "[out]",
-        "-c:a", "libmp3lame", "-b:a", "128k",
+        "-filter_complex",
+        "".join(filters).rstrip(";"),
+        "-map",
+        "[out]",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
         out_path,
     ]
     _run_ffmpeg_cancellable(cmd, cancel_event)
@@ -266,7 +287,10 @@ def _synthesize_chunked(
     chunks, gaps = _split_with_pauses(text)
     if len(chunks) == 1:
         return engine.synthesize(
-            text=text, reference_audio_path=ref_path, output_path=out_path, speaking_rate=speaking_rate
+            text=text,
+            reference_audio_path=ref_path,
+            output_path=out_path,
+            speaking_rate=speaking_rate,
         )
 
     if crossfade and not _ffmpeg_available():
@@ -285,20 +309,27 @@ def _synthesize_chunked(
             _check_cancel(cancel_event)
             tmp = str(TEMP_AUDIO_DIR / f"chunk_{job_id}_{i}.wav")
             engine.synthesize(
-                text=chunk, reference_audio_path=ref_path, output_path=tmp, speaking_rate=speaking_rate
+                text=chunk,
+                reference_audio_path=ref_path,
+                output_path=tmp,
+                speaking_rate=speaking_rate,
             )
             tmp_files.append(tmp)
 
         _check_cancel(cancel_event)
         if crossfade:
-            return _stitch_crossfade_cancellable(tmp_files, final_path, pause_ms, cancel_event)
+            return _stitch_crossfade_cancellable(
+                tmp_files, final_path, pause_ms, cancel_event
+            )
 
         # Pause-based stitching (for engines like MMS that lack natural breaths).
         # gaps_ms makes silence follow punctuation: a breath after a sentence,
         # a short catch after a comma.
         from app.services.audio_processor import stitch_audio_with_pauses
 
-        produced = stitch_audio_with_pauses(tmp_files, final_path, pause_ms=pause_ms, gaps_ms=gaps)
+        produced = stitch_audio_with_pauses(
+            tmp_files, final_path, pause_ms=pause_ms, gaps_ms=gaps
+        )
         _check_cancel(cancel_event)
         return produced
     finally:
@@ -335,7 +366,9 @@ def _drop_cached_result(cache_key: tuple, cached: SynthesizeResponse) -> None:
             _result_cache.pop(cache_key, None)
 
 
-def _lookup_cached_result(cache_key: tuple, *, skip_cache: bool) -> SynthesizeResponse | None:
+def _lookup_cached_result(
+    cache_key: tuple, *, skip_cache: bool
+) -> SynthesizeResponse | None:
     if skip_cache:
         return None
     # Hold the global lock only for the in-memory lookup/eviction. S3 HEAD and
@@ -372,7 +405,9 @@ def _remap_warning(requested: str, effective: str, language: str) -> str | None:
     if requested == effective:
         return None
     lang_name = "English" if language == "en" else "Swahili"
-    return f"Requested engine '{requested}' was remapped to '{effective}' for {lang_name}."
+    return (
+        f"Requested engine '{requested}' was remapped to '{effective}' for {lang_name}."
+    )
 
 
 def _join_warnings(existing: str | None, new: str | None) -> str | None:
@@ -442,7 +477,9 @@ _FALLBACK_CANDIDATES = {
 }
 
 
-def _enabled_fallbacks(language: str, manager: ModelManager, exclude: str | None = None) -> list[str]:
+def _enabled_fallbacks(
+    language: str, manager: ModelManager, exclude: str | None = None
+) -> list[str]:
     """Ordered local fallbacks that are actually enabled in this deployment (H15)."""
     preferred = _fallback_engine(language)
     names = [preferred, *_FALLBACK_CANDIDATES.get(language, ())]
@@ -573,27 +610,56 @@ def _synthesize_single(
     # Azure/ElevenLabs: single cloud call (text already normalized; length <= 2000)
     if engine_name == "azure":
         return engine.synthesize_for_language(
-            text=text, language=language, output_path=raw_out, speaking_rate=speaking_rate
+            text=text,
+            language=language,
+            output_path=raw_out,
+            speaking_rate=speaking_rate,
         )
     if engine_name == "elevenlabs":
-        return engine.synthesize(text=text, reference_audio_path=ref_path, output_path=raw_out)
+        return engine.synthesize(
+            text=text, reference_audio_path=ref_path, output_path=raw_out
+        )
     if engine_name == "cartesia":
         # Cartesia / Sonic-3 turns these delivery hints into audible pace + emotion.
         return engine.synthesize(
-            text=text, reference_audio_path=ref_path, output_path=raw_out,
-            speaking_rate=speaking_rate, emotion=emotion,
+            text=text,
+            reference_audio_path=ref_path,
+            output_path=raw_out,
+            speaking_rate=speaking_rate,
+            emotion=emotion,
         )
 
     if engine_name == "msingi" and len(text) > 400:
         return _synthesize_chunked(
-            engine, text, ref_path, raw_out, job_id, pause_ms=220, crossfade=True, speaking_rate=speaking_rate, cancel_event=cancel_event
+            engine,
+            text,
+            ref_path,
+            raw_out,
+            job_id,
+            pause_ms=220,
+            crossfade=True,
+            speaking_rate=speaking_rate,
+            cancel_event=cancel_event,
         )
-    if engine_name == "mms" and (len(_split_with_pauses(text)[0]) > 1 or len(text) > 120):
+    if engine_name == "mms" and (
+        len(_split_with_pauses(text)[0]) > 1 or len(text) > 120
+    ):
         return _synthesize_chunked(
-            engine, text, ref_path, raw_out, job_id, pause_ms=400, crossfade=False, speaking_rate=speaking_rate, cancel_event=cancel_event
+            engine,
+            text,
+            ref_path,
+            raw_out,
+            job_id,
+            pause_ms=400,
+            crossfade=False,
+            speaking_rate=speaking_rate,
+            cancel_event=cancel_event,
         )
     return engine.synthesize(
-        text=text, reference_audio_path=ref_path, output_path=raw_out, speaking_rate=speaking_rate
+        text=text,
+        reference_audio_path=ref_path,
+        output_path=raw_out,
+        speaking_rate=speaking_rate,
     )
 
 
@@ -615,8 +681,16 @@ def _run_synthesis(
     _check_cancel(cancel_event)
     if not segments or len(segments) <= 1:
         return _synthesize_single(
-            engine, engine_name, text, language, ref_path, raw_out, job_id,
-            speaking_rate, cancel_event, emotion,
+            engine,
+            engine_name,
+            text,
+            language,
+            ref_path,
+            raw_out,
+            job_id,
+            speaking_rate,
+            cancel_event,
+            emotion,
         )
     if not _ffmpeg_available():
         raise HTTPException(
@@ -630,20 +704,37 @@ def _run_synthesis(
             _check_cancel(cancel_event)
             tmp = str(TEMP_AUDIO_DIR / f"stage_{job_id}_{idx}.wav")
             produced = _synthesize_single(
-                engine, engine_name, segment, language, ref_path, tmp,
-                f"{job_id}_{idx}", speaking_rate, cancel_event, emotion,
+                engine,
+                engine_name,
+                segment,
+                language,
+                ref_path,
+                tmp,
+                f"{job_id}_{idx}",
+                speaking_rate,
+                cancel_event,
+                emotion,
             )
             tmp_files.append(produced)
         _check_cancel(cancel_event)
         return _stitch_crossfade_cancellable(
-            tmp_files, final_path, DEFAULT_PAUSE_MS, cancel_event, gaps_ms=list(gaps_ms or ())
+            tmp_files,
+            final_path,
+            DEFAULT_PAUSE_MS,
+            cancel_event,
+            gaps_ms=list(gaps_ms or ()),
         )
     finally:
         for p in tmp_files:
             Path(p).unlink(missing_ok=True)
 
 
-def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, cancel_event: threading.Event | None = None, lock_already_held: bool = False):
+def _synthesize_sync(
+    req: SynthesizeRequest,
+    request: Request | None = None,
+    cancel_event: threading.Event | None = None,
+    lock_already_held: bool = False,
+):
     started = time.perf_counter()
     requested_engine_name = req.engine
     cache_hit = False
@@ -670,10 +761,14 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
         # Interpret inline stage directions: [tone] notes and <emphasis> tags
         # are performed (never spoken), while [pause] becomes real silence.
         stage = parse_stage_directions(req.text)
-        raw_segments = tuple(normalize_text(seg, req.language) for seg in stage.segments)
+        raw_segments = tuple(
+            normalize_text(seg, req.language) for seg in stage.segments
+        )
         segments = tuple(seg for seg in raw_segments if seg.strip())
         if not segments:
-            raise HTTPException(status_code=400, detail="Text is empty after normalization")
+            raise HTTPException(
+                status_code=400, detail="Text is empty after normalization"
+            )
         gaps_ms = stage.gaps_ms
         if len(segments) != len(raw_segments):
             # A segment vanished during normalization: realign its boundaries.
@@ -689,11 +784,15 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
         text = " ".join(segments)
         # Explicit caller pace always wins; otherwise tone words gently nudge it.
         effective_rate = (
-            req.speaking_rate if req.speaking_rate is not None else suggested_rate(stage.tone)
+            req.speaking_rate
+            if req.speaking_rate is not None
+            else suggested_rate(stage.tone)
         )
         effective_emotion = suggested_emotion(stage.tone)
         stage_sig: tuple[tuple[int, ...], float | None, str | None] = (
-            gaps_ms, effective_rate, effective_emotion
+            gaps_ms,
+            effective_rate,
+            effective_emotion,
         )
 
         # Resolve engine (validate against language)
@@ -735,13 +834,19 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
                 raise HTTPException(
                     status_code=503, detail=f"Engine unavailable: {availability_error}"
                 ) from availability_error
-            fallback_name, engine, errors = _load_fallback(req.language, manager, exclude=engine_name)
+            fallback_name, engine, errors = _load_fallback(
+                req.language, manager, exclude=engine_name
+            )
             if fallback_name is None:
                 detail = f"{engine_name} unavailable: no fallback engine is available"
                 if errors:
                     detail += f" ({'; '.join(errors)})"
-                raise HTTPException(status_code=503, detail=detail) from availability_error
-            fallback_warning = f"{engine_name} unavailable. Fell back to '{fallback_name}'."
+                raise HTTPException(
+                    status_code=503, detail=detail
+                ) from availability_error
+            fallback_warning = (
+                f"{engine_name} unavailable. Fell back to '{fallback_name}'."
+            )
             engine_name = fallback_name
             warning = _join_warnings(
                 _request_warnings(req, requested_engine, engine_name), fallback_warning
@@ -760,11 +865,25 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
 
         effective_engine = engine_name
         try:
-            with timed("tts.synthesize", engine=engine_name, language=req.language, chars=len(text)):
+            with timed(
+                "tts.synthesize",
+                engine=engine_name,
+                language=req.language,
+                chars=len(text),
+            ):
                 produced = _run_synthesis(
-                    engine, engine_name, text, req.language, ref_path, raw_out, job_id,
-                    speaking_rate=effective_rate, cancel_event=cancel_event,
-                    segments=segments, gaps_ms=gaps_ms, emotion=effective_emotion,
+                    engine,
+                    engine_name,
+                    text,
+                    req.language,
+                    ref_path,
+                    raw_out,
+                    job_id,
+                    speaking_rate=effective_rate,
+                    cancel_event=cancel_event,
+                    segments=segments,
+                    gaps_ms=gaps_ms,
+                    emotion=effective_emotion,
                 )
             engine_warning = getattr(engine, "last_warning", None)
             if engine_warning:
@@ -777,18 +896,36 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
                     "ElevenLabs voice cloning is not available on your current plan. "
                     "Generated with the preset ElevenLabs voice instead.",
                 )
-                with timed("tts.synthesize", engine="elevenlabs", language=req.language, chars=len(text), phase="ivc-fallback"):
+                with timed(
+                    "tts.synthesize",
+                    engine="elevenlabs",
+                    language=req.language,
+                    chars=len(text),
+                    phase="ivc-fallback",
+                ):
                     produced = _run_synthesis(
-                        engine, "elevenlabs", text, req.language, None, raw_out, job_id,
-                        speaking_rate=effective_rate, cancel_event=cancel_event,
-                        segments=segments, gaps_ms=gaps_ms,
+                        engine,
+                        "elevenlabs",
+                        text,
+                        req.language,
+                        None,
+                        raw_out,
+                        job_id,
+                        speaking_rate=effective_rate,
+                        cancel_event=cancel_event,
+                        segments=segments,
+                        gaps_ms=gaps_ms,
                     )
             else:
                 raise HTTPException(status_code=500, detail=f"Synthesis failed: {e}")
         except MsingiReferenceRequiredError as e:
             # Missing user input, not a server fault.
             raise HTTPException(status_code=400, detail=str(e)) from e
-        except (AzureQuotaExceededError, ElevenLabsQuotaExceededError, CartesiaQuotaExceededError) as e:
+        except (
+            AzureQuotaExceededError,
+            ElevenLabsQuotaExceededError,
+            CartesiaQuotaExceededError,
+        ) as e:
             # Required smart quota fallback: cloud -> local engine for this language.
             fallback_name, fallback_engine, errors = _load_fallback(
                 req.language, manager, exclude=engine_name
@@ -805,7 +942,9 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
                 if isinstance(e, CartesiaQuotaExceededError)
                 else "ElevenLabs quota/rate limit reached"
             )
-            fallback_warning = f"{reason}. Fell back to '{fallback_name}' for this request."
+            fallback_warning = (
+                f"{reason}. Fell back to '{fallback_name}' for this request."
+            )
             engine_name = fallback_name
             warning = _join_warnings(
                 _request_warnings(req, requested_engine, engine_name), fallback_warning
@@ -822,7 +961,13 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
             # Re-run with fallback (new output path)
             raw_out_fb = str(TEMP_AUDIO_DIR / f"out_{job_id}_fb.wav")
             try:
-                with timed("tts.synthesize", engine=fallback_name, language=req.language, chars=len(text), phase="quota-fallback"):
+                with timed(
+                    "tts.synthesize",
+                    engine=fallback_name,
+                    language=req.language,
+                    chars=len(text),
+                    phase="quota-fallback",
+                ):
                     produced = _run_synthesis(
                         fallback_engine,
                         fallback_name,
@@ -840,7 +985,8 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
                 raw_out = raw_out_fb
             except Exception as fallback_error:
                 raise HTTPException(
-                    status_code=500, detail=f"'{fallback_name}' fallback synthesis failed: {fallback_error}"
+                    status_code=500,
+                    detail=f"'{fallback_name}' fallback synthesis failed: {fallback_error}",
                 ) from fallback_error
         except Exception as e:
             # Optional resilience: transient cloud errors are not silently falling back except quota.
@@ -855,12 +1001,21 @@ def _synthesize_sync(req: SynthesizeRequest, request: Request | None = None, can
                 try:
                     mp3_out = to_mp3(produced, candidate)
                 except Exception as e:
-                    logger.warning("MP3 encoding failed for %s: %s; keeping original container", produced, e)
-                    warning = _join_warnings(warning, "MP3 encoding unavailable; delivered original WAV audio.")
+                    logger.warning(
+                        "MP3 encoding failed for %s: %s; keeping original container",
+                        produced,
+                        e,
+                    )
+                    warning = _join_warnings(
+                        warning,
+                        "MP3 encoding unavailable; delivered original WAV audio.",
+                    )
                     mp3_out = produced
             else:
                 # No ffmpeg locally: keep original container (wav)
-                warning = _join_warnings(warning, "MP3 encoding unavailable; delivered WAV audio.")
+                warning = _join_warnings(
+                    warning, "MP3 encoding unavailable; delivered WAV audio."
+                )
                 mp3_out = produced
 
         _check_cancel(cancel_event)
@@ -999,8 +1154,13 @@ async def synthesize(req: SynthesizeRequest, request: Request):
         if result.error_type == "Cancelled":
             raise HTTPException(status_code=499, detail="Speech creation cancelled")
         if result.error_status:
-            raise HTTPException(status_code=result.error_status, detail=result.error_message or "Synthesis failed")
-        raise HTTPException(status_code=500, detail=result.error_message or "Synthesis failed")
+            raise HTTPException(
+                status_code=result.error_status,
+                detail=result.error_message or "Synthesis failed",
+            )
+        raise HTTPException(
+            status_code=500, detail=result.error_message or "Synthesis failed"
+        )
     finally:
         cancel_event.set()
         monitor.cancel()

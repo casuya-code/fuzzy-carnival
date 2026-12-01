@@ -20,7 +20,9 @@ def test_normalize_transition_validates_names():
 
 def test_parse_transitions_pads_to_gap_count():
     assert parse_transitions('["wiperight"]', 3, "fade") == [
-        "wiperight", "fade", "fade"
+        "wiperight",
+        "fade",
+        "fade",
     ]
     assert parse_transitions(None, 2) == ["fade", "fade"]
     with pytest.raises(ValueError):
@@ -63,9 +65,10 @@ def test_custom_transition_uses_xfade_custom_expression():
         duration_sec=0.5,
     )
     assert "transition=custom:expr=" in graph
-    assert "xfade=transition=wiperight:" in build_xfade_filtergraph(
-        [5.0, 5.0], ["wiperight"], 0.5
-    )[0]
+    assert (
+        "xfade=transition=wiperight:"
+        in build_xfade_filtergraph([5.0, 5.0], ["wiperight"], 0.5)[0]
+    )
 
 
 def test_heart_and_exchange_are_custom_transitions():

@@ -78,7 +78,8 @@ def test_output_dimensions_respect_cap():
 
 def test_video_filtergraph_keeps_requested_pipeline_order():
     graph, width, height, effective = build_quality_filtergraph(
-        1920, 1080,
+        1920,
+        1080,
         steps=VIDEO_STEPS,
         denoise_strength=0.5,
         sharpen_amount=0.7,
@@ -120,7 +121,11 @@ def test_pro_image_falls_back_when_ai_disabled(tmp_path, monkeypatch):
     Image.new("RGB", (120, 90), (30, 60, 90)).save(source)
 
     meta = iqp.improve_image(
-        str(source), str(tmp_path / "out"), mode="pro", steps="upscale", upscale_factor=2
+        str(source),
+        str(tmp_path / "out"),
+        mode="pro",
+        steps="upscale",
+        upscale_factor=2,
     )
 
     assert meta["ai_upscale"] is False
@@ -143,8 +148,17 @@ def fake_quality(monkeypatch):
             "video_url": "https://example.test/quality.mp4",
         }
 
-    probe_image = lambda _: {"width": 800, "height": 600, "megapixels": 0.48}
-    probe_video = lambda _: {"width": 640, "height": 360, "fps": 30, "duration": 5.0, "megapixels": 0.23}
+    def probe_image(_):
+        return {"width": 800, "height": 600, "megapixels": 0.48}
+
+    def probe_video(_):
+        return {
+            "width": 640,
+            "height": 360,
+            "fps": 30,
+            "duration": 5.0,
+            "megapixels": 0.23,
+        }
 
     monkeypatch.setattr(mqc, "probe_image", probe_image)
     monkeypatch.setattr(vq, "_media_tools_available", lambda: True)
@@ -154,7 +168,9 @@ def fake_quality(monkeypatch):
     return captured, store
 
 
-def test_image_process_forwards_settings_and_returns_result(client, auth_headers, fake_quality):
+def test_image_process_forwards_settings_and_returns_result(
+    client, auth_headers, fake_quality
+):
     captured, _ = fake_quality
     response = client.post(
         "/api/v1/image-quality/process",
@@ -209,7 +225,9 @@ def test_image_job_runs_in_background_with_progress(client, auth_headers, fake_q
     assert captured["image-quality"]["params"]["mode"] == "pro"
 
 
-def test_video_process_forwards_settings_and_preserves_audio_option(client, auth_headers, fake_quality):
+def test_video_process_forwards_settings_and_preserves_audio_option(
+    client, auth_headers, fake_quality
+):
     captured, _ = fake_quality
     response = client.post(
         "/api/v1/video-quality/process",
@@ -238,8 +256,15 @@ def test_video_process_forwards_settings_and_preserves_audio_option(client, auth
 def long_video(monkeypatch):
     monkeypatch.setattr(vq, "_media_tools_available", lambda: True)
     monkeypatch.setattr(
-        vq, "probe_video",
-        lambda _: {"width": 640, "height": 360, "fps": 30, "duration": 25.0, "megapixels": 0.23},
+        vq,
+        "probe_video",
+        lambda _: {
+            "width": 640,
+            "height": 360,
+            "fps": 30,
+            "duration": 25.0,
+            "megapixels": 0.23,
+        },
     )
 
 

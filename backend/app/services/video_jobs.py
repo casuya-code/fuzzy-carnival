@@ -112,7 +112,14 @@ class VideoJobStore:
                 return None
             return job
 
-    def update(self, job: VideoJob, *, status: str | None = None, progress: float | None = None, stage: str | None = None) -> None:
+    def update(
+        self,
+        job: VideoJob,
+        *,
+        status: str | None = None,
+        progress: float | None = None,
+        stage: str | None = None,
+    ) -> None:
         with self._lock:
             # A terminal status is authoritative: a late progress report from a
             # cancelled render must never resurrect it as "running".
@@ -164,7 +171,12 @@ class VideoJobStore:
     def _purge(self, ttl_sec: float = 3600) -> None:
         cutoff = time.time() - ttl_sec
         with self._lock:
-            stale = [j.id for j in self._jobs.values() if j.updated_at < cutoff and j.status in ("succeeded", "failed", "cancelled")]
+            stale = [
+                j.id
+                for j in self._jobs.values()
+                if j.updated_at < cutoff
+                and j.status in ("succeeded", "failed", "cancelled")
+            ]
             for job_id in stale:
                 self._jobs.pop(job_id, None)
 

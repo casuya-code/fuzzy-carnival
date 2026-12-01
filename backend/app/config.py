@@ -27,25 +27,43 @@ def _env_bool(name: str, default: bool) -> bool:
     return default
 
 
-def _env_int(name: str, default: int, *, min_value: int | None = None, max_value: int | None = None) -> int:
+def _env_int(
+    name: str,
+    default: int,
+    *,
+    min_value: int | None = None,
+    max_value: int | None = None,
+) -> int:
     raw = os.getenv(name)
     if raw is None or raw.strip() == "":
         return default
     try:
         val = int(raw.strip())
     except ValueError:
-        logger.warning("Invalid integer for %s=%r; using default=%s", name, raw, default)
+        logger.warning(
+            "Invalid integer for %s=%r; using default=%s", name, raw, default
+        )
         return default
     if min_value is not None and val < min_value:
-        logger.warning("Out-of-range integer for %s=%r; using default=%s", name, raw, default)
+        logger.warning(
+            "Out-of-range integer for %s=%r; using default=%s", name, raw, default
+        )
         return default
     if max_value is not None and val > max_value:
-        logger.warning("Out-of-range integer for %s=%r; using default=%s", name, raw, default)
+        logger.warning(
+            "Out-of-range integer for %s=%r; using default=%s", name, raw, default
+        )
         return default
     return val
 
 
-def _env_float(name: str, default: float, *, min_value: float | None = None, max_value: float | None = None) -> float:
+def _env_float(
+    name: str,
+    default: float,
+    *,
+    min_value: float | None = None,
+    max_value: float | None = None,
+) -> float:
     raw = os.getenv(name)
     if raw is None or raw.strip() == "":
         return default
@@ -56,13 +74,19 @@ def _env_float(name: str, default: float, *, min_value: float | None = None, max
         return default
     # H12: nan would slip past every comparison and inf would defeat ceilings.
     if not math.isfinite(val):
-        logger.warning("Non-finite float for %s=%r; using default=%s", name, raw, default)
+        logger.warning(
+            "Non-finite float for %s=%r; using default=%s", name, raw, default
+        )
         return default
     if min_value is not None and val < min_value:
-        logger.warning("Out-of-range float for %s=%r; using default=%s", name, raw, default)
+        logger.warning(
+            "Out-of-range float for %s=%r; using default=%s", name, raw, default
+        )
         return default
     if max_value is not None and val > max_value:
-        logger.warning("Out-of-range float for %s=%r; using default=%s", name, raw, default)
+        logger.warning(
+            "Out-of-range float for %s=%r; using default=%s", name, raw, default
+        )
         return default
     return val
 
@@ -82,7 +106,7 @@ def _load_dotenv(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         if line.startswith("export "):
-            line = line[len("export "):].lstrip()
+            line = line[len("export ") :].lstrip()
         key, _, val = line.partition("=")
         key = key.strip()
         val = val.strip()
@@ -135,7 +159,9 @@ if not AUTH_SECRET:
     if os.getenv("ENVIRONMENT", "dev").strip().lower() in {"prod", "production"}:
         raise RuntimeError("AUTH_SECRET must be set in production")
     AUTH_SECRET = secrets.token_urlsafe(32)
-AUTH_TOKEN_TTL_HOURS = _env_int("AUTH_TOKEN_TTL_HOURS", 168, min_value=1, max_value=24 * 30)
+AUTH_TOKEN_TTL_HOURS = _env_int(
+    "AUTH_TOKEN_TTL_HOURS", 168, min_value=1, max_value=24 * 30
+)
 EXPOSE_RESET_TOKENS = _env_bool("EXPOSE_RESET_TOKENS", False)
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT = _env_int("SMTP_PORT", 587, min_value=1, max_value=65535)
@@ -144,7 +170,9 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
 SMTP_FROM = os.getenv("SMTP_FROM", "").strip()
 SMTP_USE_TLS = _env_bool("SMTP_USE_TLS", True)
 UPLOAD_SCAN_URL = os.getenv("UPLOAD_SCAN_URL", "").strip()
-UPLOAD_SCAN_TIMEOUT_SEC = _env_float("UPLOAD_SCAN_TIMEOUT_SEC", 5.0, min_value=1.0, max_value=30.0)
+UPLOAD_SCAN_TIMEOUT_SEC = _env_float(
+    "UPLOAD_SCAN_TIMEOUT_SEC", 5.0, min_value=1.0, max_value=30.0
+)
 MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 300, min_value=1, max_value=500)
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 # H10: static serving and local media fallback are opt-in, never on by default.
@@ -152,8 +180,12 @@ SERVE_STATIC = _env_bool("SERVE_STATIC", False)
 EXPOSE_HEALTH_DETAILS = _env_bool("EXPOSE_HEALTH_DETAILS", False)
 # Local-disk media fallback is for development only. Disable in production when R2 is unconfigured.
 ALLOW_LOCAL_MEDIA_FALLBACK = _env_bool("ALLOW_LOCAL_MEDIA_FALLBACK", False)
-REF_CACHE_MAX_FILES = _env_int("REF_CACHE_MAX_FILES", 128, min_value=8, max_value=100_000)
-REF_CACHE_MAX_AGE_HOURS = _env_int("REF_CACHE_MAX_AGE_HOURS", 72, min_value=1, max_value=24 * 365)
+REF_CACHE_MAX_FILES = _env_int(
+    "REF_CACHE_MAX_FILES", 128, min_value=8, max_value=100_000
+)
+REF_CACHE_MAX_AGE_HOURS = _env_int(
+    "REF_CACHE_MAX_AGE_HOURS", 72, min_value=1, max_value=24 * 365
+)
 APP_DB_PATH = os.getenv("APP_DB_PATH", str(BASE_DIR / "data" / "app.db"))
 
 # --- Memory guard -----------------------------------------------------------------
@@ -187,12 +219,18 @@ if _cors_regex_env:
         re.compile(_cors_regex_env)
         CORS_ORIGIN_REGEX = _cors_regex_env
     except re.error as e:
-        logger.warning("Invalid CORS_ORIGIN_REGEX=%r (%s); falling back to localhost-only default", _cors_regex_env, e)
+        logger.warning(
+            "Invalid CORS_ORIGIN_REGEX=%r (%s); falling back to localhost-only default",
+            _cors_regex_env,
+            e,
+        )
         CORS_ORIGIN_REGEX = _default_cors_regex
 else:
     _wildcard_parts = [_wildcard_origin_regex(o) for o in _raw_origins if "*" in o]
     if _wildcard_parts:
-        CORS_ORIGIN_REGEX = "(?:" + "|".join([_default_cors_regex, *_wildcard_parts]) + ")"
+        CORS_ORIGIN_REGEX = (
+            "(?:" + "|".join([_default_cors_regex, *_wildcard_parts]) + ")"
+        )
     else:
         CORS_ORIGIN_REGEX = _default_cors_regex
 
@@ -221,7 +259,15 @@ MSINGI_LANGUAGE = os.getenv("MSINGI_LANGUAGE", "auto").strip().lower()
 SWAHILI_LOANWORDS_PATH = os.getenv("SWAHILI_LOANWORDS_PATH", "").strip()
 PREFETCH_STRICT = _env_bool("PREFETCH_STRICT", False)
 
-ENGINE_NAMES = ("kyutai", "afrispeech", "msingi", "mms", "azure", "elevenlabs", "cartesia")
+ENGINE_NAMES = (
+    "kyutai",
+    "afrispeech",
+    "msingi",
+    "mms",
+    "azure",
+    "elevenlabs",
+    "cartesia",
+)
 
 # --- Cloud TTS (Azure Speech / ElevenLabs) ---------------------------------------
 AZURE_SPEECH_KEY = os.getenv("AZURE_SPEECH_KEY", "")
@@ -232,9 +278,13 @@ AZURE_ENGLISH_VOICE = os.getenv("AZURE_ENGLISH_VOICE", "en-US-AriaNeural")
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 CARTESIA_API_KEY = os.getenv("CARTESIA_API_KEY", "").strip()
 CARTESIA_VOICE_ID = os.getenv("CARTESIA_VOICE_ID", "").strip()
-CARTESIA_MODEL_ID = os.getenv("CARTESIA_MODEL_ID", "sonic-latest").strip() or "sonic-latest"
+CARTESIA_MODEL_ID = (
+    os.getenv("CARTESIA_MODEL_ID", "sonic-latest").strip() or "sonic-latest"
+)
 ELEVENLABS_MODEL_ID = os.getenv("ELEVENLABS_MODEL_ID", "eleven_flash_v2_5")
-ELEVENLABS_DEFAULT_VOICE_ID = os.getenv("ELEVENLABS_DEFAULT_VOICE_ID", "nPczCjzI2devNBz1zQrb")
+ELEVENLABS_DEFAULT_VOICE_ID = os.getenv(
+    "ELEVENLABS_DEFAULT_VOICE_ID", "nPczCjzI2devNBz1zQrb"
+)
 ELEVENLABS_ENABLE_CLONING = _env_bool("ELEVENLABS_ENABLE_CLONING", False)
 
 # --- Audio processing -------------------------------------------------------------
@@ -245,22 +295,30 @@ DEFAULT_INTRO_SEC = _env_float("DEFAULT_INTRO_SEC", 1.5, min_value=0.0)
 MAX_INTRO_SEC = _env_float("MAX_INTRO_SEC", 60.0, min_value=0.0)
 DEFAULT_OUTRO_SEC = _env_float("DEFAULT_OUTRO_SEC", 2.5, min_value=0.0)
 MAX_OUTRO_SEC = _env_float("MAX_OUTRO_SEC", 10.0, min_value=0.0)
-DEFAULT_WORDS_PER_CHUNK = _env_int("DEFAULT_WORDS_PER_CHUNK", 3, min_value=1, max_value=1000)
+DEFAULT_WORDS_PER_CHUNK = _env_int(
+    "DEFAULT_WORDS_PER_CHUNK", 3, min_value=1, max_value=1000
+)
 MAX_WORDS_PER_CHUNK = _env_int("MAX_WORDS_PER_CHUNK", 8, min_value=1, max_value=1000)
 DEFAULT_TRIM_END_SEC = _env_float("DEFAULT_TRIM_END_SEC", 0.5, min_value=0.0)
 MAX_TRIM_END_SEC = _env_float("MAX_TRIM_END_SEC", 5.0, min_value=0.0)
 
 # --- Packaging --------------------------------------------------------------------
-DEFAULT_CLIP_LENGTH_SEC = _env_int("DEFAULT_CLIP_LENGTH_SEC", 40, min_value=1, max_value=86_400)
+DEFAULT_CLIP_LENGTH_SEC = _env_int(
+    "DEFAULT_CLIP_LENGTH_SEC", 40, min_value=1, max_value=86_400
+)
 MIN_CLIP_LENGTH_SEC = _env_int("MIN_CLIP_LENGTH_SEC", 5, min_value=1, max_value=86_400)
-MAX_CLIP_LENGTH_SEC = _env_int("MAX_CLIP_LENGTH_SEC", 180, min_value=1, max_value=86_400)
+MAX_CLIP_LENGTH_SEC = _env_int(
+    "MAX_CLIP_LENGTH_SEC", 180, min_value=1, max_value=86_400
+)
 
 # --- Social-ready video export defaults ------------------------------------------
 # Balanced for YouTube / Instagram / Facebook after platform re-compression.
 SOCIAL_VIDEO_CRF = _env_int("SOCIAL_VIDEO_CRF", 22, min_value=0, max_value=51)
 SOCIAL_VIDEO_PRESET = os.getenv("SOCIAL_VIDEO_PRESET", "veryfast")
 SOCIAL_AUDIO_BITRATE = os.getenv("SOCIAL_AUDIO_BITRATE", "160k")
-SOCIAL_AUDIO_RATE = _env_int("SOCIAL_AUDIO_RATE", 44100, min_value=8000, max_value=192_000)
+SOCIAL_AUDIO_RATE = _env_int(
+    "SOCIAL_AUDIO_RATE", 44100, min_value=8000, max_value=192_000
+)
 SOCIAL_MAXRATE = os.getenv("SOCIAL_MAXRATE", "12M")
 SOCIAL_BUFSIZE = os.getenv("SOCIAL_BUFSIZE", "24M")
 
@@ -269,16 +327,28 @@ SOCIAL_BUFSIZE = os.getenv("SOCIAL_BUFSIZE", "24M")
 # Pro mode is off by default: Real-ESRGAN is an optional dependency and its
 # weights must be provisioned explicitly (ENABLE_MEDIA_QUALITY_AI=1).
 ENABLE_MEDIA_QUALITY_AI = _env_bool("ENABLE_MEDIA_QUALITY_AI", False)
-MEDIA_QUALITY_MAX_INPUT_MP = _env_int("MEDIA_QUALITY_MAX_INPUT_MP", 16, min_value=1, max_value=200)
-MEDIA_QUALITY_MAX_OUTPUT_SIDE = _env_int("MEDIA_QUALITY_MAX_OUTPUT_SIDE", 4096, min_value=512, max_value=8192)
+MEDIA_QUALITY_MAX_INPUT_MP = _env_int(
+    "MEDIA_QUALITY_MAX_INPUT_MP", 16, min_value=1, max_value=200
+)
+MEDIA_QUALITY_MAX_OUTPUT_SIDE = _env_int(
+    "MEDIA_QUALITY_MAX_OUTPUT_SIDE", 4096, min_value=512, max_value=8192
+)
 MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC = _env_int(
     "MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC", 300, min_value=1, max_value=86_400
 )
-MEDIA_QUALITY_JOB_MAX_CONCURRENT = _env_int("MEDIA_QUALITY_JOB_MAX_CONCURRENT", 1, min_value=1, max_value=16)
+MEDIA_QUALITY_JOB_MAX_CONCURRENT = _env_int(
+    "MEDIA_QUALITY_JOB_MAX_CONCURRENT", 1, min_value=1, max_value=16
+)
 MEDIA_QUALITY_AI_MODEL_PATH = os.getenv("MEDIA_QUALITY_AI_MODEL_PATH", "").strip()
 MEDIA_QUALITY_AI_MODEL_URL = os.getenv("MEDIA_QUALITY_AI_MODEL_URL", "").strip()
 # Inputs above these thresholds are queued instead of blocking the request.
-MEDIA_QUALITY_ASYNC_MP = _env_int("MEDIA_QUALITY_ASYNC_MP", 4, min_value=1, max_value=200)
-MEDIA_QUALITY_ASYNC_VIDEO_SEC = _env_int("MEDIA_QUALITY_ASYNC_VIDEO_SEC", 20, min_value=1, max_value=86_400)
+MEDIA_QUALITY_ASYNC_MP = _env_int(
+    "MEDIA_QUALITY_ASYNC_MP", 4, min_value=1, max_value=200
+)
+MEDIA_QUALITY_ASYNC_VIDEO_SEC = _env_int(
+    "MEDIA_QUALITY_ASYNC_VIDEO_SEC", 20, min_value=1, max_value=86_400
+)
 # Frame-level AI upscale is bounded tightly; longer videos use the FFmpeg Pro path.
-MEDIA_QUALITY_AI_VIDEO_MAX_SEC = _env_int("MEDIA_QUALITY_AI_VIDEO_MAX_SEC", 30, min_value=1, max_value=300)
+MEDIA_QUALITY_AI_VIDEO_MAX_SEC = _env_int(
+    "MEDIA_QUALITY_AI_VIDEO_MAX_SEC", 30, min_value=1, max_value=300
+)

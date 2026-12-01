@@ -9,7 +9,11 @@ from app.services.text_normalizer import normalize_text
 from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 
-router = APIRouter(prefix="/api/v1", tags=["text"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["text"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 
 
 class NormalizeRequest(BaseModel):

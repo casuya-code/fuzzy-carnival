@@ -1,11 +1,6 @@
-import asyncio
-import hashlib
 import logging
-import os
 import shutil
 import subprocess
-import threading
-import time
 import uuid
 from pathlib import Path
 import json
@@ -47,14 +42,26 @@ from app.services.captions_processor import (
     time_words,
 )
 from app.services.r2_storage import download_reference, upload_output
-from app.services.sfx_generator import DEFAULT_SFX, DEFAULT_SFX_LEVEL, normalize_sfx, normalize_sfx_level
+from app.services.sfx_generator import (
+    DEFAULT_SFX,
+    DEFAULT_SFX_LEVEL,
+    normalize_sfx,
+    normalize_sfx_level,
+)
 from app.services.upload_validation import (
     copy_upload_capped,
     resolve_brand_font_path,
     validate_video_upload,
 )
-from app.services.text_styles import has_lower_third, normalize_lower_third, normalize_text_style
-from app.services.video_overlays import DEFAULT_OVERLAY as DEFAULT_EFFECT_OVERLAY, normalize_overlay as normalize_effect_overlay
+from app.services.text_styles import (
+    has_lower_third,
+    normalize_lower_third,
+    normalize_text_style,
+)
+from app.services.video_overlays import (
+    DEFAULT_OVERLAY as DEFAULT_EFFECT_OVERLAY,
+    normalize_overlay as normalize_effect_overlay,
+)
 from app.services.video_transitions import (
     DEFAULT_TRANSITION,
     DEFAULT_TRANSITION_DURATION_SEC,
@@ -73,9 +80,12 @@ from app.services.video_processor import (
 from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 from app.services.job_context import JobCancelled, check_cancelled, report_progress
-from app.observability import timed
 
-router = APIRouter(prefix="/api/v1/video", tags=["video"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1/video",
+    tags=["video"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 logger = logging.getLogger(__name__)
 
 
@@ -88,7 +98,10 @@ def _transition_settings(
     """Validate form values and return (default, duration, per-gap names)."""
     try:
         default = normalize_transition(transition)
-        duration = max(MIN_TRANSITION_DURATION_SEC, min(float(duration_sec), MAX_TRANSITION_DURATION_SEC))
+        duration = max(
+            MIN_TRANSITION_DURATION_SEC,
+            min(float(duration_sec), MAX_TRANSITION_DURATION_SEC),
+        )
         gaps = parse_transitions(raw_gaps, gap_count, default)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -167,7 +180,9 @@ def _parse_segment_keys(raw: str) -> list[str]:
         return [k.strip() for k in raw.split(",") if k.strip()]
 
 
-def _caption_window(audio_duration: float, intro: float, outro: float) -> tuple[float, float]:
+def _caption_window(
+    audio_duration: float, intro: float, outro: float
+) -> tuple[float, float]:
     """Clamp caption timing so words never start/run past the audio (M19)."""
     intro = max(0.0, float(intro))
     outro = max(0.0, float(outro))
@@ -180,14 +195,18 @@ def _caption_window(audio_duration: float, intro: float, outro: float) -> tuple[
     return intro, voice
 
 
-def _save_overlay_upload(image: UploadFile | None, work_dir: Path, job_id: str) -> str | None:
+def _save_overlay_upload(
+    image: UploadFile | None, work_dir: Path, job_id: str
+) -> str | None:
     """Validate and save a user-supplied badge image; return its local path."""
     if image is None:
         return None
     content_type = (image.content_type or "").lower()
     suffix = Path(image.filename or "").suffix.lower()
     if not content_type.startswith("image/") or suffix not in ALLOWED_IMAGE_SUFFIXES:
-        raise HTTPException(status_code=400, detail="overlay_image must be a PNG, JPG or WebP image")
+        raise HTTPException(
+            status_code=400, detail="overlay_image must be a PNG, JPG or WebP image"
+        )
     path = work_dir / f"overlay_{job_id}{suffix}"
     copy_upload_capped(image, path, max_bytes=10 * 1024 * 1024)
     return str(path)
@@ -214,7 +233,9 @@ def _beat_sync_zoom(
         zoom_expr, _ = get_beat_synced_zoom_expr(bpm)
         return zoom_expr, bpm
     except Exception as e:
-        logger.warning("Beat-synced zoom setup failed (audio=%s, bpm=%s): %s", audio_path, bpm, e)
+        logger.warning(
+            "Beat-synced zoom setup failed (audio=%s, bpm=%s): %s", audio_path, bpm, e
+        )
         return None, None
 
 
@@ -259,12 +280,18 @@ async def process_video(
     provided, the clips' own audio is preserved and joined.
     """
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     if not clips:
-        raise HTTPException(status_code=400, detail="At least one video clip is required")
+        raise HTTPException(
+            status_code=400, detail="At least one video clip is required"
+        )
     if aspect_ratio not in SAFE_ZONES:
         allowed = ", ".join(f"'{k}'" for k in SAFE_ZONES)
-        raise HTTPException(status_code=400, detail=f"aspect_ratio must be one of {allowed}")
+        raise HTTPException(
+            status_code=400, detail=f"aspect_ratio must be one of {allowed}"
+        )
     trim_end_sec = max(0.0, min(float(trim_end_sec), MAX_TRIM_END_SEC))
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
     transition, transition_duration_sec, gaps = _transition_settings(
@@ -334,9 +361,11 @@ async def process_video(
         style = _text_style_or_400(caption_style)
         lower = _lower_third_or_400(lower_third)
         font_path = _font_path_or_400(font_path)
-        hook, hook_duration, hook_pos = _hook_settings(hook_text, hook_duration_sec, hook_position)
+        hook, hook_duration, hook_pos = _hook_settings(
+            hook_text, hook_duration_sec, hook_position
+        )
         script = script_text or ""
-        if (script.strip() or has_lower_third(lower) or hook):
+        if script.strip() or has_lower_third(lower) or hook:
             intro = (
                 max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
                 if intro_delay_sec is not None
@@ -351,8 +380,14 @@ async def process_video(
                 audio_duration = get_duration(audio_path)
             else:
                 clip_durations = [get_duration(p) for p in processed_paths]
-                events = transition_events(clip_durations, gaps, transition_duration_sec) if len(clip_durations) > 1 else []
-                audio_duration = max(0.5, sum(clip_durations) - sum(e[2] for e in events))
+                events = (
+                    transition_events(clip_durations, gaps, transition_duration_sec)
+                    if len(clip_durations) > 1
+                    else []
+                )
+                audio_duration = max(
+                    0.5, sum(clip_durations) - sum(e[2] for e in events)
+                )
             intro, voice_duration = _caption_window(audio_duration, intro, outro)
             ass_path = str(work_dir / "captions.ass")
             generate_word_by_word_ass(
@@ -379,7 +414,9 @@ async def process_video(
                 "aspect_ratio": aspect_ratio,
                 "caption_style": style,
                 "lower_third": lower,
-                "lower_third_duration_sec": max(1.0, min(15.0, float(lower_third_duration_sec))),
+                "lower_third_duration_sec": max(
+                    1.0, min(15.0, float(lower_third_duration_sec))
+                ),
                 "hook_text": hook,
                 "hook_duration_sec": hook_duration,
                 "hook_position": hook_pos,
@@ -437,8 +474,14 @@ async def process_video(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except subprocess.CalledProcessError as e:
-        err = (e.stderr or b"").decode("utf-8", errors="ignore") if isinstance(e.stderr, (bytes, bytearray)) else str(e)
-        raise HTTPException(status_code=500, detail=f"Video processing failed: {err[-500:]}")
+        err = (
+            (e.stderr or b"").decode("utf-8", errors="ignore")
+            if isinstance(e.stderr, (bytes, bytearray))
+            else str(e)
+        )
+        raise HTTPException(
+            status_code=500, detail=f"Video processing failed: {err[-500:]}"
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Video processing failed: {e}")
     finally:
@@ -477,12 +520,18 @@ async def process_video_batch(
     if not isinstance(preview, bool):
         preview = bool(getattr(preview, "default", False))
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     if not clips:
-        raise HTTPException(status_code=400, detail="At least one video clip is required")
+        raise HTTPException(
+            status_code=400, detail="At least one video clip is required"
+        )
     if aspect_ratio not in SAFE_ZONES:
         allowed = ", ".join(f"'{k}'" for k in SAFE_ZONES)
-        raise HTTPException(status_code=400, detail=f"aspect_ratio must be one of {allowed}")
+        raise HTTPException(
+            status_code=400, detail=f"aspect_ratio must be one of {allowed}"
+        )
     trim_end_sec = max(0.0, min(float(trim_end_sec), MAX_TRIM_END_SEC))
     transition, transition_duration_sec, gaps = _transition_settings(
         transition, transition_duration_sec, transitions, len(clips) - 1
@@ -529,7 +578,9 @@ async def process_video_batch(
                     keep_audio=keep_audio,
                 )
             except Exception as e:
-                raise HTTPException(status_code=500, detail=f"Failed processing clip {i + 1}: {e}")
+                raise HTTPException(
+                    status_code=500, detail=f"Failed processing clip {i + 1}: {e}"
+                )
             finally:
                 Path(raw_path).unlink(missing_ok=True)
             processed_paths.append(proc_path)
@@ -576,10 +627,18 @@ async def process_video_batch(
     except JobCancelled:
         raise
     except subprocess.CalledProcessError as e:
-        err = (e.stderr or b"").decode("utf-8", errors="ignore") if isinstance(e.stderr, (bytes, bytearray)) else str(e)
-        raise HTTPException(status_code=500, detail=f"Video batch processing failed: {err[-500:]}")
+        err = (
+            (e.stderr or b"").decode("utf-8", errors="ignore")
+            if isinstance(e.stderr, (bytes, bytearray))
+            else str(e)
+        )
+        raise HTTPException(
+            status_code=500, detail=f"Video batch processing failed: {err[-500:]}"
+        )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Video batch processing failed: {e}")
+        raise HTTPException(
+            status_code=500, detail=f"Video batch processing failed: {e}"
+        )
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
@@ -622,10 +681,14 @@ async def finalize_video(
     If no unified audio is provided, the segments' own audio is preserved.
     """
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     if aspect_ratio not in SAFE_ZONES:
         allowed = ", ".join(f"'{k}'" for k in SAFE_ZONES)
-        raise HTTPException(status_code=400, detail=f"aspect_ratio must be one of {allowed}")
+        raise HTTPException(
+            status_code=400, detail=f"aspect_ratio must be one of {allowed}"
+        )
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
 
     try:
@@ -641,7 +704,9 @@ async def finalize_video(
         segment_keys = [k.strip() for k in video_r2_keys.split(",") if k.strip()]
 
     if not segment_keys:
-        raise HTTPException(status_code=400, detail="At least one video segment key is required")
+        raise HTTPException(
+            status_code=400, detail="At least one video segment key is required"
+        )
     transition, transition_duration_sec, gaps = _transition_settings(
         transition, transition_duration_sec, transitions, len(segment_keys) - 1
     )
@@ -678,7 +743,9 @@ async def finalize_video(
         for i, key in enumerate(segment_keys):
             check_cancelled()
             report_progress("downloading", 5 + 25 * (i + 1) / max(1, len(segment_keys)))
-            seg_path = download_reference(key, dest=work_dir / f"seg_{i}{Path(key).suffix or '.mp4'}")
+            seg_path = download_reference(
+                key, dest=work_dir / f"seg_{i}{Path(key).suffix or '.mp4'}"
+            )
             segment_paths.append(seg_path)
 
         ass_path = None
@@ -686,9 +753,11 @@ async def finalize_video(
         style = _text_style_or_400(caption_style)
         lower = _lower_third_or_400(lower_third)
         font_path = _font_path_or_400(font_path)
-        hook, hook_duration, hook_pos = _hook_settings(hook_text, hook_duration_sec, hook_position)
+        hook, hook_duration, hook_pos = _hook_settings(
+            hook_text, hook_duration_sec, hook_position
+        )
         script = script_text or ""
-        if (script.strip() or has_lower_third(lower) or hook):
+        if script.strip() or has_lower_third(lower) or hook:
             intro = (
                 max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
                 if intro_delay_sec is not None
@@ -703,8 +772,14 @@ async def finalize_video(
                 audio_duration = get_duration(audio_path)
             else:
                 clip_durations = [get_duration(p) for p in segment_paths]
-                events = transition_events(clip_durations, gaps, transition_duration_sec) if len(clip_durations) > 1 else []
-                audio_duration = max(0.5, sum(clip_durations) - sum(e[2] for e in events))
+                events = (
+                    transition_events(clip_durations, gaps, transition_duration_sec)
+                    if len(clip_durations) > 1
+                    else []
+                )
+                audio_duration = max(
+                    0.5, sum(clip_durations) - sum(e[2] for e in events)
+                )
             intro, voice_duration = _caption_window(audio_duration, intro, outro)
             ass_path = str(work_dir / "captions.ass")
             generate_word_by_word_ass(
@@ -731,7 +806,9 @@ async def finalize_video(
                 "aspect_ratio": aspect_ratio,
                 "caption_style": style,
                 "lower_third": lower,
-                "lower_third_duration_sec": max(1.0, min(15.0, float(lower_third_duration_sec))),
+                "lower_third_duration_sec": max(
+                    1.0, min(15.0, float(lower_third_duration_sec))
+                ),
                 "hook_text": hook,
                 "hook_duration_sec": hook_duration,
                 "hook_position": hook_pos,
@@ -789,8 +866,14 @@ async def finalize_video(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except subprocess.CalledProcessError as e:
-        err = (e.stderr or b"").decode("utf-8", errors="ignore") if isinstance(e.stderr, (bytes, bytearray)) else str(e)
-        raise HTTPException(status_code=500, detail=f"Video finalize failed: {err[-500:]}")
+        err = (
+            (e.stderr or b"").decode("utf-8", errors="ignore")
+            if isinstance(e.stderr, (bytes, bytearray))
+            else str(e)
+        )
+        raise HTTPException(
+            status_code=500, detail=f"Video finalize failed: {err[-500:]}"
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Video finalize failed: {e}")
     finally:
@@ -811,12 +894,18 @@ def cut_video(
 ):
     """Remove a time interval from a video and return the remaining clip."""
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video cutting")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video cutting"
+        )
     saved_key = (video_r2_key or "").strip()
     if video is None and not saved_key:
-        raise HTTPException(status_code=400, detail="Provide a video file or video_r2_key")
+        raise HTTPException(
+            status_code=400, detail="Provide a video file or video_r2_key"
+        )
     if video is not None and saved_key:
-        raise HTTPException(status_code=400, detail="Provide a file or a saved key, not both")
+        raise HTTPException(
+            status_code=400, detail="Provide a file or a saved key, not both"
+        )
 
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "cut_jobs" / job_id
@@ -832,7 +921,9 @@ def cut_video(
             src_path = work_dir / f"source{suffix}"
             _, prefix = copy_upload_capped(video, src_path)
             try:
-                validate_video_upload(video.filename or f"source{suffix}", video.content_type, prefix)
+                validate_video_upload(
+                    video.filename or f"source{suffix}", video.content_type, prefix
+                )
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             src = str(src_path)
@@ -847,9 +938,13 @@ def cut_video(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
             except RuntimeError as exc:
-                raise HTTPException(status_code=404, detail=f"Video key not found: {saved_key}") from exc
+                raise HTTPException(
+                    status_code=404, detail=f"Video key not found: {saved_key}"
+                ) from exc
 
-        result = cut_media(src, str(work_dir / "cut.mp4"), remove_start_sec, remove_end_sec, "video")
+        result = cut_media(
+            src, str(work_dir / "cut.mp4"), remove_start_sec, remove_end_sec, "video"
+        )
         r2_key = build_video_r2_key("Video_Cut", language, topic, "mp4")
         url = upload_output(str(work_dir / "cut.mp4"), r2_key)
         return {
@@ -863,7 +958,9 @@ def cut_video(
         raise
     except (CutValidationError, MediaCutError) as exc:
         status = 400 if isinstance(exc, CutValidationError) else 500
-        raise HTTPException(status_code=status, detail=f"Video cut failed: {exc}") from exc
+        raise HTTPException(
+            status_code=status, detail=f"Video cut failed: {exc}"
+        ) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Video cut failed: {exc}") from exc
     finally:

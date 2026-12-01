@@ -8,8 +8,6 @@ from pydantic import BaseModel, Field, field_validator
 from app.config import EXPOSE_RESET_TOKENS
 from app.rate_limit import rate_limit
 from app.services.mailer import send_password_reset_email, smtp_configured
-
-logger = logging.getLogger(__name__)
 from app.services.user_store import (
     authenticate_user,
     bump_token_version,
@@ -23,7 +21,12 @@ from app.services.user_store import (
     verify_access_token,
 )
 
-router = APIRouter(prefix="/api/v1/auth", tags=["auth"], dependencies=[Depends(rate_limit)])
+logger = logging.getLogger(__name__)
+
+
+router = APIRouter(
+    prefix="/api/v1/auth", tags=["auth"], dependencies=[Depends(rate_limit)]
+)
 
 
 class AuthRequest(BaseModel):
@@ -132,9 +135,13 @@ def profile_update(req: ProfileUpdateRequest, user: dict = Depends(_current_user
 
 
 @router.post("/change-password")
-def change_password_route(req: ChangePasswordRequest, user: dict = Depends(_current_user)):
+def change_password_route(
+    req: ChangePasswordRequest, user: dict = Depends(_current_user)
+):
     try:
-        updated = store_change_password(int(user["id"]), req.current_password, req.new_password)
+        updated = store_change_password(
+            int(user["id"]), req.current_password, req.new_password
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
     # Password change revokes older sessions; hand back a token for the current one.
@@ -152,16 +159,23 @@ def password_reset_request(req: PasswordResetRequest):
     # M11: without a delivery channel (and without explicit dev-mode exposure),
     # a "success" response would strand the user with an unusable reset flow.
     if not EXPOSE_RESET_TOKENS and not smtp_configured():
-        raise HTTPException(status_code=503, detail="Password reset delivery is not configured")
+        raise HTTPException(
+            status_code=503, detail="Password reset delivery is not configured"
+        )
 
     result = create_password_reset(str(req.email))
     # Avoid account enumeration. Return token only in explicitly enabled dev mode.
-    resp = {"ok": True, "message": "If the account exists, a password reset token was created."}
+    resp = {
+        "ok": True,
+        "message": "If the account exists, a password reset token was created.",
+    }
     if result:
         delivered = send_password_reset_email(result["email"], result["reset_token"])
         if not delivered and not EXPOSE_RESET_TOKENS:
             logger.warning("Password reset email delivery failed")
-            raise HTTPException(status_code=503, detail="Password reset email could not be delivered")
+            raise HTTPException(
+                status_code=503, detail="Password reset email could not be delivered"
+            )
         if EXPOSE_RESET_TOKENS:
             resp["reset_token"] = result["reset_token"]
             resp["expires_in_sec"] = result["expires_in_sec"]

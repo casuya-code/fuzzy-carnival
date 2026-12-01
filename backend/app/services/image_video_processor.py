@@ -58,7 +58,9 @@ def normalize_image_duration(value: object) -> float:
     return max(MIN_IMAGE_DURATION_SEC, min(seconds, MAX_IMAGE_DURATION_SEC))
 
 
-def _motion_filter(mode: str, frames: int, target_w: int, target_h: int, fps: int) -> str:
+def _motion_filter(
+    mode: str, frames: int, target_w: int, target_h: int, fps: int
+) -> str:
     """Build the zoompan filter for one still image."""
     progress = f"on/{max(1, frames - 1)}"
     if mode == "zoom-in":
@@ -99,47 +101,77 @@ def image_to_video_clip(
     mode = normalize_motion(motion)
     fps = max(1, min(int(fps), 60))
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
-    target_w, target_h = preview_dims(aspect_ratio) if preview else (zone["w"], zone["h"])
+    target_w, target_h = (
+        preview_dims(aspect_ratio) if preview else (zone["w"], zone["h"])
+    )
     frames = max(2, int(round(duration * fps)))
 
     vf_filter = (
         f"{_motion_filter(mode, frames, target_w, target_h, fps)},format=yuv420p"
     )
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
-        "-loop", "1", "-framerate", str(fps), "-i", input_path,
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-loop",
+        "1",
+        "-framerate",
+        str(fps),
+        "-i",
+        input_path,
     ]
     if silent_audio:
         cmd += [
-            "-f", "lavfi", "-t", f"{duration:.3f}",
-            "-i", f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
+            "-f",
+            "lavfi",
+            "-t",
+            f"{duration:.3f}",
+            "-i",
+            f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
         ]
     cmd += [
-        "-t", f"{duration:.3f}",
-        "-vf", vf_filter,
-        "-map", "0:v:0",
+        "-t",
+        f"{duration:.3f}",
+        "-vf",
+        vf_filter,
+        "-map",
+        "0:v:0",
     ]
     if silent_audio:
         cmd += [
-            "-map", "1:a:0",
-            "-c:a", "aac",
-            "-b:a", SOCIAL_AUDIO_BITRATE,
-            "-ar", str(SOCIAL_AUDIO_RATE),
+            "-map",
+            "1:a:0",
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
         ]
     else:
         cmd += ["-an"]
 
     cmd += [
-        "-c:v", "libx264",
-        "-preset", "ultrafast" if preview else SOCIAL_VIDEO_PRESET,
-        "-crf", "28" if preview else str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
-        "-movflags", "+faststart",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast" if preview else SOCIAL_VIDEO_PRESET,
+        "-crf",
+        "28" if preview else str(SOCIAL_VIDEO_CRF),
+        "-maxrate",
+        SOCIAL_MAXRATE,
+        "-bufsize",
+        SOCIAL_BUFSIZE,
+        "-pix_fmt",
+        "yuv420p",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
+        "-movflags",
+        "+faststart",
         output_path,
     ]
     run_ffmpeg(cmd)

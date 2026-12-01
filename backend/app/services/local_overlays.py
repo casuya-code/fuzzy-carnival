@@ -10,9 +10,15 @@ DEFAULT_OVERLAY_POSITION = "bottom-right"
 DEFAULT_OVERLAY_SIZE = 18
 DEFAULT_OVERLAY_OPACITY = 100
 
-OVERLAY_POSITIONS = frozenset({
-    "top-left", "top-right", "bottom-left", "bottom-right", "center",
-})
+OVERLAY_POSITIONS = frozenset(
+    {
+        "top-left",
+        "top-right",
+        "bottom-left",
+        "bottom-right",
+        "center",
+    }
+)
 
 ALLOWED_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 

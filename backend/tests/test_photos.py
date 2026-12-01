@@ -58,7 +58,9 @@ def fake_render(monkeypatch):
 
     monkeypatch.setattr(photos, "image_to_video_clip", clip)
     monkeypatch.setattr(photos, "stitch_clips_with_audio", stitch)
-    monkeypatch.setattr(photos, "upload_output", lambda path, key: f"https://example.test/{key}")
+    monkeypatch.setattr(
+        photos, "upload_output", lambda path, key: f"https://example.test/{key}"
+    )
     monkeypatch.setattr(photos, "get_duration", lambda _: 6.0)
     return captured, store
 
@@ -118,7 +120,9 @@ def test_parse_order_rejects_bad_permutations():
         photos.parse_image_order("[0,1]", 3)
 
 
-def test_process_photos_preserves_user_order_and_durations(client, fake_render, auth_headers):
+def test_process_photos_preserves_user_order_and_durations(
+    client, fake_render, auth_headers
+):
     captured, _ = fake_render
     headers, _ = auth_headers
     files = [
@@ -152,10 +156,14 @@ def test_process_photos_preserves_user_order_and_durations(client, fake_render, 
     assert [clip["duration_sec"] for clip in captured["clips"]] == [1.0, 2.0, 3.0]
     assert all(clip["silent_audio"] is True for clip in captured["clips"])
     assert captured["stitch"]["audio_path"] is None
-    assert captured["stitch"]["loudnorm"] is False  # generated silence must not be normalized
+    assert (
+        captured["stitch"]["loudnorm"] is False
+    )  # generated silence must not be normalized
 
 
-def test_process_photos_keeps_loudnorm_for_real_audio(client, fake_render, auth_headers):
+def test_process_photos_keeps_loudnorm_for_real_audio(
+    client, fake_render, auth_headers
+):
     captured, _ = fake_render
     headers, _ = auth_headers
     files = [
@@ -174,7 +182,9 @@ def test_process_photos_keeps_loudnorm_for_real_audio(client, fake_render, auth_
     assert all(clip["silent_audio"] is False for clip in captured["clips"])
 
 
-def test_process_photos_burns_reels_hook(client, fake_render, auth_headers, monkeypatch):
+def test_process_photos_burns_reels_hook(
+    client, fake_render, auth_headers, monkeypatch
+):
     captured, _ = fake_render
     headers, _ = auth_headers
     hook_calls: list[dict] = []

@@ -41,14 +41,17 @@ def _r2_configured() -> bool:
 
 def _require_local_fallback() -> None:
     if not ALLOW_LOCAL_MEDIA_FALLBACK:
-        raise RuntimeError("Object storage is not configured and local media fallback is disabled")
+        raise RuntimeError(
+            "Object storage is not configured and local media fallback is disabled"
+        )
     # A localhost public base URL is fine for local development but unusable in
     # a deployed environment; fail fast instead of handing out dead URLs (M41).
-    if (
-        PUBLIC_BASE_URL.rstrip("/") in _LOCALHOST_DEFAULTS
-        and os.getenv("ENVIRONMENT", "dev").strip().lower() in {"prod", "production"}
-    ):
-        raise RuntimeError("PUBLIC_BASE_URL must be set when local media fallback is used")
+    if PUBLIC_BASE_URL.rstrip("/") in _LOCALHOST_DEFAULTS and os.getenv(
+        "ENVIRONMENT", "dev"
+    ).strip().lower() in {"prod", "production"}:
+        raise RuntimeError(
+            "PUBLIC_BASE_URL must be set when local media fallback is used"
+        )
 
 
 def _client():
@@ -229,7 +232,9 @@ def delete_object(key: str) -> bool:
             return True
         except OSError:
             # Never log the key or the underlying error verbatim.
-            logger.warning("Local object cleanup failed during partial-publish rollback")
+            logger.warning(
+                "Local object cleanup failed during partial-publish rollback"
+            )
             return False
     try:
         _client().delete_object(Bucket=R2_BUCKET_NAME, Key=key)

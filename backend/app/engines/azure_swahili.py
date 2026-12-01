@@ -47,7 +47,10 @@ class AzureSwahiliEngine(BaseTTSEngine):
     ) -> str:
         """Direct calls default to Swahili; the router uses synthesize_for_language."""
         return self.synthesize_for_language(
-            text=text, language="sw", output_path=output_path, speaking_rate=speaking_rate
+            text=text,
+            language="sw",
+            output_path=output_path,
+            speaking_rate=speaking_rate,
         )
 
     @staticmethod
@@ -106,7 +109,9 @@ class AzureSwahiliEngine(BaseTTSEngine):
             "User-Agent": "yakodonyo-voice-studio",
         }
         try:
-            resp = requests.post(url, headers=headers, data=ssml.encode("utf-8"), timeout=60)
+            resp = requests.post(
+                url, headers=headers, data=ssml.encode("utf-8"), timeout=60
+            )
         except requests.RequestException as e:
             raise RuntimeError(f"Azure Speech request failed: {e}")
         if resp.status_code == 429:

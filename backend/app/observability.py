@@ -69,7 +69,12 @@ def timed(event: str, **fields: Any) -> Iterator[dict[str, Any]]:
         )
         raise
     else:
-        record(event, (time.perf_counter() - start) * 1000, status=state["status"], **fields)
+        record(
+            event,
+            (time.perf_counter() - start) * 1000,
+            status=state["status"],
+            **fields,
+        )
 
 
 def summary() -> dict[str, dict[str, Any]]:

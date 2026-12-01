@@ -53,8 +53,12 @@ def load_ai_upsampler():
     from realesrgan import RealESRGANer  # type: ignore
 
     model = RRDBNet(
-        num_in_ch=3, num_out_ch=3, num_feat=64,
-        num_block=23, num_grow_ch=32, scale=4,
+        num_in_ch=3,
+        num_out_ch=3,
+        num_feat=64,
+        num_block=23,
+        num_grow_ch=32,
+        scale=4,
     )
     return RealESRGANer(
         scale=4,
@@ -106,7 +110,9 @@ def _cv2_steps(cv2, img, steps: list[str], opts: dict[str, Any], meta: dict[str,
 
             elif step == "sharpen":
                 blur = cv2.GaussianBlur(img, (0, 0), min(5.0, max(0.3, sharpen_sigma)))
-                img = cv2.addWeighted(img, 1.0 + sharpen_amount, blur, -sharpen_amount, 0)
+                img = cv2.addWeighted(
+                    img, 1.0 + sharpen_amount, blur, -sharpen_amount, 0
+                )
 
             elif step == "upscale":
                 height, width = img.shape[:2]
@@ -119,9 +125,14 @@ def _cv2_steps(cv2, img, steps: list[str], opts: dict[str, Any], meta: dict[str,
                     try:
                         upsampler = load_ai_upsampler()
                         enhanced, _ = upsampler.enhance(img, outscale=1)
-                        if (enhanced.shape[1], enhanced.shape[0]) != (target_w, target_h):
+                        if (enhanced.shape[1], enhanced.shape[0]) != (
+                            target_w,
+                            target_h,
+                        ):
                             enhanced = cv2.resize(
-                                enhanced, (target_w, target_h), interpolation=cv2.INTER_AREA
+                                enhanced,
+                                (target_w, target_h),
+                                interpolation=cv2.INTER_AREA,
                             )
                         img = enhanced
                         meta["engine_used"] = "realesrgan"
@@ -129,25 +140,39 @@ def _cv2_steps(cv2, img, steps: list[str], opts: dict[str, Any], meta: dict[str,
                         _release_ai_upsampler(upsampler)
                         upsampler = None
                     except Exception as exc:
-                        meta["fallback_reason"] = f"AI upscale unavailable: {type(exc).__name__}"
-                        interpolation = (
-                            cv2.INTER_LANCZOS4 if algorithm == "lanczos" else cv2.INTER_CUBIC
+                        meta["fallback_reason"] = (
+                            f"AI upscale unavailable: {type(exc).__name__}"
                         )
-                        img = cv2.resize(img, (target_w, target_h), interpolation=interpolation)
+                        interpolation = (
+                            cv2.INTER_LANCZOS4
+                            if algorithm == "lanczos"
+                            else cv2.INTER_CUBIC
+                        )
+                        img = cv2.resize(
+                            img, (target_w, target_h), interpolation=interpolation
+                        )
                 else:
                     if opts["mode"] == "pro":
-                        meta["fallback_reason"] = "AI mode disabled; used OpenCV upscale"
+                        meta["fallback_reason"] = (
+                            "AI mode disabled; used OpenCV upscale"
+                        )
                     interpolation = (
-                        cv2.INTER_LANCZOS4 if algorithm == "lanczos" else cv2.INTER_CUBIC
+                        cv2.INTER_LANCZOS4
+                        if algorithm == "lanczos"
+                        else cv2.INTER_CUBIC
                     )
-                    img = cv2.resize(img, (target_w, target_h), interpolation=interpolation)
+                    img = cv2.resize(
+                        img, (target_w, target_h), interpolation=interpolation
+                    )
 
             elif step == "color":
                 if opts["white_balance"]:
                     means = img.reshape(-1, 3).mean(axis=0)
                     target = float(means.mean())
                     scales = target / np.maximum(means, 1.0)
-                    img = np.clip(img.astype(np.float32) * scales, 0, 255).astype(np.uint8)
+                    img = np.clip(img.astype(np.float32) * scales, 0, 255).astype(
+                        np.uint8
+                    )
                 if opts["clip_limit"] > 0:
                     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
                     luma, a, b = cv2.split(lab)
@@ -163,7 +188,9 @@ def _cv2_steps(cv2, img, steps: list[str], opts: dict[str, Any], meta: dict[str,
     return img
 
 
-def _pil_steps(image: Image.Image, steps: list[str], opts: dict[str, Any], meta: dict[str, Any]):
+def _pil_steps(
+    image: Image.Image, steps: list[str], opts: dict[str, Any], meta: dict[str, Any]
+):
     for index, step in enumerate(steps):
         check_cancelled()
         report_progress(step, 8 + 72 * (index + 1) / max(1, len(steps)))
@@ -174,7 +201,9 @@ def _pil_steps(image: Image.Image, steps: list[str], opts: dict[str, Any], meta:
         elif step == "sharpen":
             radius = min(5.0, max(0.3, opts["sharpen_sigma"]))
             percent = int(round(100 * min(3.0, max(0.0, opts["sharpen_amount"]))))
-            image = image.filter(ImageFilter.UnsharpMask(radius=radius, percent=percent, threshold=2))
+            image = image.filter(
+                ImageFilter.UnsharpMask(radius=radius, percent=percent, threshold=2)
+            )
 
         elif step == "upscale":
             target_w, target_h, effective = capped_dimensions(
@@ -194,7 +223,9 @@ def _pil_steps(image: Image.Image, steps: list[str], opts: dict[str, Any], meta:
                 target = sum(means) / 3
                 channels = list(image.split()[:3])
                 balanced = [
-                    ch.point(lambda v, m=m: min(255, round(v * min(2.0, target / max(m, 1)))))
+                    ch.point(
+                        lambda v, m=m: min(255, round(v * min(2.0, target / max(m, 1))))
+                    )
                     for ch, m in zip(channels, means)
                 ]
                 if len(channels) == 3:
@@ -232,18 +263,24 @@ def improve_image(
 
     quality_mode = normalize_mode(mode)
     selected_steps = parse_steps(
-        steps if steps is not None else [
-            name for name, enabled in (
-                ("denoise", denoise), ("sharpen", sharpen),
-                ("upscale", upscale), ("color", color_correct),
-            ) if enabled
+        steps
+        if steps is not None
+        else [
+            name
+            for name, enabled in (
+                ("denoise", denoise),
+                ("sharpen", sharpen),
+                ("upscale", upscale),
+                ("color", color_correct),
+            )
+            if enabled
         ],
         IMAGE_STEPS,
     )
     factor = normalize_factor(upscale_factor)
     fmt = normalize_output_format(output_format)
     source = Path(input_path)
-    ext = (source.suffix.lower().lstrip(".") if fmt == "source" else fmt)
+    ext = source.suffix.lower().lstrip(".") if fmt == "source" else fmt
     if ext == "jpeg":
         ext = "jpg"
     if ext not in _SUPPORTED_EXT:
@@ -253,15 +290,21 @@ def improve_image(
 
     with Image.open(source) as probe:
         original_width, original_height = probe.size
-    scaled_width, scaled_height, input_scale = _downscaled_size(original_width, original_height)
+    scaled_width, scaled_height, input_scale = _downscaled_size(
+        original_width, original_height
+    )
 
     opts: dict[str, Any] = {
         "mode": quality_mode,
-        "denoise_strength": normalize_range("denoise_strength", denoise_strength, 1, 20),
+        "denoise_strength": normalize_range(
+            "denoise_strength", denoise_strength, 1, 20
+        ),
         "sharpen_amount": normalize_range("sharpen_amount", sharpen_amount, 0, 3),
         "sharpen_sigma": normalize_range("sharpen_sigma", sharpen_sigma, 0.3, 5),
         "factor": factor if "upscale" in selected_steps else 1,
-        "algorithm": "cubic" if str(upscale_algorithm).lower() == "cubic" else "lanczos",
+        "algorithm": "cubic"
+        if str(upscale_algorithm).lower() == "cubic"
+        else "lanczos",
         "clip_limit": normalize_range("clip_limit", clip_limit, 0, 5),
         "white_balance": bool(white_balance),
     }
@@ -310,7 +353,9 @@ def improve_image(
         with Image.open(source) as loaded:
             image = loaded.convert("RGB")
         if input_scale < 1.0:
-            image = image.resize((scaled_width, scaled_height), Image.Resampling.LANCZOS)
+            image = image.resize(
+                (scaled_width, scaled_height), Image.Resampling.LANCZOS
+            )
         meta["width"] = image.width
         meta["height"] = image.height
         image = _pil_steps(image, selected_steps, opts, meta)

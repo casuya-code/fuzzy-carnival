@@ -65,7 +65,13 @@ def sniff_audio_type(data: bytes) -> str | None:
         return "flac"
     if head.startswith(b"OggS"):
         return "ogg"
-    if head.startswith(b"ID3") or head[:2] in {b"\xff\xfb", b"\xff\xf3", b"\xff\xf2", b"\xff\xf1", b"\xff\xf9"}:
+    if head.startswith(b"ID3") or head[:2] in {
+        b"\xff\xfb",
+        b"\xff\xf3",
+        b"\xff\xf2",
+        b"\xff\xf1",
+        b"\xff\xf9",
+    }:
         return "mp3"
     if head.startswith(b"\x1a\x45\xdf\xa3"):
         return "webm"
@@ -226,7 +232,9 @@ def scan_upload_stream(
         "sha256": sha256_hex,
     }
     try:
-        r = requests.post(UPLOAD_SCAN_URL, json=payload, timeout=UPLOAD_SCAN_TIMEOUT_SEC)
+        r = requests.post(
+            UPLOAD_SCAN_URL, json=payload, timeout=UPLOAD_SCAN_TIMEOUT_SEC
+        )
         if r.status_code >= 400:
             raise ValueError("Upload rejected by scan service")
     except ValueError:

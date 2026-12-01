@@ -79,24 +79,37 @@ def _extract_command(
     cmd += ["-avoid_negative_ts", "make_zero"]
     if kind == "video":
         cmd += [
-            "-map", "0:v:0",
-            "-map", "0:a?",
-            "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "23",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-movflags", "+faststart",
-            "-threads", "0",
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a?",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "23",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            "-threads",
+            "0",
             output,
         ]
     else:
         cmd += [
-            "-map", "0:a:0",
+            "-map",
+            "0:a:0",
             "-vn",
-            "-c:a", "libmp3lame",
-            "-q:a", "4",
-            "-threads", "0",
+            "-c:a",
+            "libmp3lame",
+            "-q:a",
+            "4",
+            "-threads",
+            "0",
             output,
         ]
     return cmd
@@ -159,13 +172,25 @@ def cut_media(
             list_file.write_text(
                 _concat_line(part1) + _concat_line(part2), encoding="utf-8"
             )
-            runner([
-                "ffmpeg", "-y", "-f", "concat", "-safe", "0",
-                "-i", str(list_file), "-c", "copy",
-                "-movflags", "+faststart",
-                "-threads", "0",
-                str(output_path),
-            ])
+            runner(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(list_file),
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    "-threads",
+                    "0",
+                    str(output_path),
+                ]
+            )
         elif has_head:
             shutil.copyfile(part1, output_path)
         else:

@@ -19,56 +19,91 @@ OUTPUT_FORMATS = ("source", "jpg", "png", "webp")
 
 IMAGE_PRESETS: dict[str, dict[str, Any]] = {
     "natural": {
-        "denoise": True, "denoise_strength": 6.0,
-        "sharpen": True, "sharpen_amount": 0.8,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": True, "clip_limit": 2.0, "white_balance": True,
+        "denoise": True,
+        "denoise_strength": 6.0,
+        "sharpen": True,
+        "sharpen_amount": 0.8,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": True,
+        "clip_limit": 2.0,
+        "white_balance": True,
     },
     "portrait": {
-        "denoise": True, "denoise_strength": 9.0,
-        "sharpen": True, "sharpen_amount": 0.6,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": True, "clip_limit": 1.5, "white_balance": False,
+        "denoise": True,
+        "denoise_strength": 9.0,
+        "sharpen": True,
+        "sharpen_amount": 0.6,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": True,
+        "clip_limit": 1.5,
+        "white_balance": False,
     },
     "text": {
-        "denoise": True, "denoise_strength": 4.0,
-        "sharpen": True, "sharpen_amount": 1.4,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": False, "clip_limit": 0.0, "white_balance": False,
+        "denoise": True,
+        "denoise_strength": 4.0,
+        "sharpen": True,
+        "sharpen_amount": 1.4,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": False,
+        "clip_limit": 0.0,
+        "white_balance": False,
     },
 }
 
 VIDEO_PRESETS: dict[str, dict[str, Any]] = {
     "social": {
-        "denoise": True, "denoise_strength": 0.5,
-        "sharpen": True, "sharpen_amount": 0.7,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": True, "color_strength": 0.5,
+        "denoise": True,
+        "denoise_strength": 0.5,
+        "sharpen": True,
+        "sharpen_amount": 0.7,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": True,
+        "color_strength": 0.5,
     },
     "low-light": {
-        "denoise": True, "denoise_strength": 0.85,
-        "sharpen": True, "sharpen_amount": 0.6,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": True, "color_strength": 0.8,
+        "denoise": True,
+        "denoise_strength": 0.85,
+        "sharpen": True,
+        "sharpen_amount": 0.6,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": True,
+        "color_strength": 0.8,
     },
     "screen": {
-        "denoise": False, "denoise_strength": 0.2,
-        "sharpen": True, "sharpen_amount": 1.1,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": False, "color_strength": 0.2,
+        "denoise": False,
+        "denoise_strength": 0.2,
+        "sharpen": True,
+        "sharpen_amount": 1.1,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": False,
+        "color_strength": 0.2,
     },
     "animation": {
-        "denoise": True, "denoise_strength": 0.25,
-        "sharpen": True, "sharpen_amount": 0.9,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": True, "color_strength": 0.6,
+        "denoise": True,
+        "denoise_strength": 0.25,
+        "sharpen": True,
+        "sharpen_amount": 0.9,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": True,
+        "color_strength": 0.6,
     },
     "old-shaky": {
         "stabilize": True,
-        "denoise": True, "denoise_strength": 0.9,
-        "sharpen": True, "sharpen_amount": 0.8,
-        "upscale": True, "upscale_factor": 2,
-        "color_correct": True, "color_strength": 0.65,
+        "denoise": True,
+        "denoise_strength": 0.9,
+        "sharpen": True,
+        "sharpen_amount": 0.8,
+        "upscale": True,
+        "upscale_factor": 2,
+        "color_correct": True,
+        "color_strength": 0.65,
     },
 }
 
@@ -122,7 +157,9 @@ def parse_steps(value: Any, allowed: Iterable[str]) -> list[str]:
             try:
                 raw = json.loads(text)
             except ValueError as exc:
-                raise ValueError("steps must be a JSON list or comma-separated names") from exc
+                raise ValueError(
+                    "steps must be a JSON list or comma-separated names"
+                ) from exc
         else:
             raw = [part.strip().lower() for part in text.split(",") if part.strip()]
     if not isinstance(raw, (list, tuple)):

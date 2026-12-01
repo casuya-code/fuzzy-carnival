@@ -59,7 +59,9 @@ def test_stitch_without_unified_audio_crossfades_clip_audio(monkeypatch, tmp_pat
     assert "-map" in final_cmd and "0:a:0" in final_cmd
 
 
-def test_stitch_with_unified_audio_keeps_existing_loop_and_shortest(monkeypatch, tmp_path):
+def test_stitch_with_unified_audio_keeps_existing_loop_and_shortest(
+    monkeypatch, tmp_path
+):
     commands = []
     monkeypatch.setattr(vp, "get_duration", lambda _: 3.0)
     monkeypatch.setattr(vp, "run_ffmpeg", lambda cmd, **kwargs: commands.append(cmd))

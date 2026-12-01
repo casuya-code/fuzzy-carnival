@@ -22,7 +22,11 @@ from app.services.export_presets import (
     target_dims,
     video_encode_args,
 )
-from app.services.text_styles import hex_rgb, normalize_lower_third, normalize_text_style
+from app.services.text_styles import (
+    hex_rgb,
+    normalize_lower_third,
+    normalize_text_style,
+)
 
 _FFMPEG_TIMEOUT_SEC = 600
 
@@ -54,7 +58,9 @@ def _font_candidates(family: str, bold: bool) -> list[str]:
         name = "DejaVuSansMono-Bold.ttf" if bold else "DejaVuSansMono.ttf"
         return [
             f"/usr/share/fonts/truetype/dejavu/{name}",
-            r"C:\Windows\Fonts\consolab.ttf" if bold else r"C:\Windows\Fonts\consola.ttf",
+            r"C:\Windows\Fonts\consolab.ttf"
+            if bold
+            else r"C:\Windows\Fonts\consola.ttf",
         ]
     if "Serif" in family:
         name = "DejaVuSerif-Bold.ttf" if bold else "DejaVuSerif.ttf"
@@ -72,7 +78,9 @@ def resolve_font(
     bold: bool | None = None,
 ) -> ImageFont.FreeTypeFont:
     """Find a matching font on Linux (Railway) or Windows (local dev)."""
-    use_bold = bold if bold is not None else (bool(style.get("bold")) if style else True)
+    use_bold = (
+        bold if bold is not None else (bool(style.get("bold")) if style else True)
+    )
     family = str(style.get("font_family", "")) if style else ""
     candidates = ([preferred] if preferred else []) + _font_candidates(family, use_bold)
     for path in candidates + FONT_CANDIDATES + REGULAR_CANDIDATES:
@@ -88,6 +96,7 @@ def _sharpness(path: str) -> float:
     """Variance-of-Laplacian sharpness (OpenCV) with a Pillow fallback."""
     try:
         import cv2  # type: ignore
+
         img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
         if img is not None:
             return float(cv2.Laplacian(img, cv2.CV_64F).var())
@@ -117,8 +126,22 @@ def extract_best_frame(
     )
     try:
         subprocess.run(
-            ["ffmpeg", "-nostdin", "-y", "-i", video_path, "-vf", vf, "-q:v", "2", pattern],
-            cwd=work, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                "-i",
+                video_path,
+                "-vf",
+                vf,
+                "-q:v",
+                "2",
+                pattern,
+            ],
+            cwd=work,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
             timeout=_FFMPEG_TIMEOUT_SEC,
         )
         candidates = sorted(Path(work).glob(prefix.name + "*.jpg"))
@@ -135,10 +158,21 @@ def extract_best_frame(
         pass
     # Fallback: FFmpeg's own representative-frame filter
     subprocess.run(
-        ["ffmpeg", "-nostdin", "-y", "-i", video_path,
-         "-vf", f"thumbnail=150,scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
-         "-frames:v", "1", out_path],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-y",
+            "-i",
+            video_path,
+            "-vf",
+            f"thumbnail=150,scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
+            "-frames:v",
+            "1",
+            out_path,
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=True,
         timeout=_FFMPEG_TIMEOUT_SEC,
     )
     return out_path
@@ -166,8 +200,12 @@ def _draw_text(draw, xy, text, font, fill, stroke_width=0, stroke_fill=None) -> 
     """Pillow versions before stroke support simply ignore the outline."""
     try:
         draw.text(
-            xy, text, font=font, fill=fill,
-            stroke_width=int(stroke_width), stroke_fill=stroke_fill,
+            xy,
+            text,
+            font=font,
+            fill=fill,
+            stroke_width=int(stroke_width),
+            stroke_fill=stroke_fill,
         )
     except TypeError:
         draw.text(xy, text, font=font, fill=fill)
@@ -205,7 +243,10 @@ def generate_viral_thumbnail(
         band = int(height * 0.62)
         for i in range(band):
             alpha = int(210 * (i / band))  # darkest at bottom edge
-            gd.line([(0, height - band + i), (width, height - band + i)], fill=(10, 10, 15, alpha))
+            gd.line(
+                [(0, height - band + i), (width, height - band + i)],
+                fill=(10, 10, 15, alpha),
+            )
     else:
         band = int(width * 0.62)
         for x in range(band):
@@ -218,8 +259,8 @@ def generate_viral_thumbnail(
     style = normalize_text_style(text_style) if text_style is not None else None
     styled = style is not None and style["preset"] != "default"
     words = hook_words.upper().split()[:3]
-    x = int(width * 0.0586)          # ~75px at 720p
-    y = int(height * 0.208)          # ~150px at 720p
+    x = int(width * 0.0586)  # ~75px at 720p
+    y = int(height * 0.208)  # ~150px at 720p
     scale = style["font_scale"] / 100.0 if styled else 1.0
     base_size = int(height * 0.146 * scale)  # ~105px at 720p
 
@@ -229,14 +270,29 @@ def generate_viral_thumbnail(
         shape_kind = "none"
     if shape_kind == "rect":
         bar_w = int(width * 0.018)
-        draw.rectangle([int(width * 0.03), int(height * 0.16), int(width * 0.03) + bar_w, int(height * 0.78)], fill=accent_rgb + (220,))
+        draw.rectangle(
+            [
+                int(width * 0.03),
+                int(height * 0.16),
+                int(width * 0.03) + bar_w,
+                int(height * 0.78),
+            ],
+            fill=accent_rgb + (220,),
+        )
     elif shape_kind == "circle":
         r = int(height * 0.09)
         cx, cy = width - int(width * 0.1), int(height * 0.14)
-        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=accent_rgb + (210,), outline=(255, 255, 255, 220), width=4)
+        draw.ellipse(
+            [cx - r, cy - r, cx + r, cy + r],
+            fill=accent_rgb + (210,),
+            outline=(255, 255, 255, 220),
+            width=4,
+        )
 
     for idx, word in enumerate(words):
-        font, bbox = _fit_font(draw, word, base_size, width - 2 * x, font_path, style if styled else None)
+        font, bbox = _fit_font(
+            draw, word, base_size, width - 2 * x, font_path, style if styled else None
+        )
         tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
         if styled:
             outline_rgb = hex_rgb(style["outline_color"])
@@ -245,25 +301,41 @@ def generate_viral_thumbnail(
             if style["background_opacity"] > 0:
                 draw.rounded_rectangle(
                     [x - 16, y - 8, x + tw + 16, y + th + 10],
-                    radius=12, fill=hex_rgb(style["background_color"]) + (alpha,),
+                    radius=12,
+                    fill=hex_rgb(style["background_color"]) + (alpha,),
                 )
             if idx == len(words) - 1:
                 pad_x, pad_y = 22, 14
                 draw.rounded_rectangle(
                     [x - pad_x, y - pad_y, x + tw + pad_x, y + th + pad_y + 10],
-                    radius=18, fill=accent_rgb + (255,),
+                    radius=18,
+                    fill=accent_rgb + (255,),
                 )
-                _draw_text(draw, (x, y), word, font, (15, 15, 15, 255), stroke, outline_rgb + (255,))
+                _draw_text(
+                    draw,
+                    (x, y),
+                    word,
+                    font,
+                    (15, 15, 15, 255),
+                    stroke,
+                    outline_rgb + (255,),
+                )
             else:
                 _draw_text(
-                    draw, (x, y), word, font, hex_rgb(style["base_color"]) + (255,),
-                    stroke, outline_rgb + (255,),
+                    draw,
+                    (x, y),
+                    word,
+                    font,
+                    hex_rgb(style["base_color"]) + (255,),
+                    stroke,
+                    outline_rgb + (255,),
                 )
         elif idx == len(words) - 1:
             pad_x, pad_y = 22, 14
             draw.rounded_rectangle(
                 [x - pad_x, y - pad_y, x + tw + pad_x, y + th + pad_y + 10],
-                radius=18, fill=accent_rgb + (255,),
+                radius=18,
+                fill=accent_rgb + (255,),
             )
             fill = (15, 15, 15, 255) if accent != "white" else (15, 15, 15, 255)
             draw.text((x, y), word, font=font, fill=fill)
@@ -276,17 +348,33 @@ def generate_viral_thumbnail(
     if frame_kind not in FRAMES:
         frame_kind = "solid" if border else "none"
     if frame_kind == "solid":
-        draw.rectangle([0, 0, width - 1, height - 1], outline=accent_rgb + (255,), width=8)
+        draw.rectangle(
+            [0, 0, width - 1, height - 1], outline=accent_rgb + (255,), width=8
+        )
     elif frame_kind == "double":
-        draw.rectangle([0, 0, width - 1, height - 1], outline=accent_rgb + (255,), width=8)
+        draw.rectangle(
+            [0, 0, width - 1, height - 1], outline=accent_rgb + (255,), width=8
+        )
         inset = 18
-        draw.rectangle([inset, inset, width - 1 - inset, height - 1 - inset], outline=(255, 255, 255, 210), width=3)
+        draw.rectangle(
+            [inset, inset, width - 1 - inset, height - 1 - inset],
+            outline=(255, 255, 255, 210),
+            width=3,
+        )
     elif frame_kind == "film":
-        draw.rectangle([0, 0, width - 1, height - 1], outline=(20, 20, 20, 255), width=14)
+        draw.rectangle(
+            [0, 0, width - 1, height - 1], outline=(20, 20, 20, 255), width=14
+        )
         hole_w, hole_h, gap, margin = 18, 12, 28, 18
         for hx in range(margin, width - margin, gap):
-            draw.rounded_rectangle([hx, 6, hx + hole_w, 6 + hole_h], radius=3, fill=(230, 230, 230, 230))
-            draw.rounded_rectangle([hx, height - 6 - hole_h, hx + hole_w, height - 6], radius=3, fill=(230, 230, 230, 230))
+            draw.rounded_rectangle(
+                [hx, 6, hx + hole_w, 6 + hole_h], radius=3, fill=(230, 230, 230, 230)
+            )
+            draw.rounded_rectangle(
+                [hx, height - 6 - hole_h, hx + hole_w, height - 6],
+                radius=3,
+                fill=(230, 230, 230, 230),
+            )
 
     Path(output_thumb_path).parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(output_thumb_path, "JPEG", quality=90, optimize=True)
@@ -298,9 +386,23 @@ def generate_viral_thumbnail(
 def _has_audio(path: str) -> bool:
     try:
         res = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "a",
-             "-show_entries", "stream=index", "-of", "csv=p=0", path],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True, timeout=_FFMPEG_TIMEOUT_SEC,
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "a",
+                "-show_entries",
+                "stream=index",
+                "-of",
+                "csv=p=0",
+                path,
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=True,
+            timeout=_FFMPEG_TIMEOUT_SEC,
         )
         return bool(res.stdout.strip())
     except Exception as e:
@@ -349,18 +451,26 @@ def _make_banner(
         sub_size = min(sub_size, 30)
 
     f1, _ = _fit_font(d, label, label_size, w - 72, font_path, render_style)
-    _draw_text(d, (36, 12 if labels else 20), label, f1, base_rgb + (255,), stroke, outline)
+    _draw_text(
+        d, (36, 12 if labels else 20), label, f1, base_rgb + (255,), stroke, outline
+    )
 
     if labels:
         text = "  •  ".join(labels)
         f2, _ = _fit_font(d, text, sub_size, w - 72, font_path, render_style)
         _draw_text(d, (38, 88), text, f2, active_rgb + (255,), stroke, outline)
         if title:
-            f3, _ = _fit_font(d, title.upper(), int(24 * scale), w - 72, font_path, render_style)
-            _draw_text(d, (38, 136), title.upper(), f3, base_rgb + (255,), stroke, outline)
+            f3, _ = _fit_font(
+                d, title.upper(), int(24 * scale), w - 72, font_path, render_style
+            )
+            _draw_text(
+                d, (38, 136), title.upper(), f3, base_rgb + (255,), stroke, outline
+            )
     elif title:
         f2, _ = _fit_font(d, title.upper(), sub_size, w - 72, font_path, render_style)
-        _draw_text(d, (38, 108), title.upper(), f2, accent_rgb + (255,), stroke, outline)
+        _draw_text(
+            d, (38, 108), title.upper(), f2, accent_rgb + (255,), stroke, outline
+        )
     img.save(path)
 
 
@@ -407,30 +517,55 @@ def export_three_vertical_shorts(
             "eof_action=pass,format=yuv420p[out]"
         )
         cmd = [
-            "ffmpeg", "-nostdin", "-y",
-            "-ss", str(start), "-i", master_16_9_video,
+            "ffmpeg",
+            "-nostdin",
+            "-y",
+            "-ss",
+            str(start),
+            "-i",
+            master_16_9_video,
             # Finite banner input: the overlay stays visible for banner_sec via
             # `enable`, and the output is capped by -t below.
-            "-loop", "1", "-t", str(banner_sec), "-i", banner,
-            "-t", str(clip_length_sec),
-            "-filter_complex", filter_complex,
-            "-map", "[out]",
+            "-loop",
+            "1",
+            "-t",
+            str(banner_sec),
+            "-i",
+            banner,
+            "-t",
+            str(clip_length_sec),
+            "-filter_complex",
+            filter_complex,
+            "-map",
+            "[out]",
         ]
         if audio:
             cmd += ["-map", "0:a:0"] + audio_encode_args(preset)
         else:
             cmd += ["-an"]
         cmd += [
-            "-c:v", "libx264",
+            "-c:v",
+            "libx264",
             *video_encode_args(preset),
-            "-colorspace", "bt709",
-            "-color_primaries", "bt709",
-            "-color_trc", "bt709",
-            "-movflags", "+faststart",
-            "-threads", "0",
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-movflags",
+            "+faststart",
+            "-threads",
+            "0",
             out_path,
         ]
-        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=_FFMPEG_TIMEOUT_SEC)
+        subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
+            timeout=_FFMPEG_TIMEOUT_SEC,
+        )
         short_paths.append(out_path)
         try:
             Path(banner).unlink(missing_ok=True)
@@ -444,17 +579,31 @@ def _video_dims(path: str) -> tuple[int, int] | None:
     try:
         res = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", path,
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "csv=p=0:s=x",
+                path,
             ],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True, timeout=_FFMPEG_TIMEOUT_SEC,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=True,
+            timeout=_FFMPEG_TIMEOUT_SEC,
         )
         raw = (res.stdout or "").strip()
         if "x" in raw:
             w, h = raw.split("x", 1)
             return int(w), int(h)
     except Exception as e:
-        logging.getLogger(__name__).warning("Could not probe video dimensions for %s: %s", path, e)
+        logging.getLogger(__name__).warning(
+            "Could not probe video dimensions for %s: %s", path, e
+        )
     return None
 
 
@@ -466,7 +615,7 @@ def _target_2k_dims(width: int, height: int) -> tuple[int, int]:
         return (2560, 1440)  # landscape
     if ratio <= 1 / 1.2:
         return (1440, 2560)  # portrait
-    return (1440, 1440)      # square-ish
+    return (1440, 1440)  # square-ish
 
 
 def reexport_master_video(
@@ -496,19 +645,28 @@ def reexport_master_video(
 
     has_audio = _has_audio(input_path)
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
-        "-i", input_path,
-        "-map", "0:v:0",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-i",
+        input_path,
+        "-map",
+        "0:v:0",
     ]
     if has_audio:
         cmd += ["-map", "0:a:0"]
     cmd += [
-        "-vf", ",".join(vf_parts),
-        "-c:v", "libx264",
+        "-vf",
+        ",".join(vf_parts),
+        "-c:v",
+        "libx264",
         *video_encode_args(preset),
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
     ]
     if has_audio:
         if loudnorm:
@@ -517,9 +675,17 @@ def reexport_master_video(
     else:
         cmd += ["-an"]
     cmd += [
-        "-movflags", "+faststart",
-        "-threads", "0",
+        "-movflags",
+        "+faststart",
+        "-threads",
+        "0",
         output_path,
     ]
-    subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=_FFMPEG_TIMEOUT_SEC)
+    subprocess.run(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=True,
+        timeout=_FFMPEG_TIMEOUT_SEC,
+    )
     return output_path

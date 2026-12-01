@@ -5,14 +5,30 @@ from pathlib import Path
 from app.config import SWAHILI_LOANWORDS_PATH
 
 _SW_DIGITS = {
-    "0": "sifuri", "1": "moja", "2": "mbili", "3": "tatu", "4": "nne",
-    "5": "tano", "6": "sita", "7": "saba", "8": "nane", "9": "tisa",
+    "0": "sifuri",
+    "1": "moja",
+    "2": "mbili",
+    "3": "tatu",
+    "4": "nne",
+    "5": "tano",
+    "6": "sita",
+    "7": "saba",
+    "8": "nane",
+    "9": "tisa",
 }
 
 _SW_TENS = {
-    "10": "kumi", "20": "ishirini", "30": "thelathini", "40": "arobaini",
-    "50": "hamsini", "60": "sitini", "70": "sabini", "80": "themanini",
-    "90": "tisini", "100": "mia", "1000": "elfu",
+    "10": "kumi",
+    "20": "ishirini",
+    "30": "thelathini",
+    "40": "arobaini",
+    "50": "hamsini",
+    "60": "sitini",
+    "70": "sabini",
+    "80": "themanini",
+    "90": "tisini",
+    "100": "mia",
+    "1000": "elfu",
 }
 
 _LOANWORDS: dict[str, str] | None = None
@@ -62,6 +78,7 @@ def _apply_loanwords(text: str) -> str:
 def _en_number_to_words(n: int) -> str:
     try:
         from num2words import num2words
+
         return num2words(n, lang="en")
     except Exception:
         return str(n)
@@ -102,7 +119,11 @@ def normalize_text(text: str, language: str = "en") -> str:
     text = text.strip()
     # Expand common abbreviations
     if language == "en":
-        text = text.replace("Dr.", "Doctor").replace("Mr.", "Mister").replace("Mrs.", "Missus")
+        text = (
+            text.replace("Dr.", "Doctor")
+            .replace("Mr.", "Mister")
+            .replace("Mrs.", "Missus")
+        )
     # Try the dedicated Swahili text normalizer (numbers, dates, times, decimals)
     if language == "sw":
         try:

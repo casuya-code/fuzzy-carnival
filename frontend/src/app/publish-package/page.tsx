@@ -6,6 +6,8 @@ import RequireAuth from "@/components/RequireAuth";
 
 import dynamic from "next/dynamic";
 
+import Image from "next/image";
+
 import { Suspense, useEffect, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
@@ -935,9 +937,19 @@ function PublishPackagePageInner() {
 
               <div className="rounded-lg border bg-gray-50 p-3 space-y-2">
 
-                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic backend/R2 URL, not a static asset */}
+                <div className="relative aspect-video w-full rounded-lg border shadow-sm bg-gray-100 overflow-hidden">
 
-                <img src={thumb.url} alt="Generated thumbnail preview" loading="lazy" decoding="async" className="aspect-video w-full rounded-lg border shadow-sm object-contain bg-gray-100" />
+                  <Image
+                    src={thumb.url}
+                    alt="Generated thumbnail preview"
+                    fill
+                    loading="lazy"
+                    decoding="async"
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    style={{ objectFit: "contain" }}
+                  />
+
+                </div>
 
                 <p className="text-[11px] font-mono text-gray-500 truncate">{thumb.key}</p>
 
@@ -1302,9 +1314,16 @@ function PublishPackagePageInner() {
 
                 <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">YouTube thumbnail</div>
 
-                {/* eslint-disable-next-line @next/next/no-img-element -- dynamic backend/R2 URL, not a static asset */}
-
-                <img src={result.thumbnail_url} alt="Final YouTube thumbnail" loading="lazy" decoding="async" className="aspect-video w-full rounded-lg border shadow-sm object-contain bg-gray-100" />
+                <Image
+                  src={result.thumbnail_url}
+                  alt="Final YouTube thumbnail"
+                  width={result.thumbnail.width}
+                  height={result.thumbnail.height}
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-video w-full rounded-lg border shadow-sm object-contain bg-gray-100"
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                />
 
                 <p className="text-[11px] font-mono text-gray-500">
 

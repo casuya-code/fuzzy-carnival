@@ -20,9 +20,6 @@ from app.services.local_overlays import (
     DEFAULT_OVERLAY_POSITION,
     DEFAULT_OVERLAY_SIZE,
     build_overlay_filters,
-    normalize_overlay_opacity,
-    normalize_overlay_position,
-    normalize_overlay_size,
 )
 from app.services.video_overlays import (
     DEFAULT_OVERLAY as DEFAULT_EFFECT_OVERLAY,
@@ -75,10 +72,15 @@ def _has_audio_stream(path: str) -> bool:
     try:
         probe = subprocess.run(
             [
-                "ffprobe", "-v", "error",
-                "-select_streams", "a:0",
-                "-show_entries", "stream=codec_type",
-                "-of", "csv=p=0",
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "a:0",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
                 path,
             ],
             capture_output=True,
@@ -116,8 +118,12 @@ def trim_and_zoom_clip(
 
     # Target dimensions come from the shared safe-zone table (single source of truth)
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
-    target_w, target_h = preview_dims(aspect_ratio) if preview else (zone["w"], zone["h"])
-    source_w, source_h = (target_w, target_h) if preview else (target_w * 2, target_h * 2)
+    target_w, target_h = (
+        preview_dims(aspect_ratio) if preview else (zone["w"], zone["h"])
+    )
+    source_w, source_h = (
+        (target_w, target_h) if preview else (target_w * 2, target_h * 2)
+    )
 
     # 75 frames = 2.5 seconds at 30fps (default). When a beat-synced
     # expression is supplied it overrides this static cycle.
@@ -140,43 +146,67 @@ def trim_and_zoom_clip(
     vf_filter = ",".join(vf_parts)
 
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
-        "-i", input_path,
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-i",
+        input_path,
     ]
     has_audio = keep_audio and _has_audio_stream(input_path)
     if keep_audio and not has_audio:
         cmd += [
-            "-f", "lavfi", "-t", f"{clean_duration:.3f}",
-            "-i", f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
+            "-f",
+            "lavfi",
+            "-t",
+            f"{clean_duration:.3f}",
+            "-i",
+            f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
         ]
 
     cmd += [
-        "-t", f"{clean_duration:.3f}",
-        "-vf", vf_filter,
-        "-map", "0:v:0",
+        "-t",
+        f"{clean_duration:.3f}",
+        "-vf",
+        vf_filter,
+        "-map",
+        "0:v:0",
     ]
     if keep_audio:
         cmd += ["-map", "1:a:0" if not has_audio else "0:a:0?"]
         cmd += [
-            "-c:a", "aac",
-            "-b:a", SOCIAL_AUDIO_BITRATE,
-            "-ar", str(SOCIAL_AUDIO_RATE),
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
         ]
     else:
         cmd += ["-an"]  # Strip silent AI video audio track
 
     cmd += [
-        "-c:v", "libx264",
-        "-preset", _PREVIEW_PRESET if preview else SOCIAL_VIDEO_PRESET,
-        "-crf", _PREVIEW_CRF if preview else str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
-        "-movflags", "+faststart",
-        "-threads", "0",
+        "-c:v",
+        "libx264",
+        "-preset",
+        _PREVIEW_PRESET if preview else SOCIAL_VIDEO_PRESET,
+        "-crf",
+        _PREVIEW_CRF if preview else str(SOCIAL_VIDEO_CRF),
+        "-maxrate",
+        SOCIAL_MAXRATE,
+        "-bufsize",
+        SOCIAL_BUFSIZE,
+        "-pix_fmt",
+        "yuv420p",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
+        "-movflags",
+        "+faststart",
+        "-threads",
+        "0",
         output_path,
     ]
 
@@ -200,7 +230,11 @@ def _stitch_video_silent(
     overlay = normalize_effect_overlay(overlay)
     overlay_fx = effect_overlay_filter(overlay)
     base = normalize_transition(transition)
-    gaps = [normalize_transition(t) for t in transitions] if transitions else [base] * (len(processed_clips) - 1)
+    gaps = (
+        [normalize_transition(t) for t in transitions]
+        if transitions
+        else [base] * (len(processed_clips) - 1)
+    )
     command_inputs: list[str] = []
     for clip in processed_clips:
         command_inputs += ["-i", clip]
@@ -208,21 +242,54 @@ def _stitch_video_silent(
     # A single clip needs no filtergraph; keep the old fast stream-copy path.
     if len(processed_clips) == 1 and not overlay_fx:
         run_ffmpeg(
-            ["ffmpeg", "-nostdin", "-y", *command_inputs, "-an", "-c", "copy",
-             "-movflags", "+faststart", final_output_path]
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                *command_inputs,
+                "-an",
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
+                final_output_path,
+            ]
         )
         return final_output_path
 
     if len(processed_clips) == 1:
-        run_ffmpeg([
-            "ffmpeg", "-nostdin", "-y", *command_inputs,
-            "-vf", f"{overlay_fx},format=yuv420p",
-            "-an", "-c:v", "libx264", "-preset", SOCIAL_VIDEO_PRESET,
-            "-crf", str(SOCIAL_VIDEO_CRF), "-maxrate", SOCIAL_MAXRATE,
-            "-bufsize", SOCIAL_BUFSIZE, "-pix_fmt", "yuv420p",
-            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-            "-movflags", "+faststart", final_output_path,
-        ])
+        run_ffmpeg(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                *command_inputs,
+                "-vf",
+                f"{overlay_fx},format=yuv420p",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-preset",
+                SOCIAL_VIDEO_PRESET,
+                "-crf",
+                str(SOCIAL_VIDEO_CRF),
+                "-maxrate",
+                SOCIAL_MAXRATE,
+                "-bufsize",
+                SOCIAL_BUFSIZE,
+                "-pix_fmt",
+                "yuv420p",
+                "-colorspace",
+                "bt709",
+                "-color_primaries",
+                "bt709",
+                "-color_trc",
+                "bt709",
+                "-movflags",
+                "+faststart",
+                final_output_path,
+            ]
+        )
         return final_output_path
 
     durations = [get_duration(clip) for clip in processed_clips]
@@ -236,24 +303,40 @@ def _stitch_video_silent(
         filtergraph = f"{filtergraph};[{final_label}]{overlay_fx},format=yuv420p[vfx]"
         out_label = "vfx"
 
-    run_ffmpeg([
-        "ffmpeg", "-nostdin", "-y",
-        *command_inputs,
-        "-filter_complex", filtergraph,
-        "-map", f"[{out_label}]",
-        "-an",
-        "-c:v", "libx264",
-        "-preset", SOCIAL_VIDEO_PRESET,
-        "-crf", str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
-        "-movflags", "+faststart",
-        final_output_path,
-    ])
+    run_ffmpeg(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-y",
+            *command_inputs,
+            "-filter_complex",
+            filtergraph,
+            "-map",
+            f"[{out_label}]",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-preset",
+            SOCIAL_VIDEO_PRESET,
+            "-crf",
+            str(SOCIAL_VIDEO_CRF),
+            "-maxrate",
+            SOCIAL_MAXRATE,
+            "-bufsize",
+            SOCIAL_BUFSIZE,
+            "-pix_fmt",
+            "yuv420p",
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-movflags",
+            "+faststart",
+            final_output_path,
+        ]
+    )
     return final_output_path
 
 
@@ -273,7 +356,11 @@ def _stitch_video_with_clip_audio(
     overlay = normalize_effect_overlay(overlay)
     overlay_fx = effect_overlay_filter(overlay)
     base = normalize_transition(transition)
-    gaps = [normalize_transition(t) for t in transitions] if transitions else [base] * (len(processed_clips) - 1)
+    gaps = (
+        [normalize_transition(t) for t in transitions]
+        if transitions
+        else [base] * (len(processed_clips) - 1)
+    )
 
     durations = [get_duration(clip) for clip in processed_clips]
     audio_present = [_has_audio_stream(c) for c in processed_clips]
@@ -285,36 +372,72 @@ def _stitch_video_with_clip_audio(
             audio_map.append(f"{i}:a:0")
         else:
             # Insert a silent audio source; its input index is len(processed_clips) + n_silent.
-            silent_idx = len(processed_clips) + sum(1 for p in audio_present[:i] if not p)
+            silent_idx = len(processed_clips) + sum(
+                1 for p in audio_present[:i] if not p
+            )
             audio_map.append(f"{silent_idx}:a:0")
     # Append silent sources for clips missing audio.
     for i, present in enumerate(audio_present):
         if not present:
             command_inputs += [
-                "-f", "lavfi", "-t", f"{durations[i]:.3f}",
-                "-i", f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
+                "-f",
+                "lavfi",
+                "-t",
+                f"{durations[i]:.3f}",
+                "-i",
+                f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
             ]
 
     if len(processed_clips) == 1:
         vf = f"{overlay_fx},format=yuv420p" if overlay_fx else None
         cmd = ["ffmpeg", "-nostdin", "-y", *command_inputs]
         if vf:
-            cmd += ["-vf", vf, "-c:v", "libx264", "-preset", SOCIAL_VIDEO_PRESET,
-                    "-crf", str(SOCIAL_VIDEO_CRF), "-maxrate", SOCIAL_MAXRATE,
-                    "-bufsize", SOCIAL_BUFSIZE, "-pix_fmt", "yuv420p",
-                    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+            cmd += [
+                "-vf",
+                vf,
+                "-c:v",
+                "libx264",
+                "-preset",
+                SOCIAL_VIDEO_PRESET,
+                "-crf",
+                str(SOCIAL_VIDEO_CRF),
+                "-maxrate",
+                SOCIAL_MAXRATE,
+                "-bufsize",
+                SOCIAL_BUFSIZE,
+                "-pix_fmt",
+                "yuv420p",
+                "-colorspace",
+                "bt709",
+                "-color_primaries",
+                "bt709",
+                "-color_trc",
+                "bt709",
+            ]
         else:
             cmd += ["-c:v", "copy"]
         cmd += [
-            "-map", "0:v:0", "-map", audio_map[0],
-            "-c:a", "aac", "-b:a", SOCIAL_AUDIO_BITRATE, "-ar", str(SOCIAL_AUDIO_RATE),
-            "-movflags", "+faststart", final_output_path,
+            "-map",
+            "0:v:0",
+            "-map",
+            audio_map[0],
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
+            "-movflags",
+            "+faststart",
+            final_output_path,
         ]
         run_ffmpeg(cmd)
         return final_output_path
 
     v_graph, v_label, _total = build_xfade_filtergraph(
-        durations=durations, transitions=gaps, duration_sec=transition_duration_sec,
+        durations=durations,
+        transitions=gaps,
+        duration_sec=transition_duration_sec,
     )
     # Build acrossfade using the actual audio input mapping.
     events = transition_events(durations, gaps, transition_duration_sec)
@@ -335,27 +458,47 @@ def _stitch_video_with_clip_audio(
         out_v = "vfx"
 
     filtergraph = f"{v_graph};{a_graph}"
-    run_ffmpeg([
-        "ffmpeg", "-nostdin", "-y",
-        *command_inputs,
-        "-filter_complex", filtergraph,
-        "-map", f"[{out_v}]",
-        "-map", f"[{a_label}]",
-        "-c:v", "libx264",
-        "-preset", SOCIAL_VIDEO_PRESET,
-        "-crf", str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
-        "-c:a", "aac",
-        "-b:a", SOCIAL_AUDIO_BITRATE,
-        "-ar", str(SOCIAL_AUDIO_RATE),
-        "-movflags", "+faststart",
-        final_output_path,
-    ])
+    run_ffmpeg(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-y",
+            *command_inputs,
+            "-filter_complex",
+            filtergraph,
+            "-map",
+            f"[{out_v}]",
+            "-map",
+            f"[{a_label}]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            SOCIAL_VIDEO_PRESET,
+            "-crf",
+            str(SOCIAL_VIDEO_CRF),
+            "-maxrate",
+            SOCIAL_MAXRATE,
+            "-bufsize",
+            SOCIAL_BUFSIZE,
+            "-pix_fmt",
+            "yuv420p",
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
+            "-movflags",
+            "+faststart",
+            final_output_path,
+        ]
+    )
     return final_output_path
 
 
@@ -425,10 +568,18 @@ def stitch_clips_with_audio(
         use_overlay = bool(overlay_image_path and Path(overlay_image_path).is_file())
         vf_parts: list[str] = []
         if ass_path:
-            fontsdir = str(Path(font_path).parent) if font_path and Path(font_path).is_file() else None
-            vf_parts.append(ass_filter_arg(ass_path, working_dir=work_dir, fontsdir=fontsdir))
+            fontsdir = (
+                str(Path(font_path).parent)
+                if font_path and Path(font_path).is_file()
+                else None
+            )
+            vf_parts.append(
+                ass_filter_arg(ass_path, working_dir=work_dir, fontsdir=fontsdir)
+            )
         if preview_frame:
-            vf_parts.append(f"scale={preview_frame[0]}:{preview_frame[1]}:flags=bilinear")
+            vf_parts.append(
+                f"scale={preview_frame[0]}:{preview_frame[1]}:flags=bilinear"
+            )
         elif upscale_dims:
             vf_parts.append(f"scale={upscale_dims[0]}:{upscale_dims[1]}:flags=lanczos")
         vf_parts.append("format=yuv420p")
@@ -467,15 +618,24 @@ def stitch_clips_with_audio(
             cmd += ["-stream_loop", "-1", "-i", sfx_path]
 
         cmd += [
-            "-c:v", "libx264",
-            "-preset", _PREVIEW_PRESET if preview else SOCIAL_VIDEO_PRESET,
-            "-crf", _PREVIEW_CRF if preview else str(SOCIAL_VIDEO_CRF),
-            "-maxrate", SOCIAL_MAXRATE,
-            "-bufsize", SOCIAL_BUFSIZE,
-            "-pix_fmt", "yuv420p",
-            "-colorspace", "bt709",
-            "-color_primaries", "bt709",
-            "-color_trc", "bt709",
+            "-c:v",
+            "libx264",
+            "-preset",
+            _PREVIEW_PRESET if preview else SOCIAL_VIDEO_PRESET,
+            "-crf",
+            _PREVIEW_CRF if preview else str(SOCIAL_VIDEO_CRF),
+            "-maxrate",
+            SOCIAL_MAXRATE,
+            "-bufsize",
+            SOCIAL_BUFSIZE,
+            "-pix_fmt",
+            "yuv420p",
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
         ]
 
         filter_parts: list[str] = []
@@ -516,10 +676,14 @@ def stitch_clips_with_audio(
         cmd += ["-map", video_label, "-map", audio_label]
 
         cmd += [
-            "-c:a", "aac",
-            "-b:a", SOCIAL_AUDIO_BITRATE,
-            "-ar", str(SOCIAL_AUDIO_RATE),
-            "-movflags", "+faststart",
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
+            "-movflags",
+            "+faststart",
         ]
         if not keep_clip_audio:
             cmd += ["-shortest"]  # Stops when unified audio finishes

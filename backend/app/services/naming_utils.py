@@ -68,5 +68,7 @@ def build_video_r2_key(
         date_str, time_str = get_eat_parts()
     folder = "thumbs" if ext.lower() in ("jpg", "jpeg", "png") else "video"
     suffix = uuid.uuid4().hex[:8]
-    filename = f"{variant}_{lang_code}_{clean_topic}_{date_str}_{time_str}_{suffix}.{ext}"
+    filename = (
+        f"{variant}_{lang_code}_{clean_topic}_{date_str}_{time_str}_{suffix}.{ext}"
+    )
     return f"{folder}/{date_str}/{filename}"

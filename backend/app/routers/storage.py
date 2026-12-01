@@ -43,7 +43,11 @@ from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 from PIL import ImageFont
 
-router = APIRouter(prefix="/api/v1", tags=["storage"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["storage"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 
 
 @router.get("/media/url")
@@ -59,6 +63,8 @@ def refresh_media_url(key: str):
         return {"url": public_url(key), "key": key}
     except Exception as e:
         raise HTTPException(status_code=404, detail=f"Media not found: {e}")
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -85,7 +91,12 @@ def _safe_local_path(key: str) -> Path:
 
 
 _ALLOWED_AUDIO_EXTS = {".wav", ".mp3", ".webm", ".m4a", ".ogg", ".flac", ".aac", ".mp4"}
-_ALLOWED_AUDIO_CT_PREFIXES = ("audio/", "video/mp4", "video/webm", "application/octet-stream")
+_ALLOWED_AUDIO_CT_PREFIXES = (
+    "audio/",
+    "video/mp4",
+    "video/webm",
+    "application/octet-stream",
+)
 
 
 @router.put("/local-upload/{key:path}")
@@ -93,17 +104,25 @@ async def local_upload(key: str, request: Request):
     """Local dev fallback: accept uploaded files when R2 is not configured."""
     dest = _safe_local_path(key)
     suffix = dest.suffix.lower()
-    content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    content_type = (
+        (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    )
     if suffix not in _ALLOWED_AUDIO_EXTS:
         raise HTTPException(status_code=400, detail="Unsupported upload file type")
-    if content_type and not any(content_type == p or content_type.startswith(p) for p in _ALLOWED_AUDIO_CT_PREFIXES):
+    if content_type and not any(
+        content_type == p or content_type.startswith(p)
+        for p in _ALLOWED_AUDIO_CT_PREFIXES
+    ):
         raise HTTPException(status_code=400, detail="Unsupported upload content type")
 
     content_length = request.headers.get("content-length")
     if content_length:
         try:
             if int(content_length) > MAX_UPLOAD_BYTES:
-                raise HTTPException(status_code=413, detail=f"Upload too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Upload too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)",
+                )
         except ValueError:
             pass
 
@@ -129,9 +148,13 @@ async def local_upload(key: str, request: Request):
 
 class MixRequest(BaseModel):
     voice_r2_key: str = Field(..., min_length=1)
-    music_r2_key: Optional[str] = Field(None, description="Layer 3: background music bed (ducked)")
+    music_r2_key: Optional[str] = Field(
+        None, description="Layer 3: background music bed (ducked)"
+    )
     music_volume: float = Field(0.18, ge=0.0, le=1.0)
-    ambient_r2_key: Optional[str] = Field(None, description="Layer 2: ambient texture/risers (steady)")
+    ambient_r2_key: Optional[str] = Field(
+        None, description="Layer 2: ambient texture/risers (steady)"
+    )
     ambient_volume: float = Field(0.08, ge=0.0, le=1.0)
     intro_ms: int = Field(
         int(DEFAULT_INTRO_SEC * 1000), ge=0, le=int(MAX_INTRO_SEC * 1000)
@@ -149,7 +172,9 @@ def _resolve_audio_key(key: str, dest: Optional[Path] = None) -> str:
         raise HTTPException(status_code=400, detail=str(e)) from e
     except RuntimeError as e:
         # A missing audio key is a client input problem, not a server failure.
-        raise HTTPException(status_code=404, detail=f"Audio key not found: {key}") from e
+        raise HTTPException(
+            status_code=404, detail=f"Audio key not found: {key}"
+        ) from e
 
 
 @router.post("/mix")
@@ -165,8 +190,16 @@ def mix(req: MixRequest):
 
     try:
         voice_path = _resolve_audio_key(req.voice_r2_key, dest=work_dir / "voice.mp3")
-        music_path = _resolve_audio_key(req.music_r2_key, dest=work_dir / "music.mp3") if req.music_r2_key else None
-        ambient_path = _resolve_audio_key(req.ambient_r2_key, dest=work_dir / "ambient.mp3") if req.ambient_r2_key else None
+        music_path = (
+            _resolve_audio_key(req.music_r2_key, dest=work_dir / "music.mp3")
+            if req.music_r2_key
+            else None
+        )
+        ambient_path = (
+            _resolve_audio_key(req.ambient_r2_key, dest=work_dir / "ambient.mp3")
+            if req.ambient_r2_key
+            else None
+        )
 
         mix_voice_with_music(
             voice_path=voice_path,
@@ -205,7 +238,9 @@ class TransformRequest(BaseModel):
 def transform(req: TransformRequest):
     """Expert export: tempo-preserving speed and/or volume adjustment, rendered to a new file."""
     if not _ffmpeg_available():
-        raise HTTPException(status_code=503, detail="FFmpeg required for audio transform")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg required for audio transform"
+        )
 
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "transform_jobs" / job_id
@@ -214,10 +249,20 @@ def transform(req: TransformRequest):
     out_path = str(work_dir / f"xf_{job_id}{ext}")
     try:
         src = _resolve_audio_key(req.audio_r2_key, dest=work_dir / f"source{ext}")
-        transform_audio(src, out_path, speed=req.speed, volume=req.volume, output_format=req.output_format)
+        transform_audio(
+            src,
+            out_path,
+            speed=req.speed,
+            volume=req.volume,
+            output_format=req.output_format,
+        )
         r2_key = f"outputs/xf_{job_id}{ext}"
         url = upload_output(out_path, r2_key)
-        return {"audio_r2_key": r2_key, "audio_url": url, "duration_seconds": get_duration(out_path)}
+        return {
+            "audio_r2_key": r2_key,
+            "audio_url": url,
+            "duration_seconds": get_duration(out_path),
+        }
     except HTTPException:
         raise
     except Exception as e:
@@ -241,9 +286,13 @@ def join(req: JoinRequest):
 
     keys = [k.strip() for k in req.audio_keys if isinstance(k, str) and k.strip()]
     if len(keys) < 2:
-        raise HTTPException(status_code=400, detail="Provide at least 2 audio files to join")
+        raise HTTPException(
+            status_code=400, detail="Provide at least 2 audio files to join"
+        )
     if len(keys) > 20:
-        raise HTTPException(status_code=400, detail="At most 20 audio files can be joined at once")
+        raise HTTPException(
+            status_code=400, detail="At most 20 audio files can be joined at once"
+        )
 
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "join_jobs" / job_id
@@ -253,7 +302,11 @@ def join(req: JoinRequest):
     try:
         local_paths: list[str] = []
         for i, key in enumerate(keys):
-            local_paths.append(_resolve_audio_key(key, dest=work_dir / f"part_{i}{Path(key).suffix or '.bin'}"))
+            local_paths.append(
+                _resolve_audio_key(
+                    key, dest=work_dir / f"part_{i}{Path(key).suffix or '.bin'}"
+                )
+            )
 
         join_audio_files(
             local_paths,
@@ -338,10 +391,14 @@ class SfxRequest(BaseModel):
 def create_sfx(req: SfxRequest):
     """Generate a short sound effect locally and return it as a stored audio file."""
     if not _ffmpeg_available():
-        raise HTTPException(status_code=503, detail="FFmpeg required for SFX generation")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg required for SFX generation"
+        )
     kind = str(req.kind or "").strip().lower()
     if kind not in SFX_KINDS:
-        raise HTTPException(status_code=400, detail=f"kind must be one of: {', '.join(SFX_KINDS)}")
+        raise HTTPException(
+            status_code=400, detail=f"kind must be one of: {', '.join(SFX_KINDS)}"
+        )
 
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "sfx_jobs" / job_id
@@ -377,7 +434,8 @@ def _prune_brand_fonts(fonts_dir: Path) -> None:
     """Bound brand-font storage by both count and age (M38)."""
     try:
         files = [
-            p for p in fonts_dir.iterdir()
+            p
+            for p in fonts_dir.iterdir()
             if p.is_file() and p.suffix.lower() in {".ttf", ".otf"}
         ]
         files.sort(key=lambda p: p.stat().st_mtime)
@@ -413,7 +471,11 @@ async def upload_brand_font(font: UploadFile = File(...)):
     except Exception:
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="Invalid font file")
-    return {"font_path": str(dest), "font_name": family or Path(name).stem, "font_style": style or ""}
+    return {
+        "font_path": str(dest),
+        "font_name": family or Path(name).stem,
+        "font_style": style or "",
+    }
 
 
 class AudioCutRequest(BaseModel):
@@ -482,8 +544,12 @@ def cut_audio(req: AudioCutRequest):
             ext = ".mp3"
         src = _resolve_audio_key(key, dest=work_dir / f"source{ext}")
         return _finish_audio_cut(
-            src, work_dir, req.remove_start_sec, req.remove_end_sec,
-            req.topic, req.language,
+            src,
+            work_dir,
+            req.remove_start_sec,
+            req.remove_end_sec,
+            req.topic,
+            req.language,
         )
     finally:
         _cleanup_dir(work_dir)
@@ -514,12 +580,18 @@ def cut_audio_upload(
     try:
         _, prefix = copy_upload_capped(audio, src_path)
         try:
-            validate_audio_upload(audio.filename or f"source{suffix}", audio.content_type, prefix)
+            validate_audio_upload(
+                audio.filename or f"source{suffix}", audio.content_type, prefix
+            )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return _finish_audio_cut(
-            str(src_path), work_dir, remove_start_sec, remove_end_sec,
-            topic, language,
+            str(src_path),
+            work_dir,
+            remove_start_sec,
+            remove_end_sec,
+            topic,
+            language,
         )
     finally:
         _cleanup_dir(work_dir)

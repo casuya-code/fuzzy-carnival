@@ -54,13 +54,24 @@ from app.services.captions_processor import (
     normalize_hook_position,
     normalize_hook_text,
 )
-from app.services.image_video_processor import DEFAULT_IMAGE_DURATION_SEC, DEFAULT_MOTION
-from app.services.job_context import JobCancelled, JobContext, reset_job_context, set_job_context
+from app.services.image_video_processor import (
+    DEFAULT_IMAGE_DURATION_SEC,
+    DEFAULT_MOTION,
+)
+from app.services.job_context import (
+    JobCancelled,
+    JobContext,
+    reset_job_context,
+    set_job_context,
+)
 from app.services.user_store import verify_access_token
 from app.services.upload_validation import copy_upload_capped
 from app.services.video_jobs import bind_job_owner, clear_job_owner, get_video_job_store
 from app.services.video_overlays import DEFAULT_OVERLAY as DEFAULT_EFFECT_OVERLAY
-from app.services.video_transitions import DEFAULT_TRANSITION, DEFAULT_TRANSITION_DURATION_SEC
+from app.services.video_transitions import (
+    DEFAULT_TRANSITION,
+    DEFAULT_TRANSITION_DURATION_SEC,
+)
 from app.services.local_overlays import (
     DEFAULT_OVERLAY_OPACITY,
     DEFAULT_OVERLAY_POSITION,
@@ -97,8 +108,8 @@ def _owner(request: Request) -> str:
     return hashlib.sha256(f"host:{host}".encode("utf-8")).hexdigest()[:16]
 
 
-@router.on_event("shutdown")
-async def _drain_jobs() -> None:
+async def drain_jobs() -> None:
+    """Cancel and await all pending video-job render tasks on shutdown."""
     tasks = list(_TASKS)
     for task in tasks:
         if not task.done():
@@ -107,7 +118,9 @@ async def _drain_jobs() -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
-async def _materialize(job_id: str, uploads: Optional[UploadFile], prefix: str = "input") -> tuple[Path, Any]:
+async def _materialize(
+    job_id: str, uploads: Optional[UploadFile], prefix: str = "input"
+) -> tuple[Path, Any]:
     work = TEMP_AUDIO_DIR / "video_jobs" / f"{job_id}_input"
     work.mkdir(parents=True, exist_ok=True)
     if uploads is None:
@@ -118,7 +131,9 @@ async def _materialize(job_id: str, uploads: Optional[UploadFile], prefix: str =
     return work, (name, str(dest))
 
 
-async def _materialize_clips(job_id: str, clips: List[UploadFile]) -> tuple[Path, list[tuple[str, str]]]:
+async def _materialize_clips(
+    job_id: str, clips: List[UploadFile]
+) -> tuple[Path, list[tuple[str, str]]]:
     work = TEMP_AUDIO_DIR / "video_jobs" / f"{job_id}_input"
     work.mkdir(parents=True, exist_ok=True)
     specs: list[tuple[str, str]] = []
@@ -153,7 +168,9 @@ def _open_upload(spec: tuple[str, ...]):
     return UploadFile(filename=spec[0], file=open(spec[1], "rb"), headers=headers)
 
 
-def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+def _run_render(
+    kind: str, specs: dict[str, Any], params: dict[str, Any]
+) -> dict[str, Any]:
     """Run the existing endpoint coroutine in a fresh event loop (worker thread)."""
 
     async def _call():
@@ -172,7 +189,9 @@ def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dic
             if kind == "photos":
                 return await process_photos(images=images, audio=audio, **params)
             if kind == "process":
-                return await process_video(clips=clips, audio=audio, overlay_image=overlay, **params)
+                return await process_video(
+                    clips=clips, audio=audio, overlay_image=overlay, **params
+                )
             if kind == "batch":
                 return await process_video_batch(clips=clips, audio=audio, **params)
             return await finalize_video(audio=audio, overlay_image=overlay, **params)
@@ -186,7 +205,9 @@ def _run_render(kind: str, specs: dict[str, Any], params: dict[str, Any]) -> dic
     return asyncio.run(_call())
 
 
-async def _execute(job_id: str, kind: str, work: Path, specs: dict[str, Any], params: dict[str, Any]) -> None:
+async def _execute(
+    job_id: str, kind: str, work: Path, specs: dict[str, Any], params: dict[str, Any]
+) -> None:
     store = get_video_job_store()
     job = store.get(job_id)
     if job is None:
@@ -204,16 +225,31 @@ async def _execute(job_id: str, kind: str, work: Path, specs: dict[str, Any], pa
         result = await asyncio.to_thread(_run_render, kind, specs, params)
         if job.cancel_event.is_set():
             raise JobCancelled()
-        record("video.render", (time.perf_counter() - started) * 1000, kind=kind, status="ok")
+        record(
+            "video.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="ok",
+        )
         store.finish(job, status="succeeded", result=result)
     except JobCancelled:
-        record("video.render", (time.perf_counter() - started) * 1000, kind=kind, status="cancelled")
+        record(
+            "video.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="cancelled",
+        )
         store.finish(job, status="cancelled", error="Cancelled")
     except BaseException as e:  # noqa: BLE001 - report any render failure in job status
         detail = getattr(e, "detail", None)
         message = detail if isinstance(detail, str) else str(e)
         status = getattr(e, "status_code", None)
-        record("video.render", (time.perf_counter() - started) * 1000, kind=kind, status="error")
+        record(
+            "video.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="error",
+        )
         store.finish(
             job,
             status="failed",
@@ -252,7 +288,9 @@ def _hook_settings(raw: str | None, duration: object, position: str | None):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _spawn(job_id: str, kind: str, work: Path, specs: dict[str, Any], params: dict[str, Any]) -> None:
+def _spawn(
+    job_id: str, kind: str, work: Path, specs: dict[str, Any], params: dict[str, Any]
+) -> None:
     """Keep a strong task reference and discard it when done (H32)."""
     task = asyncio.create_task(_execute(job_id, kind, work, specs, params))
     _TASKS.add(task)
@@ -271,7 +309,9 @@ async def _submit(
     work: Path | None = None
     try:
         if not store.acquire_slot():
-            raise HTTPException(status_code=429, detail="Another video render is already running")
+            raise HTTPException(
+                status_code=429, detail="Another video render is already running"
+            )
         try:
             job = store.create(kind, owner)
             work, specs, params = await prepare(job.id)
@@ -340,12 +380,21 @@ async def submit_process(
     hook_position: str = Form("top"),
 ):
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     if not clips:
-        raise HTTPException(status_code=400, detail="At least one video clip is required")
+        raise HTTPException(
+            status_code=400, detail="At least one video clip is required"
+        )
     _validate_common(
-        aspect_ratio, len(clips) - 1, transition, transition_duration_sec,
-        transitions, lower_third, font_path,
+        aspect_ratio,
+        len(clips) - 1,
+        transition,
+        transition_duration_sec,
+        transitions,
+        lower_third,
+        font_path,
     )
     _sfx_settings(transition_sfx, transition_sfx_level)
     _overlay_settings(overlay_position, overlay_size, overlay_opacity)
@@ -394,7 +443,11 @@ async def submit_process(
             hook_duration_sec=hook_duration_sec,
             hook_position=hook_position,
         )
-        return work, {"clips": clip_specs, "audio": audio_spec, "overlay": overlay_spec}, params
+        return (
+            work,
+            {"clips": clip_specs, "audio": audio_spec, "overlay": overlay_spec},
+            params,
+        )
 
     return await _submit(request, "process", prepare, _owner(request))
 
@@ -418,10 +471,16 @@ async def submit_batch(
     preview: bool = Form(False),
 ):
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     if not clips:
-        raise HTTPException(status_code=400, detail="At least one video clip is required")
-    _validate_common(aspect_ratio, len(clips) - 1, transition, transition_duration_sec, transitions)
+        raise HTTPException(
+            status_code=400, detail="At least one video clip is required"
+        )
+    _validate_common(
+        aspect_ratio, len(clips) - 1, transition, transition_duration_sec, transitions
+    )
     _effect_overlay(overlay)
 
     async def prepare(job_id: str):
@@ -481,15 +540,24 @@ async def submit_finalize(
     hook_position: str = Form("top"),
 ):
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     # Audio is optional; without it the segments' own audio is preserved.
     # Shared parser: JSON array (keys may contain commas) with CSV fallback (H29).
     segments = _parse_segment_keys(video_r2_keys)
     if not segments:
-        raise HTTPException(status_code=400, detail="At least one video segment is required")
+        raise HTTPException(
+            status_code=400, detail="At least one video segment is required"
+        )
     _validate_common(
-        aspect_ratio, len(segments) - 1, transition, transition_duration_sec,
-        transitions, lower_third, font_path,
+        aspect_ratio,
+        len(segments) - 1,
+        transition,
+        transition_duration_sec,
+        transitions,
+        lower_third,
+        font_path,
     )
     _sfx_settings(transition_sfx, transition_sfx_level)
     _overlay_settings(overlay_position, overlay_size, overlay_opacity)
@@ -564,7 +632,9 @@ async def submit_photos(
     text_style: Optional[str] = Form(None),
 ):
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     motion_name, duration, gaps, sfx, sfx_level, overlay_fx = validate_image_settings(
         count=len(images),
         aspect_ratio=aspect_ratio,
@@ -613,7 +683,11 @@ async def submit_photos(
             hook_position=hook_pos,
             text_style=text_style,
         )
-        return work, {"images": image_specs, "audio": audio_spec, "overlay": None}, params
+        return (
+            work,
+            {"images": image_specs, "audio": audio_spec, "overlay": None},
+            params,
+        )
 
     return await _submit(request, "photos", prepare, _owner(request))
 

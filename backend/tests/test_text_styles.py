@@ -30,6 +30,7 @@ client = TestClient(app)
 @pytest.fixture()
 def auth_headers(tmp_path, monkeypatch):
     import app.services.user_store as us
+
     monkeypatch.setattr(us, "APP_DB_PATH", str(tmp_path / "auth.db"))
     us.init_db()
     user = us.create_user("tester@example.com", "password123")
@@ -39,7 +40,9 @@ def auth_headers(tmp_path, monkeypatch):
 
 def test_default_style_stays_visually_compatible():
     zone = SAFE_ZONES["9:16"]
-    line = style_to_ass_style("ViralCap", normalize_text_style(DEFAULT_TEXT_STYLE), zone)
+    line = style_to_ass_style(
+        "ViralCap", normalize_text_style(DEFAULT_TEXT_STYLE), zone
+    )
     assert line == (
         f"Style: ViralCap,DejaVu Sans,{zone['font']},&H00FFFFFF&,&H0000FFFF&,"
         f"&H00000000&,&H80000000&,-1,0,0,0,100,100,0,0,1,5,2,"
@@ -50,20 +53,30 @@ def test_default_style_stays_visually_compatible():
 def test_default_ass_dialogue_uses_legacy_colors(tmp_path):
     path = tmp_path / "default.ass"
     generate_word_by_word_ass(
-        "one two", 2.0, str(path), intro_delay_sec=0.0,
-        aspect_ratio="9:16", caption_style=DEFAULT_TEXT_STYLE,
+        "one two",
+        2.0,
+        str(path),
+        intro_delay_sec=0.0,
+        aspect_ratio="9:16",
+        caption_style=DEFAULT_TEXT_STYLE,
     )
     text = path.read_text(encoding="utf-8")
     assert "{\\c&H00FFFF&}ONE{\\c&HFFFFFF&}" in text
     assert "Style: LowerThird" not in text
 
 
-@pytest.mark.parametrize("preset", ["creator", "neon", "vintage", "bubble", "cute", "stencil", "boho"])
+@pytest.mark.parametrize(
+    "preset", ["creator", "neon", "vintage", "bubble", "cute", "stencil", "boho"]
+)
 def test_presets_change_the_rendered_ass(preset, tmp_path):
     path = tmp_path / f"{preset}.ass"
     generate_word_by_word_ass(
-        "one two", 2.0, str(path), intro_delay_sec=0.0,
-        aspect_ratio="9:16", caption_style=TEXT_STYLE_PRESETS[preset],
+        "one two",
+        2.0,
+        str(path),
+        intro_delay_sec=0.0,
+        aspect_ratio="9:16",
+        caption_style=TEXT_STYLE_PRESETS[preset],
     )
     text = path.read_text(encoding="utf-8")
     style = TEXT_STYLE_PRESETS[preset]
@@ -76,9 +89,14 @@ def test_presets_change_the_rendered_ass(preset, tmp_path):
 def test_hook_text_is_timed_escaped_and_styled(tmp_path):
     path = tmp_path / "hook.ass"
     generate_word_by_word_ass(
-        "", 0, str(path), intro_delay_sec=0.0,
-        aspect_ratio="9:16", caption_style=TEXT_STYLE_PRESETS["neon"],
-        hook_text=" STOP {SCROLL}\nNOW ", hook_duration_sec=99,
+        "",
+        0,
+        str(path),
+        intro_delay_sec=0.0,
+        aspect_ratio="9:16",
+        caption_style=TEXT_STYLE_PRESETS["neon"],
+        hook_text=" STOP {SCROLL}\nNOW ",
+        hook_duration_sec=99,
         hook_position="bottom",
     )
     text = path.read_text(encoding="utf-8")
@@ -100,15 +118,17 @@ def test_hook_values_are_normalized():
 
 
 def test_invalid_style_fields_fall_back_and_bad_json_is_rejected():
-    style = normalize_text_style({
-        "font_family": "Bad,Font",
-        "font_scale": 999,
-        "outline_width": -4,
-        "highlight_color": "red",
-        "alignment": "sideways",
-        "position": "somewhere",
-        "bold": "yes",
-    })
+    style = normalize_text_style(
+        {
+            "font_family": "Bad,Font",
+            "font_scale": 999,
+            "outline_width": -4,
+            "highlight_color": "red",
+            "alignment": "sideways",
+            "position": "somewhere",
+            "bold": "yes",
+        }
+    )
     assert style["font_family"] == "DejaVu Sans"
     assert style["font_scale"] == 140
     assert style["outline_width"] == 0
@@ -128,19 +148,25 @@ def test_bad_style_json_becomes_400_at_the_api_boundary():
 
 
 def test_lower_third_is_sanitized_and_rendered(tmp_path):
-    lower = normalize_lower_third({
-        "speaker": "  A {bold}\nB  ",
-        "location": "Kili\\x",
-        "topic": "Story" * 40,
-    })
+    lower = normalize_lower_third(
+        {
+            "speaker": "  A {bold}\nB  ",
+            "location": "Kili\\x",
+            "topic": "Story" * 40,
+        }
+    )
     assert lower["speaker"] == "A bold B"
     assert lower["location"] == "Kilix"
     assert len(lower["topic"]) == 80
 
     path = tmp_path / "lower.ass"
     generate_word_by_word_ass(
-        "", 2.0, str(path), intro_delay_sec=0.0,
-        aspect_ratio="9:16", lower_third=lower,
+        "",
+        2.0,
+        str(path),
+        intro_delay_sec=0.0,
+        aspect_ratio="9:16",
+        lower_third=lower,
     )
     text = path.read_text(encoding="utf-8")
     assert "Style: LowerThird," in text
@@ -193,7 +219,11 @@ def test_shorts_banner_reuses_shared_style_and_labels(tmp_path):
     styled = tmp_path / "styled.png"
     _make_banner(str(plain), "PART 1: HOOK", "TITLE", "yellow", None)
     _make_banner(
-        str(styled), "PART 1: HOOK", "TITLE", "yellow", None,
+        str(styled),
+        "PART 1: HOOK",
+        "TITLE",
+        "yellow",
+        None,
         style=TEXT_STYLE_PRESETS["neon"],
         lower_third={"speaker": "Amina", "location": "Kilimanjaro"},
     )

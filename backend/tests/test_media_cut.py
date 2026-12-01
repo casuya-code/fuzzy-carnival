@@ -19,7 +19,10 @@ def _auth_override():
     from app.auth import require_user
     from app.rate_limit import rate_limit
 
-    app.dependency_overrides[require_user] = lambda: {"id": 1, "email": "cut@example.com"}
+    app.dependency_overrides[require_user] = lambda: {
+        "id": 1,
+        "email": "cut@example.com",
+    }
     app.dependency_overrides[rate_limit] = lambda: None
     yield
     app.dependency_overrides.clear()
@@ -31,8 +34,12 @@ def fake_cut(monkeypatch):
     monkeypatch.setattr(media_cut, "cut_media", lambda *a, **k: result)
     monkeypatch.setattr(storage, "cut_media", lambda *a, **k: result)
     monkeypatch.setattr(video, "cut_media", lambda *a, **k: result)
-    monkeypatch.setattr(storage, "upload_output", lambda path, key: f"https://cdn.example/{key}")
-    monkeypatch.setattr(video, "upload_output", lambda path, key: f"https://cdn.example/{key}")
+    monkeypatch.setattr(
+        storage, "upload_output", lambda path, key: f"https://cdn.example/{key}"
+    )
+    monkeypatch.setattr(
+        video, "upload_output", lambda path, key: f"https://cdn.example/{key}"
+    )
     return result
 
 
@@ -119,7 +126,11 @@ def test_audio_cut_saved_key(tmp_path, monkeypatch, fake_cut):
 
     response = client.post(
         "/api/v1/audio/cut",
-        json={"audio_r2_key": "audio/voice.mp3", "remove_start_sec": 1, "remove_end_sec": 3},
+        json={
+            "audio_r2_key": "audio/voice.mp3",
+            "remove_start_sec": 1,
+            "remove_end_sec": 3,
+        },
     )
 
     assert response.status_code == 200, response.text

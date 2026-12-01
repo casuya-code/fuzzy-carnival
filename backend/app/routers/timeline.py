@@ -18,7 +18,11 @@ from app.services.timeline_service import (
 from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 
-router = APIRouter(prefix="/api/v1", tags=["timeline"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["timeline"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 logger = logging.getLogger(__name__)
 
 
@@ -78,7 +82,9 @@ def build_timeline(req: TimelineRequest):
                     )
                 warning = "Alignment did not produce usable timestamps. Used estimated timeline instead."
             except Exception as e:
-                logger.warning("ElevenLabs forced alignment failed: %s", e, exc_info=True)
+                logger.warning(
+                    "ElevenLabs forced alignment failed: %s", e, exc_info=True
+                )
                 warning = "Alignment unavailable. Used estimated timeline instead."
 
         # Fallback: heuristic timeline from script + audio duration (works without external services).
@@ -116,6 +122,8 @@ def build_timeline(req: TimelineRequest):
                 try:
                     work_dir.rmdir()
                 except Exception as e:
-                    logger.debug("Could not remove timeline work dir %s: %s", work_dir, e)
+                    logger.debug(
+                        "Could not remove timeline work dir %s: %s", work_dir, e
+                    )
         except Exception as e:
             logger.warning("Timeline cleanup failed for %s: %s", work_dir, e)

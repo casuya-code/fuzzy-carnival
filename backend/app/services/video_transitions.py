@@ -40,8 +40,8 @@ _FIRE_F = (
     f"{_S}*exp(-9*pow(X/W-0.5-0.13*sin(12*Y/H+P*18),2))"
     f"*(0.6+0.4*random(floor(X/10)+floor(P*36)*11))"
 )
-_FIRE_EDGE = f"P+0.16*sin(10*Y/H+P*14)+0.08*(random(floor(Y/8)+floor(P*24))-0.5)"
-_WARP = f"0.10*sin(12*Y/H+P*7)+0.05*sin(25*Y/H-P*11)"
+_FIRE_EDGE = "P+0.16*sin(10*Y/H+P*14)+0.08*(random(floor(Y/8)+floor(P*24))-0.5)"
+_WARP = "0.10*sin(12*Y/H+P*7)+0.05*sin(25*Y/H-P*11)"
 _STREAK_EDGE = f"P+{_WARP}*{_S}"
 # Grow the drops well past the frame edges so P=1 fully reveals clip B
 # (including corners) instead of leaving the old uncovered patches (M17).
@@ -201,7 +201,9 @@ def normalize_transition(value: str | None, default: str = DEFAULT_TRANSITION) -
     return name
 
 
-def parse_transitions(raw: str | None, count: int, default: str = DEFAULT_TRANSITION) -> list[str]:
+def parse_transitions(
+    raw: str | None, count: int, default: str = DEFAULT_TRANSITION
+) -> list[str]:
     """Parse a JSON array of per-gap transitions, padding with ``default``."""
     if count <= 0:
         return []
@@ -211,8 +213,12 @@ def parse_transitions(raw: str | None, count: int, default: str = DEFAULT_TRANSI
     try:
         parsed = json.loads(raw)
     except Exception as exc:
-        raise ValueError("transitions must be a JSON array of transition names") from exc
-    if not isinstance(parsed, list) or not all(isinstance(item, str) for item in parsed):
+        raise ValueError(
+            "transitions must be a JSON array of transition names"
+        ) from exc
+    if not isinstance(parsed, list) or not all(
+        isinstance(item, str) for item in parsed
+    ):
         raise ValueError("transitions must be a JSON array of transition names")
     values = [normalize_transition(item) for item in parsed[:count]]
     while len(values) < count:
@@ -244,7 +250,10 @@ def transition_events(
     if len(transitions) != len(durations) - 1:
         raise ValueError("One transition is required per clip gap")
 
-    requested = max(MIN_TRANSITION_DURATION_SEC, min(float(duration_sec), MAX_TRANSITION_DURATION_SEC))
+    requested = max(
+        MIN_TRANSITION_DURATION_SEC,
+        min(float(duration_sec), MAX_TRANSITION_DURATION_SEC),
+    )
     events: list[tuple[str, float, float]] = []
     elapsed = float(durations[0])
 

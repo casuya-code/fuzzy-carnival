@@ -56,15 +56,25 @@ class ElevenLabsEngine(BaseTTSEngine):
                 if isinstance(data, dict):
                     self._voice_cache = {str(k): str(v) for k, v in data.items() if v}
         except Exception as e:
-            logger.warning("Could not load ElevenLabs voice cache %s: %s", self._voice_cache_path, e)
+            logger.warning(
+                "Could not load ElevenLabs voice cache %s: %s",
+                self._voice_cache_path,
+                e,
+            )
             self._voice_cache = {}
 
     def _save_voice_cache(self) -> None:
         try:
             self._voice_cache_path.parent.mkdir(parents=True, exist_ok=True)
-            self._voice_cache_path.write_text(json.dumps(self._voice_cache, indent=2), encoding="utf-8")
+            self._voice_cache_path.write_text(
+                json.dumps(self._voice_cache, indent=2), encoding="utf-8"
+            )
         except Exception as e:
-            logger.warning("Could not save ElevenLabs voice cache %s: %s", self._voice_cache_path, e)
+            logger.warning(
+                "Could not save ElevenLabs voice cache %s: %s",
+                self._voice_cache_path,
+                e,
+            )
 
     def _client_or_raise(self) -> ElevenLabs:
         if not ELEVENLABS_API_KEY:
@@ -85,13 +95,23 @@ class ElevenLabsEngine(BaseTTSEngine):
 
     def _is_quota_error(self, exc: Exception) -> bool:
         msg = str(exc).lower()
-        status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+        status = getattr(exc, "status_code", None) or getattr(
+            getattr(exc, "response", None), "status_code", None
+        )
         body = getattr(exc, "body", None)
         body_text = str(body).lower() if body is not None else ""
-        return status == 429 or "429" in msg or "quota" in msg or "rate limit" in msg or "quota" in body_text
+        return (
+            status == 429
+            or "429" in msg
+            or "quota" in msg
+            or "rate limit" in msg
+            or "quota" in body_text
+        )
 
     def _is_cloning_unavailable_error(self, exc: Exception) -> bool:
-        status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+        status = getattr(exc, "status_code", None) or getattr(
+            getattr(exc, "response", None), "status_code", None
+        )
         body = getattr(exc, "body", None)
         msg = str(exc).lower()
 
@@ -112,9 +132,16 @@ class ElevenLabsEngine(BaseTTSEngine):
         haystack = " ".join([msg, code, detail_status, detail_type, message])
         if "can_not_use_instant_voice_cloning" in haystack:
             return True
-        if "instant voice cloning" in haystack and ("plan" in haystack or "subscription" in haystack or "upgrade" in haystack or "payment" in haystack):
+        if "instant voice cloning" in haystack and (
+            "plan" in haystack
+            or "subscription" in haystack
+            or "upgrade" in haystack
+            or "payment" in haystack
+        ):
             return True
-        if code in {"paid_plan_required", "payment_required"} and ("clone" in haystack or "voice" in haystack):
+        if code in {"paid_plan_required", "payment_required"} and (
+            "clone" in haystack or "voice" in haystack
+        ):
             return True
         if status == 403 and ("clone" in haystack or "voice" in haystack):
             return True
@@ -138,7 +165,9 @@ class ElevenLabsEngine(BaseTTSEngine):
 
     def _get_or_create_cloned_voice_id(self, reference_audio_path: str) -> str:
         if not ELEVENLABS_ENABLE_CLONING:
-            raise RuntimeError("ElevenLabs voice cloning is not enabled (set ELEVENLABS_ENABLE_CLONING=true)")
+            raise RuntimeError(
+                "ElevenLabs voice cloning is not enabled (set ELEVENLABS_ENABLE_CLONING=true)"
+            )
 
         ref = Path(reference_audio_path)
         if not ref.exists():
@@ -163,14 +192,18 @@ class ElevenLabsEngine(BaseTTSEngine):
                 )
         except Exception as e:
             if self._is_quota_error(e):
-                raise ElevenLabsQuotaExceededError("ElevenLabs quota/rate limit exceeded (HTTP 429)")
+                raise ElevenLabsQuotaExceededError(
+                    "ElevenLabs quota/rate limit exceeded (HTTP 429)"
+                )
             if self._is_cloning_unavailable_error(e):
                 raise ElevenLabsCloningUnavailableError(
                     "Instant voice cloning is not available on your current ElevenLabs plan. Use a preset voice or upgrade your ElevenLabs plan to enable cloning."
                 )
             raise RuntimeError(f"ElevenLabs voice cloning failed: {e}")
 
-        voice_id = getattr(created, "voice_id", None) or (created.get("voice_id") if isinstance(created, dict) else None)
+        voice_id = getattr(created, "voice_id", None) or (
+            created.get("voice_id") if isinstance(created, dict) else None
+        )
         if not voice_id:
             raise RuntimeError("ElevenLabs voice cloning failed: no voice_id returned")
 
@@ -217,13 +250,19 @@ class ElevenLabsEngine(BaseTTSEngine):
                         model_id=model_id,
                         output_format="mp3_44100_128",
                     )
-                    audio_bytes = extract_audio_bytes_from_elevenlabs_timestamps_response(ts_resp)
+                    audio_bytes = (
+                        extract_audio_bytes_from_elevenlabs_timestamps_response(ts_resp)
+                    )
                     if not audio_bytes:
-                        raise RuntimeError("No audio returned from convert_with_timestamps")
+                        raise RuntimeError(
+                            "No audio returned from convert_with_timestamps"
+                        )
                     with open(output_path, "wb") as f:
                         f.write(audio_bytes)
                     try:
-                        timeline = extract_timeline_from_elevenlabs_timestamps_response(ts_resp)
+                        timeline = extract_timeline_from_elevenlabs_timestamps_response(
+                            ts_resp
+                        )
                         if timeline:
                             self._last_timeline = timeline
                             self._last_timeline_source = "provider"
@@ -238,7 +277,9 @@ class ElevenLabsEngine(BaseTTSEngine):
                     raise
                 except Exception as ts_e:
                     if self._is_quota_error(ts_e):
-                        raise ElevenLabsQuotaExceededError("ElevenLabs quota/rate limit exceeded (HTTP 429)")
+                        raise ElevenLabsQuotaExceededError(
+                            "ElevenLabs quota/rate limit exceeded (HTTP 429)"
+                        )
                     if self._is_cloning_unavailable_error(ts_e):
                         raise ElevenLabsCloningUnavailableError(
                             "Instant voice cloning is not available on your current ElevenLabs plan. Use a preset voice or upgrade your ElevenLabs plan to enable cloning."
@@ -264,7 +305,9 @@ class ElevenLabsEngine(BaseTTSEngine):
                 raise
             except Exception as e:
                 if self._is_quota_error(e):
-                    raise ElevenLabsQuotaExceededError("ElevenLabs quota/rate limit exceeded (HTTP 429)")
+                    raise ElevenLabsQuotaExceededError(
+                        "ElevenLabs quota/rate limit exceeded (HTTP 429)"
+                    )
                 if self._is_cloning_unavailable_error(e):
                     raise ElevenLabsCloningUnavailableError(
                         "Instant voice cloning is not available on your current ElevenLabs plan. Use a preset voice or upgrade your ElevenLabs plan to enable cloning."
@@ -275,7 +318,11 @@ class ElevenLabsEngine(BaseTTSEngine):
                     attempt == 0
                     and reference_audio_path
                     and ELEVENLABS_ENABLE_CLONING
-                    and ("404" in str(e) or "voice" in str(e).lower() and "not" in str(e).lower())
+                    and (
+                        "404" in str(e)
+                        or "voice" in str(e).lower()
+                        and "not" in str(e).lower()
+                    )
                 ):
                     try:
                         cache_key = self._clone_cache_key(str(reference_audio_path))
@@ -284,10 +331,15 @@ class ElevenLabsEngine(BaseTTSEngine):
                             self._save_voice_cache()
                         continue
                     except Exception as evict_error:
-                        logger.warning("Could not evict invalid ElevenLabs voice cache entry: %s", evict_error)
+                        logger.warning(
+                            "Could not evict invalid ElevenLabs voice cache entry: %s",
+                            evict_error,
+                        )
 
                 if not ELEVENLABS_API_KEY:
-                    raise RuntimeError("ElevenLabs is not configured (set ELEVENLABS_API_KEY)")
+                    raise RuntimeError(
+                        "ElevenLabs is not configured (set ELEVENLABS_API_KEY)"
+                    )
                 raise RuntimeError(f"ElevenLabs TTS failed: {e}")
 
         # Unreachable: the loop above always returns or raises on every path.

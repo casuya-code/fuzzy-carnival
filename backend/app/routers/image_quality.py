@@ -22,6 +22,7 @@ from app.services.media_quality import (
     parse_steps,
     preset_settings,
 )
+
 router = APIRouter(
     prefix="/api/v1/image-quality",
     tags=["image-quality"],
@@ -53,12 +54,14 @@ def _image_params(
     steps_value = mqc.unwrap_form_value(steps)
     if steps_value in (None, ""):
         selected: Any = [
-            name for name, enabled in (
+            name
+            for name, enabled in (
                 ("denoise", mqc.unwrap_form_value(denoise)),
                 ("sharpen", mqc.unwrap_form_value(sharpen)),
                 ("upscale", mqc.unwrap_form_value(upscale)),
                 ("color", mqc.unwrap_form_value(color_correct)),
-            ) if enabled
+            )
+            if enabled
         ]
     else:
         selected = steps_value
@@ -82,11 +85,17 @@ def _image_params(
             ),
             "upscale": "upscale" in enabled,
             "upscale_factor": normalize_factor(mqc.unwrap_form_value(upscale_factor)),
-            "upscale_algorithm": str(mqc.unwrap_form_value(upscale_algorithm) or "lanczos").lower(),
+            "upscale_algorithm": str(
+                mqc.unwrap_form_value(upscale_algorithm) or "lanczos"
+            ).lower(),
             "color_correct": "color" in enabled,
-            "clip_limit": normalize_range("clip_limit", mqc.unwrap_form_value(clip_limit), 0, 5),
+            "clip_limit": normalize_range(
+                "clip_limit", mqc.unwrap_form_value(clip_limit), 0, 5
+            ),
             "white_balance": bool(mqc.unwrap_form_value(white_balance)),
-            "output_format": normalize_output_format(mqc.unwrap_form_value(output_format)),
+            "output_format": normalize_output_format(
+                mqc.unwrap_form_value(output_format)
+            ),
             "preset": str(mqc.unwrap_form_value(preset) or "natural").lower(),
             "topic": str(mqc.unwrap_form_value(topic) or "Untitled"),
             "language": str(mqc.unwrap_form_value(language) or "en"),
@@ -106,7 +115,9 @@ async def _handle_image(
         raise HTTPException(400, "Upload one image")
     job_id = uuid.uuid4().hex
     work = mqc.new_work_dir(job_id)
-    source = work / f"input_{job_id}{Path(image.filename or 'image.png').suffix or '.png'}"
+    source = (
+        work / f"input_{job_id}{Path(image.filename or 'image.png').suffix or '.png'}"
+    )
     queued = False
     try:
         mqc.save_media_upload(image, source, "image")
@@ -157,11 +168,23 @@ async def improve_image_endpoint(
 ):
     """Enhance an image now, or return a 202 job for large/Pro requests."""
     params = _image_params(
-        mode=mode, steps=steps, denoise=denoise, denoise_strength=denoise_strength,
-        sharpen=sharpen, sharpen_amount=sharpen_amount, sharpen_sigma=sharpen_sigma,
-        upscale=upscale, upscale_factor=upscale_factor, upscale_algorithm=upscale_algorithm,
-        color_correct=color_correct, clip_limit=clip_limit, white_balance=white_balance,
-        output_format=output_format, preset=preset, topic=topic, language=language,
+        mode=mode,
+        steps=steps,
+        denoise=denoise,
+        denoise_strength=denoise_strength,
+        sharpen=sharpen,
+        sharpen_amount=sharpen_amount,
+        sharpen_sigma=sharpen_sigma,
+        upscale=upscale,
+        upscale_factor=upscale_factor,
+        upscale_algorithm=upscale_algorithm,
+        color_correct=color_correct,
+        clip_limit=clip_limit,
+        white_balance=white_balance,
+        output_format=output_format,
+        preset=preset,
+        topic=topic,
+        language=language,
         background=background,
     )
     return await _handle_image(request, image, params)
@@ -192,11 +215,23 @@ async def submit_image_job(
 ):
     """Always queue an image enhancement as a background job."""
     params = _image_params(
-        mode=mode, steps=steps, denoise=denoise, denoise_strength=denoise_strength,
-        sharpen=sharpen, sharpen_amount=sharpen_amount, sharpen_sigma=sharpen_sigma,
-        upscale=upscale, upscale_factor=upscale_factor, upscale_algorithm=upscale_algorithm,
-        color_correct=color_correct, clip_limit=clip_limit, white_balance=white_balance,
-        output_format=output_format, preset=preset, topic=topic, language=language,
+        mode=mode,
+        steps=steps,
+        denoise=denoise,
+        denoise_strength=denoise_strength,
+        sharpen=sharpen,
+        sharpen_amount=sharpen_amount,
+        sharpen_sigma=sharpen_sigma,
+        upscale=upscale,
+        upscale_factor=upscale_factor,
+        upscale_algorithm=upscale_algorithm,
+        color_correct=color_correct,
+        clip_limit=clip_limit,
+        white_balance=white_balance,
+        output_format=output_format,
+        preset=preset,
+        topic=topic,
+        language=language,
         background=True,
     )
     return await _handle_image(request, image, params)

@@ -47,7 +47,10 @@ from app.services.sfx_generator import DEFAULT_SFX, DEFAULT_SFX_LEVEL
 from app.services.upload_validation import copy_upload_capped, validate_image_upload
 from app.services.video_overlays import DEFAULT_OVERLAY as DEFAULT_EFFECT_OVERLAY
 from app.services.video_processor import stitch_clips_with_audio
-from app.services.video_transitions import DEFAULT_TRANSITION, DEFAULT_TRANSITION_DURATION_SEC
+from app.services.video_transitions import (
+    DEFAULT_TRANSITION,
+    DEFAULT_TRANSITION_DURATION_SEC,
+)
 
 router = APIRouter(
     prefix="/api/v1/photos",
@@ -120,10 +123,14 @@ def validate_image_settings(
 ) -> tuple[str, float, list[str], str, int, str]:
     """Validate all render options once, before any upload is written to disk."""
     if count < 1 or count > MAX_PHOTOS:
-        raise HTTPException(status_code=400, detail=f"Add between 1 and {MAX_PHOTOS} images")
+        raise HTTPException(
+            status_code=400, detail=f"Add between 1 and {MAX_PHOTOS} images"
+        )
     if aspect_ratio not in SAFE_ZONES:
         allowed = ", ".join(SAFE_ZONES)
-        raise HTTPException(status_code=400, detail=f"aspect_ratio must be one of {allowed}")
+        raise HTTPException(
+            status_code=400, detail=f"aspect_ratio must be one of {allowed}"
+        )
     try:
         motion_name = normalize_motion(motion)
         duration = normalize_image_duration(duration_sec)
@@ -137,12 +144,21 @@ def validate_image_settings(
     return motion_name, duration, gaps, sfx, sfx_level, overlay_fx
 
 
-def validate_image_upload_file(filename: str, content_type: str | None, prefix: bytes) -> None:
+def validate_image_upload_file(
+    filename: str, content_type: str | None, prefix: bytes
+) -> None:
     """Validate a saved image upload by content type, extension and magic bytes."""
     normalized_type = (content_type or "").lower()
     suffix = Path(filename or "").suffix.lower()
-    if not normalized_type.startswith("image/") or suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
-        raise HTTPException(status_code=400, detail="images must be PNG, JPG or WebP files")
+    if not normalized_type.startswith("image/") or suffix not in {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+    }:
+        raise HTTPException(
+            status_code=400, detail="images must be PNG, JPG or WebP files"
+        )
     try:
         validate_image_upload(filename, normalized_type, prefix)
     except ValueError as exc:
@@ -186,7 +202,9 @@ async def process_photos(
     hook_text = unwrap_form_value(hook_text)
     text_style = unwrap_form_value(text_style)
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for video processing")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for video processing"
+        )
     motion_name, duration, gaps, sfx, sfx_level, overlay_fx = validate_image_settings(
         count=len(images),
         aspect_ratio=aspect_ratio,
@@ -229,7 +247,9 @@ async def process_photos(
         processed_paths: list[str] = []
         ordered_images = [images[i] for i in order]
         total = len(ordered_images)
-        for i, (upload, clip_duration) in enumerate(zip(ordered_images, image_durations)):
+        for i, (upload, clip_duration) in enumerate(
+            zip(ordered_images, image_durations)
+        ):
             check_cancelled()
             report_progress("images", 5 + 60 * (i + 1) / total)
             suffix = Path(upload.filename or f"image_{i}.png").suffix or ".png"

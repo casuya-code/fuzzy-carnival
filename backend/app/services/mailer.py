@@ -5,7 +5,14 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 
-from app.config import SMTP_FROM, SMTP_HOST, SMTP_PASSWORD, SMTP_PORT, SMTP_USE_TLS, SMTP_USER
+from app.config import (
+    SMTP_FROM,
+    SMTP_HOST,
+    SMTP_PASSWORD,
+    SMTP_PORT,
+    SMTP_USE_TLS,
+    SMTP_USER,
+)
 
 logger = logging.getLogger(__name__)
 

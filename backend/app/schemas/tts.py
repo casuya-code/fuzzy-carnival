@@ -2,7 +2,9 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-EngineType = Literal["kyutai", "afrispeech", "msingi", "mms", "azure", "elevenlabs", "cartesia"]
+EngineType = Literal[
+    "kyutai", "afrispeech", "msingi", "mms", "azure", "elevenlabs", "cartesia"
+]
 LanguageType = Literal["en", "sw"]
 
 
@@ -52,7 +54,9 @@ class SynthesizeResponse(BaseModel):
     duration_seconds: Optional[float] = None
     warning: Optional[str] = None
     timeline: Optional[list[TimelineSegment]] = None
-    timeline_source: Optional[str] = None  # provider | alignment | estimated | unavailable
+    timeline_source: Optional[str] = (
+        None  # provider | alignment | estimated | unavailable
+    )
     source_text: Optional[str] = None
 
 

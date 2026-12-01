@@ -15,8 +15,15 @@ COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 FONT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .'_-]{0,59}$")
 
 PRESET_IDS = {
-    "default", "creator", "neon", "vintage", "bubble", "cute", "stencil",
-    "boho", "custom",
+    "default",
+    "creator",
+    "neon",
+    "vintage",
+    "bubble",
+    "cute",
+    "stencil",
+    "boho",
+    "custom",
 }
 
 DEFAULT_TEXT_STYLE: dict[str, Any] = {
@@ -187,19 +194,56 @@ def normalize_text_style(raw: Any = None) -> dict[str, Any]:
     return {
         "preset": preset,
         "font_family": font_family,
-        "font_scale": int(_number(data.get("font_scale", base["font_scale"]), base["font_scale"], 70, 140)),
+        "font_scale": int(
+            _number(
+                data.get("font_scale", base["font_scale"]), base["font_scale"], 70, 140
+            )
+        ),
         "bold": _bool(data.get("bold", base["bold"]), base["bold"]),
         "italic": _bool(data.get("italic", base["italic"]), base["italic"]),
-        "highlight_color": _color(data.get("highlight_color", base["highlight_color"]), base["highlight_color"]),
-        "base_color": _color(data.get("base_color", base["base_color"]), base["base_color"]),
-        "outline_color": _color(data.get("outline_color", base["outline_color"]), base["outline_color"]),
-        "outline_width": int(_number(data.get("outline_width", base["outline_width"]), base["outline_width"], 0, 12)),
-        "background_color": _color(data.get("background_color", base["background_color"]), base["background_color"]),
-        "background_opacity": int(_number(data.get("background_opacity", base["background_opacity"]), base["background_opacity"], 0, 100)),
+        "highlight_color": _color(
+            data.get("highlight_color", base["highlight_color"]),
+            base["highlight_color"],
+        ),
+        "base_color": _color(
+            data.get("base_color", base["base_color"]), base["base_color"]
+        ),
+        "outline_color": _color(
+            data.get("outline_color", base["outline_color"]), base["outline_color"]
+        ),
+        "outline_width": int(
+            _number(
+                data.get("outline_width", base["outline_width"]),
+                base["outline_width"],
+                0,
+                12,
+            )
+        ),
+        "background_color": _color(
+            data.get("background_color", base["background_color"]),
+            base["background_color"],
+        ),
+        "background_opacity": int(
+            _number(
+                data.get("background_opacity", base["background_opacity"]),
+                base["background_opacity"],
+                0,
+                100,
+            )
+        ),
         "alignment": alignment,
         "position": position,
-        "rotation": int(_number(data.get("rotation", base["rotation"]), base["rotation"], -30, 30)),
-        "letter_spacing": int(_number(data.get("letter_spacing", base["letter_spacing"]), base["letter_spacing"], -10, 20)),
+        "rotation": int(
+            _number(data.get("rotation", base["rotation"]), base["rotation"], -30, 30)
+        ),
+        "letter_spacing": int(
+            _number(
+                data.get("letter_spacing", base["letter_spacing"]),
+                base["letter_spacing"],
+                -10,
+                20,
+            )
+        ),
     }
 
 
@@ -216,13 +260,16 @@ def normalize_lower_third(raw: Any = None) -> dict[str, str]:
 
 
 def has_lower_third(lower_third: dict[str, str] | None) -> bool:
-    return bool(lower_third and any(lower_third.get(k) for k in ("speaker", "location", "topic")))
+    return bool(
+        lower_third
+        and any(lower_third.get(k) for k in ("speaker", "location", "topic"))
+    )
 
 
 def ass_color(hex_color: str, alpha: int | None = None) -> str:
     """#RRGGBB -> ASS &HBBGGRR& (or &HAABBGGRR& when alpha is supplied)."""
     text = _color(hex_color, "#FFFFFF")
-    r, g, b = (int(text[i:i + 2], 16) for i in (1, 3, 5))
+    r, g, b = (int(text[i : i + 2], 16) for i in (1, 3, 5))
     if alpha is None:
         return f"&H{b:02X}{g:02X}{r:02X}&"
     return f"&H{max(0, min(255, int(alpha))):02X}{b:02X}{g:02X}{r:02X}&"
@@ -239,7 +286,9 @@ def _alignment_code(position: str, alignment: str) -> int:
     return row + col
 
 
-def computed_font_size(style: dict[str, Any], zone: dict[str, Any], multiplier: float = 1.0) -> int:
+def computed_font_size(
+    style: dict[str, Any], zone: dict[str, Any], multiplier: float = 1.0
+) -> int:
     base = float(zone.get("font", 70))
     return max(10, int(round(base * style["font_scale"] / 100.0 * multiplier)))
 
@@ -268,7 +317,11 @@ def style_to_ass_style(
     """Build one ASS Style line from a normalized shared style object."""
     pos = position or style["position"]
     align = alignment or style["alignment"]
-    opacity = style["background_opacity"] if background_opacity is None else background_opacity
+    opacity = (
+        style["background_opacity"]
+        if background_opacity is None
+        else background_opacity
+    )
     render_style = {**style, "background_opacity": opacity}
     border_style = 3 if opacity > 0 else 1
     fields = [

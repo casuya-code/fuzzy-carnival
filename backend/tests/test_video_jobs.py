@@ -145,7 +145,12 @@ def test_batch_job_returns_reusable_intermediate(client, fake_render, auth_heade
     r = client.post(
         "/api/v1/video/jobs/process-batch",
         files=_files(),
-        data={"aspect_ratio": "9:16", "transition": "fade", "overlay": "none", "preview": "true"},
+        data={
+            "aspect_ratio": "9:16",
+            "transition": "fade",
+            "overlay": "none",
+            "preview": "true",
+        },
         headers=auth_headers,
     )
     assert r.status_code == 202, r.text
@@ -156,7 +161,9 @@ def test_batch_job_returns_reusable_intermediate(client, fake_render, auth_heade
     assert captured["trim"][0]["preview"] is True
 
 
-def test_process_job_allows_clips_without_unified_audio(client, fake_render, auth_headers):
+def test_process_job_allows_clips_without_unified_audio(
+    client, fake_render, auth_headers
+):
     captured, _ = fake_render
     r = client.post(
         "/api/v1/video/jobs/process",
@@ -190,7 +197,9 @@ def test_batch_job_keep_audio_preserves_clip_audio(client, fake_render, auth_hea
     assert captured["stitch"]["audio_path"] is None
 
 
-def test_finalize_job_allows_segments_without_unified_audio(client, fake_render, auth_headers):
+def test_finalize_job_allows_segments_without_unified_audio(
+    client, fake_render, auth_headers
+):
     captured, _ = fake_render
     r = client.post(
         "/api/v1/video/jobs/finalize",

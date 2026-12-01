@@ -71,13 +71,19 @@ def _to_mono_s16(data: np.ndarray) -> np.ndarray:
         # scale integer types
         info = np.iinfo(data.dtype) if np.issubdtype(data.dtype, np.integer) else None
         if info:
-            data = (data.astype(np.float32) / max(info.max, 1) * 32767.0).clip(-32768, 32767).astype(np.int16)
+            data = (
+                (data.astype(np.float32) / max(info.max, 1) * 32767.0)
+                .clip(-32768, 32767)
+                .astype(np.int16)
+            )
         else:
             data = data.astype(np.int16)
     return data
 
 
-def _trim_silence(data: np.ndarray, sr: int, threshold: float = 0.015, pad_ms: int = 120) -> np.ndarray:
+def _trim_silence(
+    data: np.ndarray, sr: int, threshold: float = 0.015, pad_ms: int = 120
+) -> np.ndarray:
     """Trim leading/trailing silence so voice conditioning focuses on speech."""
     if data.size == 0:
         return data
@@ -130,6 +136,7 @@ def _denoise(data: np.ndarray, sr: int) -> np.ndarray:
         return data
     try:
         import noisereduce as nr
+
         # work in float32 for quality, preserve int16 if input was int16
         is_int16 = np.issubdtype(data.dtype, np.integer)
         y = data.astype(np.float32)
@@ -156,7 +163,9 @@ def _clean_reference(data: np.ndarray, sr: int, denoise: bool = True) -> np.ndar
     return data
 
 
-def _convert_with_av(input_path: str, output_path: str, sr: int = 24000, denoise: bool = True) -> str:
+def _convert_with_av(
+    input_path: str, output_path: str, sr: int = 24000, denoise: bool = True
+) -> str:
     import av
 
     container = av.open(input_path)
@@ -186,7 +195,9 @@ def _convert_with_av(input_path: str, output_path: str, sr: int = 24000, denoise
     return output_path
 
 
-def _convert_with_soundfile(input_path: str, output_path: str, sr: int = 24000, denoise: bool = True) -> str:
+def _convert_with_soundfile(
+    input_path: str, output_path: str, sr: int = 24000, denoise: bool = True
+) -> str:
     import soundfile as sf
 
     data, orig_sr = sf.read(input_path, always_2d=False)
@@ -200,26 +211,43 @@ def _convert_with_soundfile(input_path: str, output_path: str, sr: int = 24000, 
     return output_path
 
 
-def normalize_reference(input_path: str, output_path: str, sr: int = 24000, denoise: bool = True) -> str:
+def normalize_reference(
+    input_path: str, output_path: str, sr: int = 24000, denoise: bool = True
+) -> str:
     """Normalize reference audio to mono 24kHz 16-bit WAV with silence trim, optional denoise, and peak normalization."""
     if _ffmpeg_available():
         try:
             cmd = [
-                "ffmpeg", "-nostdin", "-y", "-i", input_path,
-                "-ac", "1", "-ar", str(sr), "-sample_fmt", "s16",
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                "-i",
+                input_path,
+                "-ac",
+                "1",
+                "-ar",
+                str(sr),
+                "-sample_fmt",
+                "s16",
                 output_path,
             ]
-            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(
+                cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
             # Post-process: trim silence, denoise, and peak-normalize for stable conditioning
             try:
                 rate, data = wavfile.read(output_path)
                 data = _clean_reference(data, rate, denoise=denoise)
                 wavfile.write(output_path, rate, data)
             except Exception as e:
-                logger.warning("Reference post-processing failed for %s: %s", output_path, e)
+                logger.warning(
+                    "Reference post-processing failed for %s: %s", output_path, e
+                )
             return output_path
         except Exception as e:
-            logger.warning("FFmpeg reference conversion failed for %s: %s", input_path, e)
+            logger.warning(
+                "FFmpeg reference conversion failed for %s: %s", input_path, e
+            )
 
     # Fallback: PyAV (handles webm/opus from browser) - includes cleaning
     try:
@@ -231,7 +259,9 @@ def normalize_reference(input_path: str, output_path: str, sr: int = 24000, deno
     try:
         return _convert_with_soundfile(input_path, output_path, sr, denoise=denoise)
     except Exception as e:
-        logger.warning("soundfile reference conversion failed for %s: %s", input_path, e)
+        logger.warning(
+            "soundfile reference conversion failed for %s: %s", input_path, e
+        )
 
     # Copying raw bytes to a .wav path would corrupt downstream reads.
     raise RuntimeError(f"Could not normalize reference audio: {input_path}")
@@ -241,16 +271,28 @@ def to_mp3(input_path: str, output_path: str, bitrate: str = "128k") -> str:
     """Convert audio to mp3 for delivery; returns the path actually produced."""
     if not _ffmpeg_available():
         # No ffmpeg: return the original file so its extension still matches its bytes.
-        logger.debug("ffmpeg unavailable; keeping original container for %s", input_path)
+        logger.debug(
+            "ffmpeg unavailable; keeping original container for %s", input_path
+        )
         return input_path
     cmd = [
-        "ffmpeg", "-nostdin", "-y", "-i", input_path,
-        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
-        "-codec:a", "libmp3lame", "-b:a", bitrate,
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-i",
+        input_path,
+        "-af",
+        "loudnorm=I=-14:TP=-1.5:LRA=11",
+        "-codec:a",
+        "libmp3lame",
+        "-b:a",
+        bitrate,
         output_path,
     ]
     try:
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
     except Exception as e:
         logger.warning("FFmpeg MP3 conversion failed for %s: %s", input_path, e)
         raise RuntimeError(f"FFmpeg MP3 conversion failed: {e}") from e
@@ -273,8 +315,21 @@ def analyze_reference(path: str) -> dict:
         os.close(fd)
         try:
             subprocess.run(
-                ["ffmpeg", "-nostdin", "-y", "-i", path, "-ac", "1", "-sample_fmt", "s16", converted],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                [
+                    "ffmpeg",
+                    "-nostdin",
+                    "-y",
+                    "-i",
+                    path,
+                    "-ac",
+                    "1",
+                    "-sample_fmt",
+                    "s16",
+                    converted,
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             rate, data = wavfile.read(converted)
         except Exception:
@@ -296,7 +351,7 @@ def analyze_reference(path: str) -> dict:
         arr = np.mean(arr, axis=1 if arr.shape[0] > arr.shape[1] else 0)
     arr = np.squeeze(arr)
 
-    rms = float(np.sqrt(np.mean(arr ** 2))) if arr.size else 0.0
+    rms = float(np.sqrt(np.mean(arr**2))) if arr.size else 0.0
     peak = float(np.max(np.abs(arr))) if arr.size else 0.0
     crest_db = float(20 * np.log10(peak / rms)) if rms > 1e-9 and peak > 0 else 0.0
 
@@ -306,7 +361,9 @@ def analyze_reference(path: str) -> dict:
         frame = max(int(rate * 0.02), 1)
         if len(arr) >= frame:
             nframes = len(arr) // frame
-            energies = np.mean(arr[: nframes * frame].reshape(nframes, frame) ** 2, axis=1)
+            energies = np.mean(
+                arr[: nframes * frame].reshape(nframes, frame) ** 2, axis=1
+            )
             energies = np.sort(energies)
             noise = float(np.mean(energies[: max(1, nframes // 10)]))
             sig = float(np.mean(energies))
@@ -335,7 +392,9 @@ def analyze_reference(path: str) -> dict:
         hints.append("Clipping detected: reduce input gain to avoid distortion.")
         score -= 20
     if snr_db is not None and snr_db < 12:
-        hints.append("High background noise: record in a quieter space (denoise helps).")
+        hints.append(
+            "High background noise: record in a quieter space (denoise helps)."
+        )
         score -= 20
     elif snr_db is not None and snr_db < 20:
         hints.append("Some background noise present: quieter room will improve clones.")
@@ -357,7 +416,9 @@ def analyze_reference(path: str) -> dict:
     }
 
 
-def validate_reference(path: str, min_seconds: float = 3.0, max_seconds: float = 60.0) -> dict:
+def validate_reference(
+    path: str, min_seconds: float = 3.0, max_seconds: float = 60.0
+) -> dict:
     """Quality gate for reference clips: length + not-silent.
 
     Returns analysis dict. Raises ValueError with a human-readable reason if unusable.
@@ -390,15 +451,28 @@ def get_duration(path: str) -> float:
     if _ffprobe_available():
         try:
             out = subprocess.run(
-                ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                 "-of", "default=noprint_wrappers=1:nokey=1", path],
-                capture_output=True, text=True, check=True, timeout=15,
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "default=noprint_wrappers=1:nokey=1",
+                    path,
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=15,
             )
             return float(out.stdout.strip())
         except subprocess.TimeoutExpired:
             logger.warning("ffprobe timed out; falling back to WAV header")
         except Exception as e:
-            logger.warning("ffprobe failed for %s: %s; falling back to WAV header", path, e)
+            logger.warning(
+                "ffprobe failed for %s: %s; falling back to WAV header", path, e
+            )
     # Fallback: read wav header
     try:
         rate, data = wavfile.read(path)
@@ -530,13 +604,20 @@ def mix_voice_with_music(
     )
 
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
         *inputs,
-        "-filter_complex", ";".join(filter_parts),
-        "-map", "[final]",
-        "-c:a", "libmp3lame",
-        "-b:a", "128k",
-        "-threads", "0",
+        "-filter_complex",
+        ";".join(filter_parts),
+        "-map",
+        "[final]",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
+        "-threads",
+        "0",
         output_path,
     ]
 
@@ -574,7 +655,9 @@ def stitch_audio_with_pauses(
         chunk_rate, data = wavfile.read(c)
         data = _to_mono_s16(np.asarray(data))
         if int(chunk_rate) != int(rate):
-            data = _to_mono_s16(_resample(data.astype(np.float32), int(chunk_rate), int(rate)))
+            data = _to_mono_s16(
+                _resample(data.astype(np.float32), int(chunk_rate), int(rate))
+            )
         this_pause = gaps_ms[i] if gaps_ms and i < len(gaps_ms) else pause_ms
         gap = np.zeros(int(rate * this_pause / 1000.0), dtype=np.int16)
         arrays.append(gap)
@@ -598,9 +681,21 @@ def stitch_voice_with_crossfades(
         raise ValueError("No voice chunks to stitch")
     if len(voice_chunks) == 1:
         subprocess.run(
-            ["ffmpeg", "-nostdin", "-y", "-i", voice_chunks[0],
-             "-c:a", "libmp3lame", "-b:a", "128k", output_path],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                "-i",
+                voice_chunks[0],
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                "128k",
+                output_path,
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
         return output_path
 
@@ -628,12 +723,18 @@ def stitch_voice_with_crossfades(
 
     filter_complex = "".join(filter_parts).rstrip(";")
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
         *inputs,
-        "-filter_complex", filter_complex,
-        "-map", "[out]",
-        "-c:a", "libmp3lame",
-        "-b:a", "128k",
+        "-filter_complex",
+        filter_complex,
+        "-map",
+        "[out]",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
         output_path,
     ]
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
@@ -663,12 +764,22 @@ def join_audio_files(
 
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     ext = Path(output_path).suffix.lower()
-    codec = ["-c:a", "pcm_s16le"] if ext == ".wav" else ["-c:a", "libmp3lame", "-b:a", "128k"]
+    codec = (
+        ["-c:a", "pcm_s16le"]
+        if ext == ".wav"
+        else ["-c:a", "libmp3lame", "-b:a", "128k"]
+    )
 
     if len(audio_paths) == 1:
         cmd = [
-            "ffmpeg", "-nostdin", "-y", "-i", audio_paths[0],
-            "-vn", *codec, output_path,
+            "ffmpeg",
+            "-nostdin",
+            "-y",
+            "-i",
+            audio_paths[0],
+            "-vn",
+            *codec,
+            output_path,
         ]
         subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
         return output_path
@@ -704,10 +815,14 @@ def join_audio_files(
         final_label = "[out]"
 
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
         *inputs,
-        "-filter_complex", "".join(filter_parts).rstrip(";"),
-        "-map", final_label,
+        "-filter_complex",
+        "".join(filter_parts).rstrip(";"),
+        "-map",
+        final_label,
         *codec,
         output_path,
     ]
@@ -730,7 +845,13 @@ def generate_sfx(kind: str, output_path: str, duration_sec: float | None = None)
     if kind not in SFX_KINDS:
         raise ValueError(f"kind must be one of: {', '.join(SFX_KINDS)}")
 
-    defaults = {"whoosh": 0.9, "pop": 0.35, "chime": 1.4, "click": 0.25, "applause": 2.2}
+    defaults = {
+        "whoosh": 0.9,
+        "pop": 0.35,
+        "chime": 1.4,
+        "click": 0.25,
+        "applause": 2.2,
+    }
     dur = float(duration_sec) if duration_sec is not None else defaults[kind]
     dur = max(0.15, min(5.0, dur))
 
@@ -788,7 +909,17 @@ def generate_sfx(kind: str, output_path: str, duration_sec: float | None = None)
     if suffix == ".wav":
         cmd += ["-c:a", "pcm_s16le", "-ar", "44100", "-ac", "1", str(out)]
     else:
-        cmd += ["-c:a", "libmp3lame", "-b:a", "128k", "-ar", "44100", "-ac", "1", str(out)]
+        cmd += [
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            "-ar",
+            "44100",
+            "-ac",
+            "1",
+            str(out),
+        ]
 
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
     return str(out)

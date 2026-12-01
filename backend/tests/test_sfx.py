@@ -8,7 +8,6 @@ import pytest
 from app.routers.video import _sfx_settings
 from app.services.sfx_generator import (
     DEFAULT_SFX,
-    DEFAULT_SFX_LEVEL,
     generate_sfx_bed,
     normalize_sfx,
     normalize_sfx_level,
@@ -46,7 +45,10 @@ def test_generated_bed_is_audible_and_level_aware(tmp_path):
             assert wav.getframerate() == 44100
             assert wav.getnchannels() == 1
             frames = wav.readframes(wav.getnframes())
-        samples = [abs(int.from_bytes(frames[i:i + 2], "little", signed=True)) for i in range(0, len(frames), 2)]
+        samples = [
+            abs(int.from_bytes(frames[i : i + 2], "little", signed=True))
+            for i in range(0, len(frames), 2)
+        ]
         return max(samples)
 
     assert peak(quiet) > 0

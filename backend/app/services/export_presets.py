@@ -171,7 +171,14 @@ def normalize_export_preset(value: Any = None) -> ExportPreset:
             base = DEFAULT_EXPORT_PRESET
         overrides = {
             key: value[key]
-            for key in ("crf", "x264_preset", "maxrate", "bufsize", "audio_bitrate", "audio_rate")
+            for key in (
+                "crf",
+                "x264_preset",
+                "maxrate",
+                "bufsize",
+                "audio_bitrate",
+                "audio_rate",
+            )
             if key in value
         }
         return replace(base, **overrides) if overrides else base
@@ -190,27 +197,40 @@ def video_encode_args(preset: ExportPreset, preview: bool = False) -> list[str]:
     """FFmpeg video encoder flags shared by every social export path."""
     if preview:
         return [
-            "-preset", "ultrafast",
-            "-crf", "28",
-            "-maxrate", preset.maxrate,
-            "-bufsize", preset.bufsize,
-            "-pix_fmt", "yuv420p",
+            "-preset",
+            "ultrafast",
+            "-crf",
+            "28",
+            "-maxrate",
+            preset.maxrate,
+            "-bufsize",
+            preset.bufsize,
+            "-pix_fmt",
+            "yuv420p",
         ]
     return [
-        "-preset", preset.x264_preset,
-        "-crf", str(preset.crf),
-        "-maxrate", preset.maxrate,
-        "-bufsize", preset.bufsize,
-        "-pix_fmt", "yuv420p",
+        "-preset",
+        preset.x264_preset,
+        "-crf",
+        str(preset.crf),
+        "-maxrate",
+        preset.maxrate,
+        "-bufsize",
+        preset.bufsize,
+        "-pix_fmt",
+        "yuv420p",
     ]
 
 
 def audio_encode_args(preset: ExportPreset) -> list[str]:
     """FFmpeg AAC audio flags shared by every social export path."""
     return [
-        "-c:a", "aac",
-        "-b:a", preset.audio_bitrate,
-        "-ar", str(preset.audio_rate),
+        "-c:a",
+        "aac",
+        "-b:a",
+        preset.audio_bitrate,
+        "-ar",
+        str(preset.audio_rate),
     ]
 
 
@@ -220,7 +240,9 @@ def normalize_export_resolution(value: Any = None) -> str:
         return "source"
     key = str(value).strip().lower()
     if key not in {"source", "1080p", "2k", "4k"}:
-        raise ValueError(f"Unknown export resolution '{value}'. Use source, 1080p, 2k, or 4k")
+        raise ValueError(
+            f"Unknown export resolution '{value}'. Use source, 1080p, 2k, or 4k"
+        )
     return key
 
 
@@ -240,11 +262,23 @@ def target_dims(width: int, height: int, resolution: str) -> tuple[int, int] | N
         return None
     ratio = width / height
     if resolution == "1080p":
-        dims = (1920, 1080) if ratio >= 1.2 else ((1080, 1920) if ratio <= 1 / 1.2 else (1080, 1080))
+        dims = (
+            (1920, 1080)
+            if ratio >= 1.2
+            else ((1080, 1920) if ratio <= 1 / 1.2 else (1080, 1080))
+        )
     elif resolution == "2k":
-        dims = (2560, 1440) if ratio >= 1.2 else ((1440, 2560) if ratio <= 1 / 1.2 else (1440, 1440))
+        dims = (
+            (2560, 1440)
+            if ratio >= 1.2
+            else ((1440, 2560) if ratio <= 1 / 1.2 else (1440, 1440))
+        )
     elif resolution == "4k":
-        dims = (3840, 2160) if ratio >= 1.2 else ((2160, 3840) if ratio <= 1 / 1.2 else (2160, 2160))
+        dims = (
+            (3840, 2160)
+            if ratio >= 1.2
+            else ((2160, 3840) if ratio <= 1 / 1.2 else (2160, 2160))
+        )
     else:
         return None
     return (dims[0] - dims[0] % 2, dims[1] - dims[1] % 2)
@@ -252,6 +286,7 @@ def target_dims(width: int, height: int, resolution: str) -> tuple[int, int] | N
 
 def preset_catalog() -> dict[str, Any]:
     """Serializable catalog for the quality guide / API consumers."""
+
     def as_dict(p: ExportPreset) -> dict[str, Any]:
         return {
             "id": p.id,
@@ -267,7 +302,9 @@ def preset_catalog() -> dict[str, Any]:
     return {
         "default": as_dict(DEFAULT_EXPORT_PRESET),
         "quality_modes": {key: as_dict(p) for key, p in QUALITY_MODE_PRESETS.items()},
-        "platform_presets": {key: as_dict(p) for key, p in PLATFORM_EXPORT_PRESETS.items()},
+        "platform_presets": {
+            key: as_dict(p) for key, p in PLATFORM_EXPORT_PRESETS.items()
+        },
         "resolutions": ["source", "1080p", "2k", "4k"],
         "frame_rates": ["source", 30, 60],
     }

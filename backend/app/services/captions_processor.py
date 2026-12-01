@@ -39,7 +39,18 @@ from app.services.text_styles import (
 def _has_audio_stream_cached(path: str) -> bool:
     try:
         probe = subprocess.run(
-            ["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", path],
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "a",
+                "-show_entries",
+                "stream=index",
+                "-of",
+                "csv=p=0",
+                path,
+            ],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -49,8 +60,9 @@ def _has_audio_stream_cached(path: str) -> bool:
     except Exception:
         return True
 
+
 HIGHLIGHT = "&H00FFFF&"  # ASS BGR -> bright yellow
-BASE = "&HFFFFFF&"       # white
+BASE = "&HFFFFFF&"  # white
 MAX_HOOK_CHARS = 120
 HOOK_POSITIONS = {"top", "middle", "bottom"}
 
@@ -130,13 +142,15 @@ def time_words(
     out = []
     for w, weight in zip(words, weights):
         dur = (weight / total) * voice_duration
-        out.append({
-            "word": w,
-            "start": cursor,
-            "end": cursor + dur,
-            "duration": dur,
-            "weight": weight,
-        })
+        out.append(
+            {
+                "word": w,
+                "start": cursor,
+                "end": cursor + dur,
+                "duration": dur,
+                "weight": weight,
+            }
+        )
         cursor += dur
     return out
 
@@ -149,6 +163,7 @@ def _resolve_font_family(font_path: str | None) -> str | None:
         return None
     try:
         from PIL import ImageFont
+
         family, _style = ImageFont.truetype(str(path), 24).getname()
         return family or path.stem
     except Exception:
@@ -165,7 +180,9 @@ def _ass_style(
     """Build the caption style line and return the normalized style as well."""
     style = normalize_text_style(caption_style)
     if font_size is not None:
-        style["font_scale"] = max(70, min(140, int(round(font_size / zone["font"] * 100))))
+        style["font_scale"] = max(
+            70, min(140, int(round(font_size / zone["font"] * 100)))
+        )
     if outline != 5:
         style["outline_width"] = max(0, min(12, int(outline)))
     family = _resolve_font_family(font_path)
@@ -202,7 +219,9 @@ def generate_word_by_word_ass(
     """Generate a timed .ass file with karaoke captions, lower third and hook."""
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
-    caption_line, style = _ass_style(zone, font_size, outline, caption_style, font_path=font_path)
+    caption_line, style = _ass_style(
+        zone, font_size, outline, caption_style, font_path=font_path
+    )
     lower = normalize_lower_third(lower_third)
     show_lower = has_lower_third(lower)
     hook = normalize_hook_text(hook_text)
@@ -260,13 +279,15 @@ def generate_word_by_word_ass(
     timings = time_words(script_text, voice_duration, intro_delay_sec)
     lines = []
     for i in range(0, len(timings), words_per_chunk):
-        chunk = timings[i:i + words_per_chunk]
+        chunk = timings[i : i + words_per_chunk]
         for active_idx, tw in enumerate(chunk):
             styled = []
             for j, item in enumerate(chunk):
                 display = item["word"].upper()
                 if j == active_idx:
-                    styled.append(f"{{\\c{active_color}}}{display}{{\\c{inactive_color}}}")
+                    styled.append(
+                        f"{{\\c{active_color}}}{display}{{\\c{inactive_color}}}"
+                    )
                 else:
                     styled.append(display)
             text = " ".join(styled)
@@ -276,7 +297,9 @@ def generate_word_by_word_ass(
             )
 
     if show_lower:
-        pieces = [(key, lower[key]) for key in ("speaker", "location", "topic") if lower[key]]
+        pieces = [
+            (key, lower[key]) for key in ("speaker", "location", "topic") if lower[key]
+        ]
         styled = [
             f"{{\\c{active_color if i == 0 else inactive_color}}}{value}"
             for i, (_key, value) in enumerate(pieces)
@@ -296,16 +319,21 @@ def generate_word_by_word_ass(
 
     dest = Path(ass_output_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(header + "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    dest.write_text(
+        header + "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8"
+    )
     return str(dest)
 
 
-def ass_filter_arg(ass_path: str, working_dir: str | None = None, fontsdir: str | None = None) -> str:
+def ass_filter_arg(
+    ass_path: str, working_dir: str | None = None, fontsdir: str | None = None
+) -> str:
     """Return a libass filter argument, escaped for FFmpeg's filtergraph parser.
 
     Running FFmpeg with cwd=the .ass directory lets us pass a bare filename,
     which avoids Windows drive-letter/colon escaping issues entirely.
     """
+
     # Inside single-quoted FFmpeg values only backslash and apostrophe need
     # escaping; escaping ':' here double-escapes Windows paths (H35).
     def _escape(value: str) -> str:
@@ -336,7 +364,9 @@ def burn_captions_onto_video(
     out_abs = os.path.abspath(output_video_path)
     ass_abs = os.path.abspath(ass_path)
     work_dir = os.path.dirname(ass_abs)
-    fontsdir = str(Path(font_path).parent) if font_path and Path(font_path).is_file() else None
+    fontsdir = (
+        str(Path(font_path).parent) if font_path and Path(font_path).is_file() else None
+    )
 
     vf_parts = [ass_filter_arg(ass_abs, working_dir=work_dir, fontsdir=fontsdir)]
     dims = _upscale_dims(aspect_ratio, upscale_2k)
@@ -347,33 +377,53 @@ def burn_captions_onto_video(
     has_audio = _has_audio_stream_cached(in_abs)
 
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
-        "-i", in_abs,
-        "-vf", ",".join(vf_parts),
-        "-c:v", "libx264",
-        "-preset", SOCIAL_VIDEO_PRESET,
-        "-crf", str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-i",
+        in_abs,
+        "-vf",
+        ",".join(vf_parts),
+        "-c:v",
+        "libx264",
+        "-preset",
+        SOCIAL_VIDEO_PRESET,
+        "-crf",
+        str(SOCIAL_VIDEO_CRF),
+        "-maxrate",
+        SOCIAL_MAXRATE,
+        "-bufsize",
+        SOCIAL_BUFSIZE,
+        "-pix_fmt",
+        "yuv420p",
+        "-colorspace",
+        "bt709",
+        "-color_primaries",
+        "bt709",
+        "-color_trc",
+        "bt709",
     ]
     if has_audio:
         if loudnorm:
             cmd += ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"]
         cmd += [
-            "-c:a", "aac",
-            "-b:a", SOCIAL_AUDIO_BITRATE,
-            "-ar", str(SOCIAL_AUDIO_RATE),
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
         ]
     else:
         cmd += ["-an"]
     cmd += [
-        "-movflags", "+faststart",
-        "-threads", "0",
+        "-movflags",
+        "+faststart",
+        "-threads",
+        "0",
         out_abs,
     ]
-    subprocess.run(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    subprocess.run(
+        cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True
+    )
     return output_video_path

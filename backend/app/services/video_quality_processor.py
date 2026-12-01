@@ -35,7 +35,6 @@ from app.services.job_context import check_cancelled, report_progress, run_ffmpe
 from app.services.media_quality import (
     VIDEO_STEPS,
     capped_dimensions,
-    even_dimension,
     normalize_factor,
     normalize_mode,
     normalize_range,
@@ -49,9 +48,15 @@ def probe_video(path: str) -> dict[str, Any]:
     try:
         result = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-of", "json",
-                "-select_streams", "v:0",
-                "-show_entries", "stream=width,height,r_frame_rate,duration:format=duration",
+                "ffprobe",
+                "-v",
+                "error",
+                "-of",
+                "json",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height,r_frame_rate,duration:format=duration",
                 path,
             ],
             capture_output=True,
@@ -77,7 +82,9 @@ def probe_video(path: str) -> dict[str, Any]:
     if not 1 <= fps <= 240:
         fps = 30.0
 
-    raw_duration = stream.get("duration") or (payload.get("format") or {}).get("duration") or 0
+    raw_duration = (
+        stream.get("duration") or (payload.get("format") or {}).get("duration") or 0
+    )
     try:
         duration = float(raw_duration)
     except (TypeError, ValueError):
@@ -163,9 +170,16 @@ def build_quality_filtergraph(
 def _stabilize(input_path: str, work_dir: Path) -> tuple[str | None, str | None]:
     transform = work_dir / "transforms.trf"
     cmd = [
-        "ffmpeg", "-nostdin", "-y", "-i", input_path,
-        "-vf", f"vidstabdetect=result={_filter_path(transform)}:shakiness=5:accuracy=15",
-        "-f", "null", "-",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-i",
+        input_path,
+        "-vf",
+        f"vidstabdetect=result={_filter_path(transform)}:shakiness=5:accuracy=15",
+        "-f",
+        "null",
+        "-",
     ]
     try:
         run_ffmpeg(cmd)
@@ -179,28 +193,52 @@ def _audio_args(input_path: str, loudnorm: bool, preset: ExportPreset) -> list[s
         return []
     if loudnorm:
         return [
-            "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-af",
+            "loudnorm=I=-16:TP=-1.5:LRA=11",
             *audio_encode_args(preset),
         ]
     return ["-c:a", "copy"]
 
 
-def _encode_common(input_path: str, output_path: str, video_filter: str, loudnorm: bool, preset: ExportPreset) -> list[str]:
+def _encode_common(
+    input_path: str,
+    output_path: str,
+    video_filter: str,
+    loudnorm: bool,
+    preset: ExportPreset,
+) -> list[str]:
     cmd = [
-        "ffmpeg", "-nostdin", "-y", "-i", input_path,
-        "-map", "0:v:0", "-map", "0:a?", "-vf", video_filter,
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-i",
+        input_path,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a?",
+        "-vf",
+        video_filter,
     ]
     cmd.extend(_audio_args(input_path, loudnorm, preset))
-    cmd.extend([
-        "-c:v", "libx264",
-        *video_encode_args(preset),
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
-        "-movflags", "+faststart",
-        "-threads", "0",
-        output_path,
-    ])
+    cmd.extend(
+        [
+            "-c:v",
+            "libx264",
+            *video_encode_args(preset),
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-movflags",
+            "+faststart",
+            "-threads",
+            "0",
+            output_path,
+        ]
+    )
     return cmd
 
 
@@ -227,10 +265,20 @@ def _ai_upscale_frames(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     report_progress("extracting", 18)
-    run_ffmpeg([
-        "ffmpeg", "-nostdin", "-y", "-i", input_path,
-        "-map", "0:v:0", "-vsync", "0", str(frames_dir / "frame_%06d.png"),
-    ])
+    run_ffmpeg(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-y",
+            "-i",
+            input_path,
+            "-map",
+            "0:v:0",
+            "-vsync",
+            "0",
+            str(frames_dir / "frame_%06d.png"),
+        ]
+    )
     check_cancelled()
     frames = sorted(frames_dir.glob("frame_*.png"))
     if not frames:
@@ -267,22 +315,44 @@ def _encode_upscaled_frames(
 ) -> None:
     pattern = str(frames_dir / "up_%06d.png")
     cmd = [
-        "ffmpeg", "-nostdin", "-y",
-        "-framerate", str(fps), "-start_number", "1", "-i", pattern,
-        "-i", input_path,
-        "-map", "0:v:0", "-map", "1:a?", "-vf", color_filter, "-shortest",
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-framerate",
+        str(fps),
+        "-start_number",
+        "1",
+        "-i",
+        pattern,
+        "-i",
+        input_path,
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a?",
+        "-vf",
+        color_filter,
+        "-shortest",
     ]
     cmd.extend(_audio_args(input_path, loudnorm, preset))
-    cmd.extend([
-        "-c:v", "libx264",
-        *video_encode_args(preset),
-        "-colorspace", "bt709",
-        "-color_primaries", "bt709",
-        "-color_trc", "bt709",
-        "-movflags", "+faststart",
-        "-threads", "0",
-        output_path,
-    ])
+    cmd.extend(
+        [
+            "-c:v",
+            "libx264",
+            *video_encode_args(preset),
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-movflags",
+            "+faststart",
+            "-threads",
+            "0",
+            output_path,
+        ]
+    )
     run_ffmpeg(cmd)
 
 
@@ -320,12 +390,18 @@ def improve_video(
 
     quality_mode = normalize_mode(mode)
     selected_steps = parse_steps(
-        steps if steps is not None else [
-            name for name, enabled in (
-                ("stabilize", stabilize), ("denoise", denoise),
-                ("sharpen", sharpen), ("upscale", upscale),
+        steps
+        if steps is not None
+        else [
+            name
+            for name, enabled in (
+                ("stabilize", stabilize),
+                ("denoise", denoise),
+                ("sharpen", sharpen),
+                ("upscale", upscale),
                 ("color", color_correct),
-            ) if enabled
+            )
+            if enabled
         ],
         VIDEO_STEPS,
     )
@@ -400,8 +476,11 @@ def improve_video(
     check_cancelled()
     report_progress("filtering", 80)
     graph, graph_w, graph_h, graph_factor = build_quality_filtergraph(
-        probe["width"], probe["height"],
-        steps=[step for step in selected_steps if step != "upscale"] if ai_frames else selected_steps,
+        probe["width"],
+        probe["height"],
+        steps=[step for step in selected_steps if step != "upscale"]
+        if ai_frames
+        else selected_steps,
         denoise_strength=denoise_strength_n,
         sharpen_amount=sharpen_amount_n,
         upscale_factor=factor,
@@ -417,18 +496,26 @@ def improve_video(
         # Color correction is the only remaining frame filter; denoise/sharpen
         # are inherent to the super-resolution model.
         color_only, _, _, _ = build_quality_filtergraph(
-            out_w, out_h,
+            out_w,
+            out_h,
             steps=["color"] if "color" in selected_steps else [],
             color_strength=color_strength_n,
         )
         _encode_upscaled_frames(
-            ai_frames, input_path, str(destination),
-            fps=probe["fps"], color_filter=color_only,
+            ai_frames,
+            input_path,
+            str(destination),
+            fps=probe["fps"],
+            color_filter=color_only,
             loudnorm=bool(meta["loudnorm"]),
             preset=preset,
         )
     else:
-        run_ffmpeg(_encode_common(input_path, str(destination), graph, bool(meta["loudnorm"]), preset))
+        run_ffmpeg(
+            _encode_common(
+                input_path, str(destination), graph, bool(meta["loudnorm"]), preset
+            )
+        )
 
     if not destination.is_file() or destination.stat().st_size == 0:
         raise RuntimeError("Video enhancement produced no output")

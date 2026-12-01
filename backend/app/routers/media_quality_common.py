@@ -49,14 +49,35 @@ JOB_ROOT = TEMP_AUDIO_DIR / "media_quality_jobs"
 _TASKS: set[asyncio.Task] = set()
 
 IMAGE_SERVICE_KEYS = (
-    "mode", "steps", "denoise", "denoise_strength", "sharpen", "sharpen_amount",
-    "sharpen_sigma", "upscale", "upscale_factor", "upscale_algorithm",
-    "color_correct", "clip_limit", "white_balance", "output_format",
+    "mode",
+    "steps",
+    "denoise",
+    "denoise_strength",
+    "sharpen",
+    "sharpen_amount",
+    "sharpen_sigma",
+    "upscale",
+    "upscale_factor",
+    "upscale_algorithm",
+    "color_correct",
+    "clip_limit",
+    "white_balance",
+    "output_format",
 )
 VIDEO_SERVICE_KEYS = (
-    "mode", "steps", "denoise", "denoise_strength", "sharpen", "sharpen_amount",
-    "upscale", "upscale_factor", "color_correct", "color_strength",
-    "stabilize", "loudnorm", "export_quality",
+    "mode",
+    "steps",
+    "denoise",
+    "denoise_strength",
+    "sharpen",
+    "sharpen_amount",
+    "upscale",
+    "upscale_factor",
+    "color_correct",
+    "color_strength",
+    "stabilize",
+    "loudnorm",
+    "export_quality",
 )
 
 
@@ -88,10 +109,17 @@ def owner_of(request: Request) -> str:
     return hashlib.sha256(f"host:{host}".encode()).hexdigest()[:16]
 
 
-def validate_image_upload_file(filename: str, content_type: str | None, prefix: bytes) -> None:
+def validate_image_upload_file(
+    filename: str, content_type: str | None, prefix: bytes
+) -> None:
     normalized = (content_type or "").lower()
     suffix = Path(filename or "").suffix.lower()
-    if not normalized.startswith("image/") or suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+    if not normalized.startswith("image/") or suffix not in {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+    }:
         raise HTTPException(400, "image must be a PNG, JPG or WebP file")
     if sniff_image_type(prefix) is None:
         raise HTTPException(400, "Uploaded file does not look like a supported image")
@@ -101,7 +129,9 @@ def validate_image_upload_file(filename: str, content_type: str | None, prefix: 
         raise HTTPException(400, str(exc)) from exc
 
 
-def validate_video_upload_file(filename: str, content_type: str | None, prefix: bytes) -> None:
+def validate_video_upload_file(
+    filename: str, content_type: str | None, prefix: bytes
+) -> None:
     suffix = Path(filename or "").suffix.lower().lstrip(".")
     if suffix not in {"mp4", "mov", "webm"}:
         raise HTTPException(400, "video must be an MP4, MOV or WebM file")
@@ -165,7 +195,9 @@ def render_media_quality(
     elif kind == "video-quality":
         output_path = work_dir / "enhanced_output.mp4"
         meta = improve_video(
-            str(input_path), str(output_path), str(work_dir),
+            str(input_path),
+            str(output_path),
+            str(work_dir),
             **_service_params(kind, params),
         )
         variant, default_ext = "Video_Quality", "mp4"
@@ -218,20 +250,44 @@ async def _execute(
         if job.cancel_event.is_set():
             raise JobCancelled()
         store.update(job, status="running", stage="starting", progress=1)
-        result = await asyncio.to_thread(render_media_quality, kind, work_dir, spec, params)
+        result = await asyncio.to_thread(
+            render_media_quality, kind, work_dir, spec, params
+        )
         if job.cancel_event.is_set():
             raise JobCancelled()
-        record("media_quality.render", (time.perf_counter() - started) * 1000, kind=kind, status="ok")
+        record(
+            "media_quality.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="ok",
+        )
         store.finish(job, status="succeeded", result=result)
     except JobCancelled:
-        record("media_quality.render", (time.perf_counter() - started) * 1000, kind=kind, status="cancelled")
+        record(
+            "media_quality.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="cancelled",
+        )
         store.finish(job, status="cancelled")
     except ValueError as exc:
-        record("media_quality.render", (time.perf_counter() - started) * 1000, kind=kind, status="failed")
+        record(
+            "media_quality.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="failed",
+        )
         store.finish(job, status="failed", error=str(exc), error_status=400)
     except Exception as exc:
-        record("media_quality.render", (time.perf_counter() - started) * 1000, kind=kind, status="failed")
-        store.finish(job, status="failed", error=f"{type(exc).__name__}: {exc}", error_status=500)
+        record(
+            "media_quality.render",
+            (time.perf_counter() - started) * 1000,
+            kind=kind,
+            status="failed",
+        )
+        store.finish(
+            job, status="failed", error=f"{type(exc).__name__}: {exc}", error_status=500
+        )
     finally:
         reset_job_context(token)
         shutil.rmtree(work_dir, ignore_errors=True)

@@ -11,6 +11,7 @@ import logging
 import multiprocessing as mp
 import os
 import queue
+import threading
 import time
 import traceback
 import uuid
@@ -34,7 +35,10 @@ class SynthesisJobResult:
 
 def _worker_loop(job_q: mp.Queue, result_q: mp.Queue) -> None:
     # Imported inside worker process.
-    from app.routers.synthesize import _synthesize_sync, get_manager  # local import for spawn
+    from app.routers.synthesize import (
+        _synthesize_sync,
+        get_manager,
+    )  # local import for spawn
     from app.schemas.tts import SynthesizeRequest
 
     # Warm default local engines in background so worker is ready after (re)start.
@@ -55,15 +59,26 @@ def _worker_loop(job_q: mp.Queue, result_q: mp.Queue) -> None:
             enqueued_at = None
         started = time.time()
         if enqueued_at is not None:
-            record("tts.queue", (started - float(enqueued_at)) * 1000, worker_pid=os.getpid())
+            record(
+                "tts.queue",
+                (started - float(enqueued_at)) * 1000,
+                worker_pid=os.getpid(),
+            )
         try:
             if is_warm:
                 # Internal RPC: warm the process that actually runs local synthesis.
                 engine_name = req_dict.get("engine")
                 with timed("tts.warm", engine=engine_name, process="worker"):
                     get_manager().get(engine_name)
-                record("tts.worker_result", (time.time() - started) * 1000, ok=True, kind="warm")
-                result_q.put((job_id, SynthesisJobResult(ok=True, value={"warmed": True})))
+                record(
+                    "tts.worker_result",
+                    (time.time() - started) * 1000,
+                    ok=True,
+                    kind="warm",
+                )
+                result_q.put(
+                    (job_id, SynthesisJobResult(ok=True, value={"warmed": True}))
+                )
                 continue
             req = SynthesizeRequest.model_validate(req_dict)
             # No cancel_event inside worker; cancellation is handled by terminating process.
@@ -72,7 +87,12 @@ def _worker_loop(job_q: mp.Queue, result_q: mp.Queue) -> None:
             record("tts.worker_result", (time.time() - started) * 1000, ok=True)
             result_q.put((job_id, SynthesisJobResult(ok=True, value=payload)))
         except Exception as e:
-            record("tts.worker_result", (time.time() - started) * 1000, ok=False, error_type=type(e).__name__)
+            record(
+                "tts.worker_result",
+                (time.time() - started) * 1000,
+                ok=False,
+                error_type=type(e).__name__,
+            )
             status = getattr(e, "status_code", None)
             detail = getattr(e, "detail", None)
             msg = detail if isinstance(detail, str) else str(e)
@@ -96,8 +116,10 @@ class SynthesisWorker:
         self._job_q: mp.Queue | None = None
         self._result_q: mp.Queue | None = None
         self._proc: mp.Process | None = None
-        self._lock = mp.Lock() if False else None  # not used; main router lock serializes
-        self._start_lock = __import__("threading").Lock()
+        self._lock = (
+            mp.Lock() if False else None
+        )  # not used; main router lock serializes
+        self._start_lock = threading.Lock()
         self._started_at: float | None = None
         self._restart_count = 0
         self._last_error: str | None = None
@@ -154,7 +176,9 @@ class SynthesisWorker:
             return
         self._job_q = self._ctx.Queue()
         self._result_q = self._ctx.Queue()
-        self._proc = self._ctx.Process(target=_worker_loop, args=(self._job_q, self._result_q), daemon=True)
+        self._proc = self._ctx.Process(
+            target=_worker_loop, args=(self._job_q, self._result_q), daemon=True
+        )
         self._proc.start()
         self._started_at = time.time()
         logger.info("Synthesis worker started pid=%s", self._proc.pid)
@@ -181,11 +205,17 @@ class SynthesisWorker:
     def warm(self, engine: str, *, timeout_sec: float = 30.0) -> bool:
         """Pre-load an engine in the worker process (where local synthesis runs)."""
         self._ensure_started()
-        assert self._job_q is not None and self._result_q is not None and self._proc is not None
+        assert (
+            self._job_q is not None
+            and self._result_q is not None
+            and self._proc is not None
+        )
         job_id = uuid.uuid4().hex
         deadline = time.monotonic() + max(1.0, float(timeout_sec))
         try:
-            self._job_q.put((job_id, {"engine": engine}, time.time(), "warm"), timeout=5)
+            self._job_q.put(
+                (job_id, {"engine": engine}, time.time(), "warm"), timeout=5
+            )
         except Exception as e:
             self._last_error = str(e)
             self.restart()
@@ -219,7 +249,11 @@ class SynthesisWorker:
         timeout_sec: float = 900.0,
     ) -> SynthesisJobResult:
         self._ensure_started()
-        assert self._job_q is not None and self._result_q is not None and self._proc is not None
+        assert (
+            self._job_q is not None
+            and self._result_q is not None
+            and self._proc is not None
+        )
         job_id = uuid.uuid4().hex
         deadline = time.monotonic() + max(1.0, float(timeout_sec))
         try:
@@ -227,12 +261,20 @@ class SynthesisWorker:
         except Exception as e:
             self._last_error = str(e)
             self.restart()
-            return SynthesisJobResult(ok=False, error_type="WorkerError", error_message=f"Failed to submit synthesis job: {e}")
+            return SynthesisJobResult(
+                ok=False,
+                error_type="WorkerError",
+                error_message=f"Failed to submit synthesis job: {e}",
+            )
 
         while True:
             if cancel_event is not None and cancel_event.is_set():
                 self.restart()
-                return SynthesisJobResult(ok=False, error_type="Cancelled", error_message="Speech creation cancelled")
+                return SynthesisJobResult(
+                    ok=False,
+                    error_type="Cancelled",
+                    error_message="Speech creation cancelled",
+                )
             if time.monotonic() >= deadline:
                 self.restart()
                 return SynthesisJobResult(
@@ -243,14 +285,22 @@ class SynthesisWorker:
                 )
             if self._proc is None or not self._proc.is_alive():
                 self.restart()
-                return SynthesisJobResult(ok=False, error_type="WorkerDied", error_message="Synthesis worker stopped unexpectedly; restarted a fresh worker")
+                return SynthesisJobResult(
+                    ok=False,
+                    error_type="WorkerDied",
+                    error_message="Synthesis worker stopped unexpectedly; restarted a fresh worker",
+                )
             try:
                 got_id, result = self._result_q.get(timeout=poll_interval)
             except queue.Empty:
                 continue
             except Exception as e:
                 self.restart()
-                return SynthesisJobResult(ok=False, error_type="WorkerError", error_message=f"Synthesis worker communication failed: {e}")
+                return SynthesisJobResult(
+                    ok=False,
+                    error_type="WorkerError",
+                    error_message=f"Synthesis worker communication failed: {e}",
+                )
             if got_id != job_id:
                 # A warm (or otherwise concurrent) result may arrive for a
                 # different owner. Put it back so that owner still receives it.
@@ -260,7 +310,7 @@ class SynthesisWorker:
 
 
 _worker: SynthesisWorker | None = None
-_worker_lock = __import__("threading").Lock()
+_worker_lock = threading.Lock()
 
 
 def get_synthesis_worker() -> SynthesisWorker:

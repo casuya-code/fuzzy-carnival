@@ -42,14 +42,20 @@ from app.services.text_styles import (
 from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 
-router = APIRouter(prefix="/api/v1", tags=["captions"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["captions"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 logger = logging.getLogger(__name__)
 
 
 def _validate_aspect(aspect_ratio: str) -> None:
     if aspect_ratio not in SAFE_ZONES:
         allowed = ", ".join(f"'{k}'" for k in SAFE_ZONES)
-        raise HTTPException(status_code=400, detail=f"aspect_ratio must be one of {allowed}")
+        raise HTTPException(
+            status_code=400, detail=f"aspect_ratio must be one of {allowed}"
+        )
 
 
 class CaptionPreviewRequest(BaseModel):
@@ -108,7 +114,9 @@ def captions_preview(payload: CaptionPreviewRequest):
         payload.hook_text, payload.hook_duration_sec, payload.hook_position
     )
     zone = SAFE_ZONES[payload.aspect_ratio]
-    timings = time_words(payload.script_text, payload.voice_duration, payload.intro_delay_sec)
+    timings = time_words(
+        payload.script_text, payload.voice_duration, payload.intro_delay_sec
+    )
     sample_lines = []
     if hook:
         sample_lines.append(f"HOOK 0.00 → {hook_duration:.2f}  {hook}")
@@ -160,13 +168,19 @@ async def captions_burn(
     previous Trimming & Zooming result.
     """
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe/libass required for captions")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe/libass required for captions"
+        )
     if video is None and not video_r2_key:
-        raise HTTPException(status_code=400, detail="Provide a video file or video_r2_key")
+        raise HTTPException(
+            status_code=400, detail="Provide a video file or video_r2_key"
+        )
     style = _text_style_or_400(caption_style)
     lower = _lower_third_or_400(lower_third)
     font_path = _font_path_or_400(font_path)
-    hook, hook_duration, hook_pos = _hook_or_400(hook_text, hook_duration_sec, hook_position)
+    hook, hook_duration, hook_pos = _hook_or_400(
+        hook_text, hook_duration_sec, hook_position
+    )
     script = script_text or ""
     if not script.strip() and not has_lower_third(lower) and not hook:
         raise HTTPException(
@@ -239,9 +253,12 @@ async def captions_burn(
         warning = None
         try:
             ass_url = upload_output(ass_path, ass_key)
-        except Exception as e:
+        except Exception:
             # Keep the successfully uploaded video; report the missing sidecar explicitly.
-            logger.warning("ASS sidecar upload failed; continuing with video-only response", exc_info=True)
+            logger.warning(
+                "ASS sidecar upload failed; continuing with video-only response",
+                exc_info=True,
+            )
             ass_key = ""
             warning = "Captions file could not be uploaded; the video was generated successfully."
 
@@ -269,8 +286,14 @@ async def captions_burn(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except subprocess.CalledProcessError as e:
-        err = (e.stderr or b"").decode("utf-8", errors="ignore") if isinstance(e.stderr, (bytes, bytearray)) else str(e)
-        raise HTTPException(status_code=500, detail=f"Caption burn failed: {err[-500:]}")
+        err = (
+            (e.stderr or b"").decode("utf-8", errors="ignore")
+            if isinstance(e.stderr, (bytes, bytearray))
+            else str(e)
+        )
+        raise HTTPException(
+            status_code=500, detail=f"Caption burn failed: {err[-500:]}"
+        )
     except RuntimeError as e:
         raise HTTPException(status_code=404, detail="Video key not found") from e
     except Exception as e:

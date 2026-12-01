@@ -10,7 +10,10 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 
 from app.auth import require_user as require_api_key
-from app.config import MEDIA_QUALITY_ASYNC_VIDEO_SEC, MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC
+from app.config import (
+    MEDIA_QUALITY_ASYNC_VIDEO_SEC,
+    MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC,
+)
 from app.rate_limit import rate_limit
 from app.routers import media_quality_common as mqc
 from app.services.audio_processor import _media_tools_available
@@ -56,13 +59,15 @@ def _video_params(
     steps_value = mqc.unwrap_form_value(steps)
     if steps_value in (None, ""):
         selected: Any = [
-            name for name, enabled in (
+            name
+            for name, enabled in (
                 ("stabilize", mqc.unwrap_form_value(stabilize)),
                 ("denoise", mqc.unwrap_form_value(denoise)),
                 ("sharpen", mqc.unwrap_form_value(sharpen)),
                 ("upscale", mqc.unwrap_form_value(upscale)),
                 ("color", mqc.unwrap_form_value(color_correct)),
-            ) if enabled
+            )
+            if enabled
         ]
     else:
         selected = steps_value
@@ -113,11 +118,17 @@ async def _handle_video(
     if video is None and not video_r2_key:
         raise HTTPException(400, "Upload a video or choose one from your saved files")
     if video is not None and video_r2_key:
-        raise HTTPException(400, "Provide either a video upload or a saved video, not both")
+        raise HTTPException(
+            400, "Provide either a video upload or a saved video, not both"
+        )
 
     job_id = uuid.uuid4().hex
     work = mqc.new_work_dir(job_id)
-    suffix = Path(video_r2_key or "").suffix.lower() or Path(video.filename or "").suffix.lower() or ".mp4"
+    suffix = (
+        Path(video_r2_key or "").suffix.lower()
+        or Path(video.filename or "").suffix.lower()
+        or ".mp4"
+    )
     if suffix not in {".mp4", ".mov", ".webm"}:
         suffix = ".mp4"
     source = work / f"input_{job_id}{suffix}"
@@ -129,7 +140,9 @@ async def _handle_video(
             try:
                 download_reference(video_r2_key, dest=source)  # type: ignore[arg-type]
             except Exception as exc:
-                raise HTTPException(400, f"Could not load saved video: {type(exc).__name__}") from exc
+                raise HTTPException(
+                    400, f"Could not load saved video: {type(exc).__name__}"
+                ) from exc
             if not source.is_file():
                 raise HTTPException(400, "Saved video was not found")
 
@@ -188,11 +201,22 @@ async def improve_video_endpoint(
 ):
     """Enhance a video now, or return a 202 job for long/Pro requests."""
     params = _video_params(
-        mode=mode, steps=steps, denoise=denoise, denoise_strength=denoise_strength,
-        sharpen=sharpen, sharpen_amount=sharpen_amount, upscale=upscale,
-        upscale_factor=upscale_factor, color_correct=color_correct,
-        color_strength=color_strength, stabilize=stabilize, loudnorm=loudnorm,
-        preset=preset, topic=topic, language=language, background=background,
+        mode=mode,
+        steps=steps,
+        denoise=denoise,
+        denoise_strength=denoise_strength,
+        sharpen=sharpen,
+        sharpen_amount=sharpen_amount,
+        upscale=upscale,
+        upscale_factor=upscale_factor,
+        color_correct=color_correct,
+        color_strength=color_strength,
+        stabilize=stabilize,
+        loudnorm=loudnorm,
+        preset=preset,
+        topic=topic,
+        language=language,
+        background=background,
         export_quality=export_quality,
     )
     return await _handle_video(request, video, video_r2_key, params)
@@ -223,11 +247,22 @@ async def submit_video_quality_job(
 ):
     """Always queue a video enhancement as a background job."""
     params = _video_params(
-        mode=mode, steps=steps, denoise=denoise, denoise_strength=denoise_strength,
-        sharpen=sharpen, sharpen_amount=sharpen_amount, upscale=upscale,
-        upscale_factor=upscale_factor, color_correct=color_correct,
-        color_strength=color_strength, stabilize=stabilize, loudnorm=loudnorm,
-        preset=preset, topic=topic, language=language, background=True,
+        mode=mode,
+        steps=steps,
+        denoise=denoise,
+        denoise_strength=denoise_strength,
+        sharpen=sharpen,
+        sharpen_amount=sharpen_amount,
+        upscale=upscale,
+        upscale_factor=upscale_factor,
+        color_correct=color_correct,
+        color_strength=color_strength,
+        stabilize=stabilize,
+        loudnorm=loudnorm,
+        preset=preset,
+        topic=topic,
+        language=language,
+        background=True,
         export_quality=export_quality,
     )
     return await _handle_video(request, video, video_r2_key, params)

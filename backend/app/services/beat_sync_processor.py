@@ -19,9 +19,23 @@ def detect_bpm_lightweight(music_path: str) -> float:
     temp_wav = str(Path(music_path).with_name("temp_beat_scan.wav"))
     try:
         subprocess.run(
-            ["ffmpeg", "-nostdin", "-y", "-t", "30", "-i", music_path,
-             "-ar", "8000", "-ac", "1", temp_wav],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                "-t",
+                "30",
+                "-i",
+                music_path,
+                "-ar",
+                "8000",
+                "-ac",
+                "1",
+                temp_wav,
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=True,
         )
         with wave.open(temp_wav, "rb") as wf:
             frames = wf.readframes(wf.getnframes())
@@ -34,16 +48,16 @@ def detect_bpm_lightweight(music_path: str) -> float:
 
     hop = 400  # 50ms at 8000Hz
     energy = np.array(
-        [np.sum(audio[i:i + hop] ** 2) for i in range(0, len(audio) - hop, hop)],
+        [np.sum(audio[i : i + hop] ** 2) for i in range(0, len(audio) - hop, hop)],
         dtype=np.float64,
     )
     if energy.size < 4:
         return 120.0
     diff = np.maximum(0.0, np.diff(energy))
 
-    autocorr = np.correlate(diff, diff, mode="full")[len(diff) - 1:]
+    autocorr = np.correlate(diff, diff, mode="full")[len(diff) - 1 :]
     min_lag = int((60.0 / 160.0) / 0.05)  # 160 BPM
-    max_lag = int((60.0 / 70.0) / 0.05)   # 70 BPM
+    max_lag = int((60.0 / 70.0) / 0.05)  # 70 BPM
     min_lag = max(1, min(min_lag, len(autocorr) - 1))
     max_lag = max(min_lag + 1, min(max_lag, len(autocorr)))
     best_lag = min_lag + int(np.argmax(autocorr[min_lag:max_lag]))

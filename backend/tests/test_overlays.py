@@ -9,9 +9,7 @@ from starlette.datastructures import Headers
 
 from app.routers.video import _save_overlay_upload
 from app.services.local_overlays import (
-    DEFAULT_OVERLAY_OPACITY,
     DEFAULT_OVERLAY_POSITION,
-    DEFAULT_OVERLAY_SIZE,
     build_overlay_filters,
     normalize_overlay_opacity,
     normalize_overlay_position,

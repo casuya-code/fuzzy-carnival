@@ -1,6 +1,5 @@
-﻿"""Lightweight smoke tests for the backend API."""
+"""Lightweight smoke tests for the backend API."""
 
-import io
 import shutil
 
 import pytest
@@ -16,6 +15,7 @@ client = TestClient(app)
 @pytest.fixture()
 def auth_headers(tmp_path, monkeypatch):
     import app.services.user_store as us
+
     monkeypatch.setattr(us, "APP_DB_PATH", str(tmp_path / "auth.db"))
     us.init_db()
     user = us.create_user("tester@example.com", "password123")
@@ -47,7 +47,11 @@ def test_root():
 def test_captions_preview_validation(auth_headers):
     r = client.post(
         "/api/v1/captions/preview",
-        json={"script_text": "one two three", "voice_duration": 5.0, "words_per_chunk": 9},
+        json={
+            "script_text": "one two three",
+            "voice_duration": 5.0,
+            "words_per_chunk": 9,
+        },
         headers=auth_headers,
     )
     assert r.status_code == 422
@@ -83,7 +87,11 @@ def test_auth_required_when_api_key_configured(monkeypatch, auth_headers):
 
 
 def test_blank_text_rejected(auth_headers):
-    r = client.post("/api/v1/normalize", json={"text": "   ", "language": "en"}, headers=auth_headers)
+    r = client.post(
+        "/api/v1/normalize",
+        json={"text": "   ", "language": "en"},
+        headers=auth_headers,
+    )
     # normalize endpoint accepts min_length 1 but text is whitespace; normalization returns empty-ish
     # The schema may accept it; endpoint should handle gracefully.
     assert r.status_code in (200, 400, 422)
@@ -150,12 +158,17 @@ def test_local_media_fallback_guard(monkeypatch):
     monkeypatch.setattr(r2, "ALLOW_LOCAL_MEDIA_FALLBACK", False)
     with pytest.raises(RuntimeError):
         r2.public_url("outputs/demo.mp3")
+
+
 def test_signup_login_me(monkeypatch, tmp_path):
     import app.services.user_store as us
 
     monkeypatch.setattr(us, "APP_DB_PATH", str(tmp_path / "test.db"))
     us.init_db()
-    r = client.post("/api/v1/auth/signup", json={"email": "test@example.com", "password": "password123"})
+    r = client.post(
+        "/api/v1/auth/signup",
+        json={"email": "test@example.com", "password": "password123"},
+    )
     assert r.status_code == 200
     body = r.json()
     assert body["user"]["email"] == "test@example.com"
@@ -163,7 +176,13 @@ def test_signup_login_me(monkeypatch, tmp_path):
     r2 = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert r2.status_code == 200
     assert r2.json()["user"]["email"] == "test@example.com"
-    r3 = client.post("/api/v1/auth/login", json={"email": "test@example.com", "password": "password123"})
+    r3 = client.post(
+        "/api/v1/auth/login",
+        json={"email": "test@example.com", "password": "password123"},
+    )
     assert r3.status_code == 200
-    r4 = client.post("/api/v1/auth/login", json={"email": "test@example.com", "password": "wrongpass"})
+    r4 = client.post(
+        "/api/v1/auth/login",
+        json={"email": "test@example.com", "password": "wrongpass"},
+    )
     assert r4.status_code == 401

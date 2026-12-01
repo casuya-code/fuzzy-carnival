@@ -49,7 +49,9 @@ class ModelManager:
         self.engines: dict[str, BaseTTSEngine] = {
             name: factory() for name, (factory, enabled) in factories.items() if enabled
         }
-        self._disabled = {name for name, (_, enabled) in factories.items() if not enabled}
+        self._disabled = {
+            name for name, (_, enabled) in factories.items() if not enabled
+        }
         self._loaded: set[str] = set()
         self._last_used: dict[str, float] = {}
         self._lock = threading.RLock()
@@ -85,7 +87,11 @@ class ModelManager:
                 )
                 if current + engine.ram_gb > MAX_RAM_GB:
                     lru = sorted(
-                        (n for n in self._loaded if n != name and n not in CLOUD_ENGINES),
+                        (
+                            n
+                            for n in self._loaded
+                            if n != name and n not in CLOUD_ENGINES
+                        ),
                         key=lambda n: self._last_used.get(n, 0.0),
                     )
                     for other_name in lru:
@@ -95,7 +101,9 @@ class ModelManager:
                         if current + engine.ram_gb <= MAX_RAM_GB:
                             break
 
-            with timed("tts.engine_get", engine=name, evicted=",".join(evicted) or None):
+            with timed(
+                "tts.engine_get", engine=name, evicted=",".join(evicted) or None
+            ):
                 engine.ensure_loaded()
             self._loaded.add(name)
             self._last_used[name] = time.monotonic()
@@ -119,12 +127,22 @@ class ModelManager:
                     with self._lock:
                         self._warmup_status[name] = "ready"
                         self._warmup_errors.pop(name, None)
-                    record("tts.warm", (time.perf_counter() - started) * 1000, engine=name, status="ready")
+                    record(
+                        "tts.warm",
+                        (time.perf_counter() - started) * 1000,
+                        engine=name,
+                        status="ready",
+                    )
                 except Exception as e:
                     with self._lock:
                         self._warmup_status[name] = "failed"
                         self._warmup_errors[name] = str(e)
-                    record("tts.warm", (time.perf_counter() - started) * 1000, engine=name, status="failed")
+                    record(
+                        "tts.warm",
+                        (time.perf_counter() - started) * 1000,
+                        engine=name,
+                        status="failed",
+                    )
 
         threading.Thread(target=_warm, daemon=True).start()
 

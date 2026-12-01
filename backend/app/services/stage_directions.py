@@ -33,18 +33,42 @@ MAX_PAUSE_MS = 5000
 
 # Scoped performance tags used by Fish Audio and similar editors.
 _SCOPED_TAGS = (
-    "whisper", "emphasis", "em", "strong", "b",
-    "soft", "fast", "slow", "stress", "forceful",
+    "whisper",
+    "emphasis",
+    "em",
+    "strong",
+    "b",
+    "soft",
+    "fast",
+    "slow",
+    "stress",
+    "forceful",
 )
 # Parenthesised tokens are only treated as markup when they are one of these
 # known performance/effect tokens, so ordinary "(hello)" stays spoken.
 _PAREN_TOKENS = (
-    "break", "long-break", "long break", "breath",
-    "pause", "long pause", "short pause", "beat",
-    "laughing", "chuckling", "sighing", "soft tone", "whispering",
-    "in a hurry tone", "shouting", "excited",
+    "break",
+    "long-break",
+    "long break",
+    "breath",
+    "pause",
+    "long pause",
+    "short pause",
+    "beat",
+    "laughing",
+    "chuckling",
+    "sighing",
+    "soft tone",
+    "whispering",
+    "in a hurry tone",
+    "shouting",
+    "excited",
     # Fish S1 node tokens
-    "laugh", "cough", "lip-smacking", "lip smacking", "sigh",
+    "laugh",
+    "cough",
+    "lip-smacking",
+    "lip smacking",
+    "sigh",
 )
 
 _DIRECTIVE_RE = re.compile(
@@ -61,16 +85,48 @@ _PAUSE_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_SLOW_WORDS = frozenset({
-    "measured", "reflective", "calm", "serious", "cautionary", "solemn",
-    "somber", "slow", "deliberate", "thoughtful", "gentle", "quiet",
-    "whisper", "whispering", "soft", "reluctant", "sad", "sympathetic",
-})
-_FAST_WORDS = frozenset({
-    "excited", "urgent", "energetic", "brisk", "lively", "hopeful",
-    "warm", "inquisitive", "enthusiastic", "bright", "fast", "hurry",
-    "hurried", "shouting", "stress", "forceful",
-})
+_SLOW_WORDS = frozenset(
+    {
+        "measured",
+        "reflective",
+        "calm",
+        "serious",
+        "cautionary",
+        "solemn",
+        "somber",
+        "slow",
+        "deliberate",
+        "thoughtful",
+        "gentle",
+        "quiet",
+        "whisper",
+        "whispering",
+        "soft",
+        "reluctant",
+        "sad",
+        "sympathetic",
+    }
+)
+_FAST_WORDS = frozenset(
+    {
+        "excited",
+        "urgent",
+        "energetic",
+        "brisk",
+        "lively",
+        "hopeful",
+        "warm",
+        "inquisitive",
+        "enthusiastic",
+        "bright",
+        "fast",
+        "hurry",
+        "hurried",
+        "shouting",
+        "stress",
+        "forceful",
+    }
+)
 
 # Ordered so the most specific delivery wins. Values are Cartesia Sonic-3
 # emotions; other engines simply ignore the hint.
@@ -83,10 +139,25 @@ _EMOTION_HINTS: tuple[tuple[frozenset[str], str], ...] = (
     (frozenset({"curious", "inquisitive"}), "curious"),
     (frozenset({"sympathetic", "empathetic", "caring"}), "sympathetic"),
     (frozenset({"mysterious", "ominous"}), "mysterious"),
-    (frozenset({"whisper", "whispering", "soft", "gentle", "calm",
-                "serene", "peaceful", "quiet"}), "calm"),
-    (frozenset({"measured", "reflective", "solemn", "serious",
-                "contemplative"}), "contemplative"),
+    (
+        frozenset(
+            {
+                "whisper",
+                "whispering",
+                "soft",
+                "gentle",
+                "calm",
+                "serene",
+                "peaceful",
+                "quiet",
+            }
+        ),
+        "calm",
+    ),
+    (
+        frozenset({"measured", "reflective", "solemn", "serious", "contemplative"}),
+        "contemplative",
+    ),
     (frozenset({"hopeful", "anticipation", "expectant"}), "anticipation"),
     (frozenset({"forceful", "determined", "shouting", "stress"}), "determined"),
     (frozenset({"tired", "weary", "sighing"}), "tired"),
@@ -117,13 +188,25 @@ def _pause_ms(content: str) -> int | None:
         return None
     if value in {"pause", "beat", "silence", "hold", "breath", "break", "longbreak"}:
         return DEFAULT_PAUSE_MS
-    if value in {"short pause", "brief pause", "micro pause", "short beat", "short break"}:
+    if value in {
+        "short pause",
+        "brief pause",
+        "micro pause",
+        "short beat",
+        "short break",
+    }:
         return SHORT_PAUSE_MS
     # Non-speech sound effects: we can't synthesize the sound itself, but a
     # brief silence keeps the rhythm natural instead of speaking the token.
     if value in {"laugh", "cough", "sigh", "lip-smacking", "lip smacking"}:
         return SHORT_PAUSE_MS
-    if value in {"long pause", "long beat", "dramatic pause", "long-break", "long break"}:
+    if value in {
+        "long pause",
+        "long beat",
+        "dramatic pause",
+        "long-break",
+        "long break",
+    }:
         return LONG_PAUSE_MS
     match = _PAUSE_VALUE_RE.fullmatch(value)
     if match:
@@ -175,7 +258,7 @@ def parse_stage_directions(text: str) -> StageScript:
 
     cursor = 0
     for match in _DIRECTIVE_RE.finditer(raw):
-        buffer.append(raw[cursor:match.start()])
+        buffer.append(raw[cursor : match.start()])
         cursor = match.end()
         token = match.group(0)
         following = raw[cursor : cursor + 1]

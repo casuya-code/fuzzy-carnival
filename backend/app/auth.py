@@ -1,4 +1,4 @@
-﻿"""Simple API-key auth for expensive/mutating endpoints.
+"""Simple API-key auth for expensive/mutating endpoints.
 
 If API_KEY/API_KEYS are configured, requests must provide one via:
   - Authorization: Bearer <key>
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from typing import Any
 
 from fastapi import Header, HTTPException, Request
 

@@ -32,7 +32,11 @@ from app.services.text_styles import normalize_lower_third, normalize_text_style
 from app.auth import require_user as require_api_key
 from app.rate_limit import rate_limit
 
-router = APIRouter(prefix="/api/v1/packaging", tags=["packaging"], dependencies=[Depends(require_api_key), Depends(rate_limit)])
+router = APIRouter(
+    prefix="/api/v1/packaging",
+    tags=["packaging"],
+    dependencies=[Depends(require_api_key), Depends(rate_limit)],
+)
 
 DEFAULT_STARTS = [0, 45, 90]
 DEFAULT_PHASES = ["THE HOOK", "THE CLIMAX", "THE REVEAL"]
@@ -75,10 +79,21 @@ def _probe_video_dims(path: str) -> tuple[int, int] | None:
     try:
         res = subprocess.run(
             [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", path,
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height",
+                "-of",
+                "csv=p=0:s=x",
+                path,
             ],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=True,
         )
         raw = (res.stdout or "").strip()
         if "x" in raw:
@@ -112,15 +127,23 @@ def _validate(
     clip_length_sec: int | None = None,
 ) -> None:
     if not _media_tools_available():
-        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for packaging")
+        raise HTTPException(
+            status_code=503, detail="FFmpeg/ffprobe required for packaging"
+        )
     if not has_video and not has_key:
-        raise HTTPException(status_code=400, detail="Provide master_video or master_r2_key")
+        raise HTTPException(
+            status_code=400, detail="Provide master_video or master_r2_key"
+        )
     if not hook_words.strip():
         raise HTTPException(status_code=400, detail="hook_words is required")
     if accent not in ACCENTS:
-        raise HTTPException(status_code=400, detail="accent must be yellow, red, or white")
+        raise HTTPException(
+            status_code=400, detail="accent must be yellow, red, or white"
+        )
     if gradient not in ("left", "bottom"):
-        raise HTTPException(status_code=400, detail="gradient must be 'left' or 'bottom'")
+        raise HTTPException(
+            status_code=400, detail="gradient must be 'left' or 'bottom'"
+        )
     if clip_length_sec is not None and not (
         MIN_CLIP_LENGTH_SEC <= int(clip_length_sec) <= MAX_CLIP_LENGTH_SEC
     ):
@@ -142,7 +165,9 @@ def _resolve_master(
     try:
         return download_reference(master_r2_key, dest=dest)  # type: ignore[arg-type]
     except RuntimeError as exc:
-        raise HTTPException(status_code=404, detail="Master video key not found") from exc
+        raise HTTPException(
+            status_code=404, detail="Master video key not found"
+        ) from exc
 
 
 @router.post("/thumbnail")
@@ -175,12 +200,21 @@ async def packaging_thumbnail(
         master = _resolve_master(master_video, master_r2_key, work_dir)
         thumb = str(work_dir / "youtube_thumbnail.jpg")
         generate_viral_thumbnail(
-            master, thumb, hook_words=hook_words, font_path=font_path,
-            accent=accent, gradient=gradient, border=border, text_style=style,
-            frame=frame, shape=shape,
+            master,
+            thumb,
+            hook_words=hook_words,
+            font_path=font_path,
+            accent=accent,
+            gradient=gradient,
+            border=border,
+            text_style=style,
+            frame=frame,
+            shape=shape,
         )
         date_str, time_str = get_eat_parts()
-        key = build_video_r2_key("Thumb_1280x720", language, topic, "jpg", date_str, time_str)
+        key = build_video_r2_key(
+            "Thumb_1280x720", language, topic, "jpg", date_str, time_str
+        )
         url = upload_output(thumb, key)
         words = hook_words.upper().split()[:3]
         return {
@@ -200,7 +234,11 @@ async def packaging_thumbnail(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except subprocess.CalledProcessError as e:
-        err = (e.stderr or b"").decode("utf-8", errors="ignore") if isinstance(e.stderr, (bytes, bytearray)) else str(e)
+        err = (
+            (e.stderr or b"").decode("utf-8", errors="ignore")
+            if isinstance(e.stderr, (bytes, bytearray))
+            else str(e)
+        )
         raise HTTPException(status_code=500, detail=f"Thumbnail failed: {err[-500:]}")
     except RuntimeError as e:
         raise HTTPException(status_code=404, detail="Source media key not found") from e
@@ -236,7 +274,14 @@ async def packaging_publish(
     export_fps: str = Form("source"),
 ):
     """Publish the full package: 16:9 master + designed thumbnail + 3 vertical Shorts."""
-    _validate(bool(master_video), bool(master_r2_key), hook_words, accent, gradient, clip_length_sec)
+    _validate(
+        bool(master_video),
+        bool(master_r2_key),
+        hook_words,
+        accent,
+        gradient,
+        clip_length_sec,
+    )
     if frame not in ("none", "solid", "double", "film"):
         raise HTTPException(status_code=400, detail="Invalid frame")
     if shape not in ("none", "circle", "rect"):
@@ -257,7 +302,12 @@ async def packaging_publish(
 
         # Optional social export pass for the master (YouTube 2K upscale / loudness normalization)
         export_master = master
-        if upscale_2k or loudnorm or export_resolution != "source" or export_fps != "source":
+        if (
+            upscale_2k
+            or loudnorm
+            or export_resolution != "source"
+            or export_fps != "source"
+        ):
             export_master = str(work_dir / "youtube_master_export.mp4")
             reexport_master_video(
                 master,
@@ -272,18 +322,29 @@ async def packaging_publish(
         # 1) Designed thumbnail
         thumb = str(work_dir / "youtube_thumbnail.jpg")
         generate_viral_thumbnail(
-            export_master, thumb, hook_words=hook_words, font_path=font_path,
-            accent=accent, gradient=gradient, border=border, text_style=style,
-            frame=frame, shape=shape,
+            export_master,
+            thumb,
+            hook_words=hook_words,
+            font_path=font_path,
+            accent=accent,
+            gradient=gradient,
+            border=border,
+            text_style=style,
+            frame=frame,
+            shape=shape,
         )
 
         # 2) Three hook-driven vertical Shorts
         master_duration = max(0.0, float(get_duration(export_master) or 0.0))
         if master_duration <= 0:
-            raise HTTPException(status_code=400, detail="Master video has no readable duration")
+            raise HTTPException(
+                status_code=400, detail="Master video has no readable duration"
+            )
         requested_starts = _parse_csv_float(start_times, DEFAULT_STARTS)
         phase_names = _parse_csv_str(phases, DEFAULT_PHASES)
-        clip_length_sec = int(max(MIN_CLIP_LENGTH_SEC, min(MAX_CLIP_LENGTH_SEC, clip_length_sec)))
+        clip_length_sec = int(
+            max(MIN_CLIP_LENGTH_SEC, min(MAX_CLIP_LENGTH_SEC, clip_length_sec))
+        )
         clip_length_sec = max(1, min(clip_length_sec, int(master_duration)))
         if master_duration < 3 * clip_length_sec:
             # Short master: spread the hooks across the timeline instead of
@@ -291,13 +352,17 @@ async def packaging_publish(
             starts = [round(master_duration * i / 3.0, 3) for i in range(3)]
         else:
             max_start = max(0.0, master_duration - float(clip_length_sec))
-            starts = [round(max(0.0, min(float(s), max_start)), 3) for s in requested_starts[:3]]
+            starts = [
+                round(max(0.0, min(float(s), max_start)), 3)
+                for s in requested_starts[:3]
+            ]
             while len(starts) < 3:
                 starts.append(round(max_start, 3))
 
         shorts_dir = work_dir / "shorts"
         short_paths = export_three_vertical_shorts(
-            export_master, str(shorts_dir),
+            export_master,
+            str(shorts_dir),
             clip_length_sec=clip_length_sec,
             start_times=starts,
             title=shorts_title,
@@ -314,27 +379,37 @@ async def packaging_publish(
         date_str, time_str = get_eat_parts()
         master_dims = _probe_video_dims(export_master)
         master_label = _master_label(master_dims)
-        master_key = build_video_r2_key(master_label, language, topic, "mp4", date_str, time_str)
+        master_key = build_video_r2_key(
+            master_label, language, topic, "mp4", date_str, time_str
+        )
         master_url = upload_output(export_master, master_key)
         uploaded_keys.append(master_key)
 
-        thumb_key = build_video_r2_key("Thumb_1280x720", language, topic, "jpg", date_str, time_str)
+        thumb_key = build_video_r2_key(
+            "Thumb_1280x720", language, topic, "jpg", date_str, time_str
+        )
         thumb_url = upload_output(thumb, thumb_key)
         uploaded_keys.append(thumb_key)
 
         uploaded_shorts = []
-        for i, (path, start) in enumerate(zip(short_paths, starts[:len(short_paths)]), start=1):
-            key = build_video_r2_key(f"Video_Short9x16_P{i}", language, topic, "mp4", date_str, time_str)
+        for i, (path, start) in enumerate(
+            zip(short_paths, starts[: len(short_paths)]), start=1
+        ):
+            key = build_video_r2_key(
+                f"Video_Short9x16_P{i}", language, topic, "mp4", date_str, time_str
+            )
             url = upload_output(path, key)
             uploaded_keys.append(key)
-            uploaded_shorts.append({
-                "part": i,
-                "r2_key": key,
-                "url": url,
-                "start_sec": start,
-                "length_sec": clip_length_sec,
-                "aspect_ratio": "9:16",
-            })
+            uploaded_shorts.append(
+                {
+                    "part": i,
+                    "r2_key": key,
+                    "url": url,
+                    "start_sec": start,
+                    "length_sec": clip_length_sec,
+                    "aspect_ratio": "9:16",
+                }
+            )
 
         master_w, master_h = master_dims if master_dims else (None, None)
         published = True
@@ -347,8 +422,10 @@ async def packaging_publish(
                 "height": master_h,
             },
             "thumbnail": {
-                "r2_key": thumb_key, "url": thumb_url,
-                "width": 1280, "height": 720,
+                "r2_key": thumb_key,
+                "url": thumb_url,
+                "width": 1280,
+                "height": 720,
                 "hook_words": hook_words.upper().split()[:3],
             },
             "shorts": uploaded_shorts,
@@ -369,7 +446,11 @@ async def packaging_publish(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except subprocess.CalledProcessError as e:
-        err = (e.stderr or b"").decode("utf-8", errors="ignore") if isinstance(e.stderr, (bytes, bytearray)) else str(e)
+        err = (
+            (e.stderr or b"").decode("utf-8", errors="ignore")
+            if isinstance(e.stderr, (bytes, bytearray))
+            else str(e)
+        )
         raise HTTPException(status_code=500, detail=f"Packaging failed: {err[-500:]}")
     except RuntimeError as e:
         raise HTTPException(status_code=404, detail="Source media key not found") from e

@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextvars
 import subprocess
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -55,7 +56,7 @@ def report_progress(stage: str, pct: float) -> None:
     ctx = _job_context.get()
     if ctx is None:
         return
-    now = __import__("time").perf_counter()
+    now = time.perf_counter()
     kind = ctx.kind
     if ctx.last_report is not None:
         record(
@@ -78,7 +79,9 @@ def run_ffmpeg(
             cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=check
         )
     check_cancelled()
-    proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = subprocess.Popen(
+        cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
     try:
         while True:
             try:
@@ -103,5 +106,7 @@ def run_ffmpeg(
                 pass
         raise
     if check and proc.returncode != 0:
-        raise subprocess.CalledProcessError(proc.returncode, cmd, output=out, stderr=err)
+        raise subprocess.CalledProcessError(
+            proc.returncode, cmd, output=out, stderr=err
+        )
     return subprocess.CompletedProcess(cmd, proc.returncode, out, err)

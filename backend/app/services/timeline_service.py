@@ -123,11 +123,13 @@ def segments_from_forced_alignment_words(words: Iterable[Any]) -> list[dict[str,
         text = _field(w, "text", "word", "token")
         start = _field(w, "start", "start_time", "start_time_seconds")
         end = _field(w, "end", "end_time", "end_time_seconds")
-        normalized.append({
-            "text": str(text or ""),
-            "start": float(start or 0.0),
-            "end": float(end or 0.0),
-        })
+        normalized.append(
+            {
+                "text": str(text or ""),
+                "start": float(start or 0.0),
+                "end": float(end or 0.0),
+            }
+        )
     return group_words_into_segments(normalized)
 
 
@@ -140,7 +142,11 @@ def word_items_from_elevenlabs_response(response: Any) -> list[Any]:
 def _char_alignment_to_words(alignment: Any) -> list[dict[str, Any]]:
     if alignment is None:
         return []
-    chars = getattr(alignment, "characters", None) if not isinstance(alignment, dict) else alignment.get("characters")
+    chars = (
+        getattr(alignment, "characters", None)
+        if not isinstance(alignment, dict)
+        else alignment.get("characters")
+    )
     starts = (
         getattr(alignment, "character_start_times_seconds", None)
         if not isinstance(alignment, dict)
@@ -164,7 +170,9 @@ def _char_alignment_to_words(alignment: Any) -> list[dict[str, Any]]:
         if cur_chars and cur_start is not None and cur_end is not None:
             text = "".join(cur_chars).strip()
             if text:
-                words.append({"text": text, "start": float(cur_start), "end": float(cur_end)})
+                words.append(
+                    {"text": text, "start": float(cur_start), "end": float(cur_end)}
+                )
         cur_chars = []
         cur_start = None
         cur_end = None
@@ -189,25 +197,39 @@ def segments_from_character_alignment(alignment: Any) -> list[dict[str, Any]]:
     return group_words_into_segments(_char_alignment_to_words(alignment))
 
 
-def estimate_timeline(text: str, duration_seconds: float | None) -> list[dict[str, Any]]:
+def estimate_timeline(
+    text: str, duration_seconds: float | None
+) -> list[dict[str, Any]]:
     if not text or not duration_seconds or duration_seconds <= 0:
         return []
     # Heuristic fallback from script + known duration (no intro delay for TTS audio files).
     words = time_words(text, float(duration_seconds), intro_delay_sec=0.0)
-    normalized = [{"text": w["word"], "start": w["start"], "end": w["end"]} for w in words]
+    normalized = [
+        {"text": w["word"], "start": w["start"], "end": w["end"]} for w in words
+    ]
     return group_words_into_segments(normalized)
 
 
-def extract_timeline_from_elevenlabs_timestamps_response(response: Any) -> list[dict[str, Any]]:
+def extract_timeline_from_elevenlabs_timestamps_response(
+    response: Any,
+) -> list[dict[str, Any]]:
     """Prefer normalized alignment, then alignment, for phrase segments."""
-    alignment = getattr(response, "normalized_alignment", None) or getattr(response, "alignment", None)
+    alignment = getattr(response, "normalized_alignment", None) or getattr(
+        response, "alignment", None
+    )
     if alignment is None and isinstance(response, dict):
         alignment = response.get("normalized_alignment") or response.get("alignment")
     return segments_from_character_alignment(alignment)
 
 
-def extract_audio_bytes_from_elevenlabs_timestamps_response(response: Any) -> bytes | None:
-    audio_b64 = getattr(response, "audio_base_64", None) if not isinstance(response, dict) else response.get("audio_base_64")
+def extract_audio_bytes_from_elevenlabs_timestamps_response(
+    response: Any,
+) -> bytes | None:
+    audio_b64 = (
+        getattr(response, "audio_base_64", None)
+        if not isinstance(response, dict)
+        else response.get("audio_base_64")
+    )
     if not audio_b64:
         return None
     import base64

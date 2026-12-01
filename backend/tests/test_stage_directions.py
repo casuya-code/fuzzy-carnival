@@ -80,11 +80,16 @@ def test_tone_hints_nudge_pace_neutrally():
 
 
 def test_tone_words_map_to_engine_emotions():
-    assert suggested_emotion(parse_stage_directions("[whispering] Hello.").tone) == "calm"
+    assert (
+        suggested_emotion(parse_stage_directions("[whispering] Hello.").tone) == "calm"
+    )
     # <fast> is a pace tag, not an emotion tag.
     assert suggested_emotion(parse_stage_directions("<fast>Go.</fast>").tone) is None
     assert suggested_emotion(parse_stage_directions("[angry] Stop.").tone) == "angry"
-    assert suggested_emotion(parse_stage_directions("[serious tone] Listen.").tone) == "contemplative"
+    assert (
+        suggested_emotion(parse_stage_directions("[serious tone] Listen.").tone)
+        == "contemplative"
+    )
     assert suggested_emotion("[relaxed, neutral] Hello.") is None
 
 
@@ -122,12 +127,16 @@ def test_fish_style_scoped_tags_are_performed_not_spoken():
 
 
 def test_fish_style_parenthesised_tokens():
-    script = parse_stage_directions("Hello. (break) Next part. (long-break) Final part.")
+    script = parse_stage_directions(
+        "Hello. (break) Next part. (long-break) Final part."
+    )
     assert script.segments == ("Hello.", "Next part.", "Final part.")
     assert script.gaps_ms == (DEFAULT_PAUSE_MS, LONG_PAUSE_MS)
     assert "break" not in script.spoken
 
-    effects = parse_stage_directions("(laughing) Good morning. (whispering) It is a secret.")
+    effects = parse_stage_directions(
+        "(laughing) Good morning. (whispering) It is a secret."
+    )
     assert effects.spoken == "Good morning. It is a secret."
     assert "laughing" not in effects.spoken
 
@@ -148,8 +157,18 @@ def test_run_synthesis_sends_segments_and_explicit_pause_gaps(monkeypatch, tmp_p
     monkeypatch.setattr(synth, "_ffmpeg_available", lambda: True)
     routed: list[str] = []
 
-    def fake_single(engine, engine_name, text, language, ref_path, out, job_id,
-                    speaking_rate=None, cancel_event=None, emotion=None):
+    def fake_single(
+        engine,
+        engine_name,
+        text,
+        language,
+        ref_path,
+        out,
+        job_id,
+        speaking_rate=None,
+        cancel_event=None,
+        emotion=None,
+    ):
         routed.append(text)
         Path(out).write_bytes(b"fake audio")
         return out
@@ -167,8 +186,15 @@ def test_run_synthesis_sends_segments_and_explicit_pause_gaps(monkeypatch, tmp_p
 
     raw_out = str(tmp_path / "out.wav")
     result = synth._run_synthesis(
-        object(), "azure", "One. Two.", "en", None, raw_out, "job-1",
-        segments=("One.", "Two."), gaps_ms=(900,),
+        object(),
+        "azure",
+        "One. Two.",
+        "en",
+        None,
+        raw_out,
+        "job-1",
+        segments=("One.", "Two."),
+        gaps_ms=(900,),
     )
 
     assert routed == ["One.", "Two."]

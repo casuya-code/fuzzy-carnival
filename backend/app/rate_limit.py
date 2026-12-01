@@ -18,7 +18,9 @@ from fastapi import HTTPException, Request
 
 from app.config import _env_bool, _env_int
 
-RATE_LIMIT_PER_MINUTE = _env_int("RATE_LIMIT_PER_MINUTE", 120, min_value=1, max_value=100_000)
+RATE_LIMIT_PER_MINUTE = _env_int(
+    "RATE_LIMIT_PER_MINUTE", 120, min_value=1, max_value=100_000
+)
 RATE_LIMIT_BURST = _env_int("RATE_LIMIT_BURST", 30, min_value=1, max_value=100_000)
 REDIS_URL = os.getenv("REDIS_URL", "").strip()
 # C1: only a trusted reverse proxy may supply the client IP.
@@ -141,7 +143,9 @@ def rate_limit(request: Request) -> None:
             raise
         except Exception:
             _redis_fail_until = time.monotonic() + _REDIS_RETRY_COOLDOWN_SEC
-            raise HTTPException(status_code=503, detail="Rate limiter temporarily unavailable")
+            raise HTTPException(
+                status_code=503, detail="Rate limiter temporarily unavailable"
+            )
         return
 
     _rate_limit_memory(key)

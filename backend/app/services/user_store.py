@@ -69,9 +69,15 @@ def init_db() -> None:
             """
         )
         _ensure_column(conn, "users", "role", "role TEXT NOT NULL DEFAULT 'user'")
-        _ensure_column(conn, "users", "token_version", "token_version INTEGER NOT NULL DEFAULT 0")
-        _ensure_column(conn, "users", "failed_logins", "failed_logins INTEGER NOT NULL DEFAULT 0")
-        _ensure_column(conn, "users", "locked_until", "locked_until INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(
+            conn, "users", "token_version", "token_version INTEGER NOT NULL DEFAULT 0"
+        )
+        _ensure_column(
+            conn, "users", "failed_logins", "failed_logins INTEGER NOT NULL DEFAULT 0"
+        )
+        _ensure_column(
+            conn, "users", "locked_until", "locked_until INTEGER NOT NULL DEFAULT 0"
+        )
         _ensure_column(conn, "users", "name", "name TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "users", "phone", "phone TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "users", "avatar", "avatar TEXT NOT NULL DEFAULT ''")
@@ -88,7 +94,9 @@ def init_db() -> None:
             )
             """
         )
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id)")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id)"
+        )
         conn.commit()
     _init_done = True
 
@@ -101,7 +109,9 @@ def _ensure_db() -> None:
 
 def _hash_password(password: str, salt: str | None = None) -> str:
     salt = salt or secrets.token_hex(16)
-    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000)
+    dk = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000
+    )
     return f"pbkdf2_sha256${salt}${dk.hex()}"
 
 
@@ -177,7 +187,9 @@ def authenticate_user(email: str, password: str) -> dict[str, Any] | None:
         # H6: an expired lockout must not carry its counter into the next attempt.
         locked_until = int(row["locked_until"] or 0)
         if locked_until and locked_until <= now:
-            conn.execute("UPDATE users SET failed_logins=0, locked_until=0 WHERE id=?", (uid,))
+            conn.execute(
+                "UPDATE users SET failed_logins=0, locked_until=0 WHERE id=?", (uid,)
+            )
             conn.commit()
             row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
 
@@ -199,7 +211,9 @@ def authenticate_user(email: str, password: str) -> dict[str, Any] | None:
             )
             conn.commit()
             return None
-        conn.execute("UPDATE users SET failed_logins=0, locked_until=0 WHERE id=?", (uid,))
+        conn.execute(
+            "UPDATE users SET failed_logins=0, locked_until=0 WHERE id=?", (uid,)
+        )
         conn.commit()
         row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
     return _public_user(row)
@@ -218,7 +232,9 @@ def create_access_token(user: dict[str, Any]) -> str:
     init_db()
     now = int(time.time())
     with _connect() as conn:
-        row = conn.execute("SELECT token_version, role FROM users WHERE id = ?", (int(user["id"]),)).fetchone()
+        row = conn.execute(
+            "SELECT token_version, role FROM users WHERE id = ?", (int(user["id"]),)
+        ).fetchone()
     tv = int(row["token_version"]) if row else 0
     role = str(row["role"]) if row else str(user.get("role", "user"))
     payload = {
@@ -230,15 +246,21 @@ def create_access_token(user: dict[str, Any]) -> str:
         "exp": now + AUTH_TOKEN_TTL_HOURS * 3600,
         "jti": secrets.token_hex(8),
     }
-    body = _b64url_encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
-    sig = hmac.new(AUTH_SECRET.encode("utf-8"), body.encode("utf-8"), hashlib.sha256).digest()
+    body = _b64url_encode(
+        json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    )
+    sig = hmac.new(
+        AUTH_SECRET.encode("utf-8"), body.encode("utf-8"), hashlib.sha256
+    ).digest()
     return f"{body}.{_b64url_encode(sig)}"
 
 
 def verify_access_token(token: str) -> dict[str, Any] | None:
     try:
         body, sig = token.split(".", 1)
-        expected = hmac.new(AUTH_SECRET.encode("utf-8"), body.encode("utf-8"), hashlib.sha256).digest()
+        expected = hmac.new(
+            AUTH_SECRET.encode("utf-8"), body.encode("utf-8"), hashlib.sha256
+        ).digest()
         if not hmac.compare_digest(_b64url_encode(expected), sig):
             return None
         payload = json.loads(_b64url_decode(body).decode("utf-8"))
@@ -266,7 +288,10 @@ def verify_access_token(token: str) -> dict[str, Any] | None:
 def bump_token_version(user_id: int) -> None:
     init_db()
     with _connect() as conn:
-        conn.execute("UPDATE users SET token_version = token_version + 1 WHERE id = ?", (int(user_id),))
+        conn.execute(
+            "UPDATE users SET token_version = token_version + 1 WHERE id = ?",
+            (int(user_id),),
+        )
         conn.commit()
 
 
@@ -274,7 +299,9 @@ def create_password_reset(email: str) -> dict[str, Any] | None:
     init_db()
     email_n = email.strip().lower()
     with _connect() as conn:
-        row = conn.execute("SELECT id, email FROM users WHERE email = ?", (email_n,)).fetchone()
+        row = conn.execute(
+            "SELECT id, email FROM users WHERE email = ?", (email_n,)
+        ).fetchone()
         if not row:
             return None
         token = secrets.token_urlsafe(32)
@@ -290,7 +317,11 @@ def create_password_reset(email: str) -> dict[str, Any] | None:
             (int(row["id"]), token_hash, now + RESET_TOKEN_TTL_SEC, now),
         )
         conn.commit()
-    return {"email": str(row["email"]), "reset_token": token, "expires_in_sec": RESET_TOKEN_TTL_SEC}
+    return {
+        "email": str(row["email"]),
+        "reset_token": token,
+        "expires_in_sec": RESET_TOKEN_TTL_SEC,
+    }
 
 
 def reset_password(token: str, new_password: str) -> bool:
@@ -335,7 +366,9 @@ def count_users() -> int:
 def get_user(user_id: int) -> dict[str, Any] | None:
     init_db()
     with _connect() as conn:
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM users WHERE id = ?", (int(user_id),)
+        ).fetchone()
     return _public_user(row) if row else None
 
 
@@ -391,11 +424,15 @@ def update_profile(
         values.append(int(user_id))
         conn.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values)
         conn.commit()
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+        row = conn.execute(
+            "SELECT * FROM users WHERE id = ?", (int(user_id),)
+        ).fetchone()
     return _public_user(row)
 
 
-def change_password(user_id: int, current_password: str, new_password: str) -> dict[str, Any]:
+def change_password(
+    user_id: int, current_password: str, new_password: str
+) -> dict[str, Any]:
     init_db()
     if len(new_password) < 8:
         raise ValueError("Password must be at least 8 characters")
@@ -403,7 +440,9 @@ def change_password(user_id: int, current_password: str, new_password: str) -> d
     if current_password == new_password:
         raise ValueError("New password must be different from the current password")
     with _connect() as conn:
-        row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (int(user_id),)).fetchone()
+        row = conn.execute(
+            "SELECT password_hash FROM users WHERE id = ?", (int(user_id),)
+        ).fetchone()
         if not row or not verify_password(current_password, row["password_hash"]):
             raise ValueError("Current password is incorrect")
         conn.execute(
@@ -411,5 +450,7 @@ def change_password(user_id: int, current_password: str, new_password: str) -> d
             (_hash_password(new_password), int(user_id)),
         )
         conn.commit()
-        updated = conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+        updated = conn.execute(
+            "SELECT * FROM users WHERE id = ?", (int(user_id),)
+        ).fetchone()
     return _public_user(updated)
