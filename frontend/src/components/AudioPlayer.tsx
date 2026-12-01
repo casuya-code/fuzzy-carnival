@@ -142,7 +142,7 @@ export default function AudioPlayer({ result, history = [], onSelect, lastReq, o
 
         <div className="rounded-lg border bg-gray-50/60 p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
           <div>
-            <div className="text-xs uppercase tracking-wide text-gray-500">Voice used</div>
+            <div className="text-xs uppercase tracking-wide text-gray-500">Voice <InfoTip text="The engine that generated this audio." label="Voice used" /></div>
             <div className="mt-0.5 font-medium text-gray-900">{friendlyEngine}</div>
           </div>
           <div>
@@ -150,14 +150,14 @@ export default function AudioPlayer({ result, history = [], onSelect, lastReq, o
             <div className="mt-0.5 font-medium text-gray-900">{result.duration_seconds ? `${result.duration_seconds.toFixed(1)} seconds` : "Not available"}</div>
           </div>
           <div>
-            <div className="text-xs uppercase tracking-wide text-gray-500">Playback speed</div>
-            <div className="mt-1 inline-flex overflow-hidden rounded-lg border bg-white">
+            <div className="text-xs uppercase tracking-wide text-gray-500">Speed <InfoTip text="Adjust playback speed without changing pitch." label="Playback speed" /></div>
+            <div className="mt-1 grid grid-cols-4 gap-1.5">
               {SPEEDS.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setRate(s)}
-                  className={`px-3 py-1 text-sm transition ${speed === s ? "bg-gray-800 text-white" : "text-gray-700 hover:bg-gray-50"}`}
+                  className={`w-full rounded-md border px-2.5 py-1 text-sm transition ${speed === s ? "bg-gray-800 text-white border-gray-800" : "bg-white text-gray-700 hover:bg-gray-50"}`}
                 >
                   {s}x
                 </button>
@@ -179,28 +179,28 @@ export default function AudioPlayer({ result, history = [], onSelect, lastReq, o
 
         <div className="rounded-lg border bg-gray-50/40 p-3 sm:p-4 space-y-3">
           <div>
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">Customize audio <InfoTip text="Adjust speed and volume, then create a new MP3 file to download." label="Customize audio" /></div>
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">Customize <InfoTip text="Adjust speed and volume, then create a new MP3 file to download." label="Customize audio" /></div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
-              <div className="text-sm font-medium text-gray-700">Speed</div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="text-sm font-medium text-gray-700">Speed <InfoTip text="Adjust playback speed for the exported MP3." label="Export speed" /></div>
+              <div className="grid grid-cols-3 gap-1.5">
                 {[0.75, 0.9, 1, 1.1, 1.25, 1.5].map((s) => (
                   <button
                     key={s}
                     type="button"
                     onClick={() => setExportSpeed(s)}
-                    className={`rounded-md border px-2.5 py-1 text-sm transition ${exportSpeed === s ? "bg-gray-800 text-white border-gray-800" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+                    className={`w-full rounded-md border px-2.5 py-1 text-sm transition ${exportSpeed === s ? "bg-gray-800 text-white border-gray-800" : "bg-white text-gray-700 hover:bg-gray-50"}`}
                   >
-                    {s === 1 ? "Normal (1x)" : `${s}x`}
+                    {s === 1 ? "Normal" : `${s}x`}
                   </button>
                 ))}
               </div>
             </div>
             <div className="space-y-2">
-              <div className="text-sm font-medium text-gray-700">Volume</div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="text-sm font-medium text-gray-700">Volume <InfoTip text="Adjust output volume for the exported MP3." label="Export volume" /></div>
+              <div className="grid grid-cols-4 gap-1.5">
                 {[
                   { v: 0.7, l: "Quieter" },
                   { v: 1, l: "Normal" },
@@ -211,7 +211,7 @@ export default function AudioPlayer({ result, history = [], onSelect, lastReq, o
                     key={g.l}
                     type="button"
                     onClick={() => setExportVolume(g.v)}
-                    className={`rounded-md border px-2.5 py-1 text-sm transition ${Math.abs(exportVolume - g.v) < 0.01 ? "bg-gray-800 text-white border-gray-800" : "bg-white text-gray-700 hover:bg-gray-50"}`}
+                    className={`w-full rounded-md border px-2.5 py-1 text-sm transition ${Math.abs(exportVolume - g.v) < 0.01 ? "bg-gray-800 text-white border-gray-800" : "bg-white text-gray-700 hover:bg-gray-50"}`}
                   >
                     {g.l}
                   </button>
@@ -227,9 +227,9 @@ export default function AudioPlayer({ result, history = [], onSelect, lastReq, o
               disabled={rendering}
               className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >
-              {rendering ? "Preparing…" : "Prepare MP3"} <InfoTip text="Applies your speed and volume choices." label="Prepare MP3" focusable={false} />
+              {rendering ? "Preparing…" : "Prepare"} <InfoTip text="Applies your speed and volume choices." label="Prepare MP3" focusable={false} />
             </button>
-            <span className="text-xs text-gray-500">Speed {exportSpeed}x · Volume {exportVolume === 1 ? "normal" : exportVolume < 1 ? "quieter" : "louder"}</span>
+            <span className="text-xs text-gray-500">Speed {exportSpeed}x · Vol {exportVolume === 1 ? "normal" : exportVolume < 1 ? "quieter" : "louder"}</span>
           </div>
 
           {renderError && <p className="text-sm text-red-600">{renderError}</p>}
