@@ -146,7 +146,7 @@ export default function HistoryPage() {
         {items.length > 0 && (
           <button
             onClick={handleClear}
-            className="rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            className="w-full sm:w-auto rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
           >
             Clear list
           </button>
@@ -173,18 +173,19 @@ export default function HistoryPage() {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {list.map((item) => (
-                <div key={item.id} className="rounded-lg border bg-white p-4 shadow-sm">
+                <div key={item.id} className="rounded-lg border bg-white p-3 sm:p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-gray-800">{item.title}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium text-gray-800" title={item.title}>{item.title}</div>
                       <div className="mt-0.5 text-[11px] text-gray-400">
                         {new Date(item.created_at).toLocaleString()}
                       </div>
                     </div>
                     <button
                       onClick={() => handleRemove(item.url)}
-                      className="shrink-0 text-xs text-gray-400 hover:text-red-600"
+                      className="shrink-0 rounded-md p-1 text-xs text-gray-400 hover:bg-red-50 hover:text-red-600"
                       title="Remove"
+                      aria-label="Remove file"
                     >
                       ✕
                     </button>
@@ -197,7 +198,7 @@ export default function HistoryPage() {
                       width={320}
                       height={180}
                       unoptimized
-                      className="mt-3 h-32 w-full rounded object-cover"
+                      className="mt-3 aspect-video w-full rounded object-cover"
                     />
                   ) : item.kind === "package" && item.meta?.short_urls ? (
                     <div className="mt-3 space-y-1 text-[11px]">
@@ -233,7 +234,7 @@ export default function HistoryPage() {
                   ) : (
                     <video
                       src={item.url}
-                      className="mt-3 h-32 w-full rounded bg-black object-contain"
+                      className="mt-3 aspect-video w-full rounded bg-black object-contain"
                       controls
                       preload="none"
                       playsInline

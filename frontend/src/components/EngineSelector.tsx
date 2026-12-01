@@ -102,7 +102,7 @@ export default function EngineSelector({ engine, onChange, language, availableEn
         </span>
       </div>
 
-      <div className="flex flex-nowrap gap-2 overflow-x-auto">
+      <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 -mx-1 px-1 sm:mx-0 sm:px-0">
         {filtered.length === 0 ? (
           <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
             No voice engines are available for this language in the current deployment. Check backend configuration.
@@ -115,7 +115,7 @@ export default function EngineSelector({ engine, onChange, language, availableEn
               key={e.id}
               type="button"
               onClick={() => onChange(e.id)}
-              className={`flex-1 min-w-0 text-left rounded-lg border p-3 sm:p-4 transition ${
+              className={`min-w-[220px] flex-1 sm:min-w-0 text-left rounded-lg border p-3 sm:p-4 transition ${
                 selected
                   ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-200"
                   : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50"

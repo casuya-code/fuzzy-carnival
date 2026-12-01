@@ -334,14 +334,14 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
           <button
             onClick={start}
             disabled={uploading}
-            className="flex-1 rounded-lg bg-red-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+            className="flex-1 rounded-lg bg-red-600 px-2 sm:px-3 py-2.5 text-xs sm:text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
           >
-            {uploading ? "Uploading..." : done ? "Record again" : "Start recording"}
+            {uploading ? "Uploading..." : done ? "Again" : "Start"}
           </button>
         ) : mode === "record" && recording ? (
           <button
             onClick={stop}
-            className="flex-1 rounded-lg bg-gray-800 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900"
+            className="flex-1 rounded-lg bg-gray-800 px-2 sm:px-3 py-2.5 text-xs sm:text-sm font-medium text-white transition hover:bg-gray-900"
           >
             Stop ({seconds}s)
           </button>
