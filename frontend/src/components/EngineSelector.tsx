@@ -25,52 +25,52 @@ const ENGINES: EngineMeta[] = [
   // English
   {
     id: "kyutai",
-    desc: "Your cloned voice · English",
-    tip: "Copies your voice sample to read English text.",
-    bestFor: "English voiceovers",
+    desc: "Cloned · English",
+    tip: "Copies your voice sample to read English text. Best for: English voiceovers. Uses your sample. Runs on server.",
+    bestFor: "EN voiceovers",
     usesSample: true,
     tier: "server",
   },
   {
     id: "afrispeech",
-    desc: "Your cloned voice · African English",
-    tip: "Copies your voice sample with an East African English style.",
-    bestFor: "African-accented English",
+    desc: "Cloned · African English",
+    tip: "Copies your voice sample with an East African English style. Best for: African-accented English. Uses your sample. Runs on server.",
+    bestFor: "African EN",
     usesSample: true,
     tier: "server",
   },
   // Swahili
   {
     id: "azure",
-    desc: "Clear Swahili · preset voice",
-    tip: "High-quality Swahili narration with a preset voice. Falls back to the basic Swahili voice if online quota is used.",
-    bestFor: "Stories & narration",
+    desc: "Swahili · preset",
+    tip: "High-quality Swahili narration with a preset voice. Falls back to basic Swahili if online quota is used. Best for: Stories & narration. Preset voice. Online.",
+    bestFor: "SW narration",
     usesSample: false,
     tier: "online",
     badge: "Best for SW",
   },
   {
     id: "msingi",
-    desc: "Your cloned voice · Swahili",
-    tip: "Tries to copy your voice sample for Swahili. Runs on the server.",
-    bestFor: "Custom Swahili voice",
+    desc: "Cloned · Swahili",
+    tip: "Tries to copy your voice sample for Swahili. Runs on the server. Best for: Custom Swahili voice. Uses your sample. Server.",
+    bestFor: "SW voice",
     usesSample: true,
     tier: "server",
   },
   {
     id: "mms",
-    desc: "Basic Swahili · preset voice",
-    tip: "Simple, reliable Swahili voice. Good fallback when the online voice is busy or out of quota.",
-    bestFor: "Drafts & backup",
+    desc: "Basic Swahili · preset",
+    tip: "Simple, reliable Swahili voice. Good fallback when online voice is busy or out of quota. Best for: Drafts & backup. Preset voice. Server.",
+    bestFor: "SW drafts",
     usesSample: false,
     tier: "server",
   },
   // Multilingual cloud
   {
     id: "elevenlabs",
-    desc: "Expressive · EN or SW",
-    tip: "Expressive voice for English or Swahili. Uses your voice sample for cloning when enabled, otherwise a preset voice.",
-    bestFor: "Characters & hooks",
+    desc: "Expressive · EN/SW",
+    tip: "Expressive voice for English or Swahili. Uses your voice sample for cloning when enabled, otherwise a preset voice. Best for: Characters & hooks. Uses your sample. Online.",
+    bestFor: "Characters",
     usesSample: true,
     tier: "online",
   },
@@ -137,9 +137,9 @@ export default function EngineSelector({ engine, onChange, language, availableEn
                   </div>
                   <p className="mt-1 text-sm text-gray-600">{e.desc}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-gray-700">For: {e.bestFor}</span>
+                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-gray-700">{e.bestFor}</span>
                     <span className={`rounded-md px-2 py-0.5 ${e.usesSample ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-700"}`}>
-                      {e.usesSample ? "Your sample" : "Preset"}
+                      {e.usesSample ? "Sample" : "Preset"}
                     </span>
                     <span className={`rounded-md px-2 py-0.5 ${e.tier === "online" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
                       {e.tier === "online" ? "Online" : "Server"}
