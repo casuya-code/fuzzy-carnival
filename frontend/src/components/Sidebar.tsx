@@ -60,7 +60,7 @@ export default function Sidebar() {
   return (
     <>
       {/* Mobile top bar */}
-      <div className="sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 py-3 backdrop-blur md:hidden">
+      <div className="sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 py-3 backdrop-blur min-[1367px]:hidden">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white text-sm font-bold shrink-0" aria-hidden="true">Y</div>
           <div className="min-w-0">
@@ -80,14 +80,14 @@ export default function Sidebar() {
       {/* Overlay for mobile */}
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/30 md:hidden"
+          className="fixed inset-0 z-30 bg-black/30 min-[1367px]:hidden"
           onClick={() => setOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`group/sidebar fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] transform border-r bg-white transition-transform md:sticky md:top-0 md:h-screen md:w-72 md:translate-x-0 ${
+        className={`group/sidebar fixed inset-y-0 left-0 z-40 w-72 max-w-[85vw] transform border-r bg-white transition-transform min-[1367px]:sticky min-[1367px]:top-0 min-[1367px]:h-screen min-[1367px]:w-72 min-[1367px]:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >

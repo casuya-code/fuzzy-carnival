@@ -430,7 +430,7 @@ function PhotosPageInner() {
         {photos.length === 0 ? (
           <p className="text-xs text-gray-400">No pictures yet. Add at least one to create a video.</p>
         ) : (
-          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ol className="grid gap-2 sm:grid-cols-2 min-[1367px]:grid-cols-3">
             {photos.map((photo, index) => (
               <li
                 key={photo.id}
@@ -521,7 +521,7 @@ function PhotosPageInner() {
 
       <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm">
         <h2 className="mb-3 border-b pb-2 text-base sm:text-lg font-semibold">② Video settings</h2>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 min-[1367px]:grid-cols-2">
           <div className="space-y-4">
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">

@@ -143,7 +143,7 @@ function ProfileForm() {
         </Link>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-5 min-[1367px]:grid-cols-[340px_minmax(0,1fr)]">
         <form onSubmit={saveProfile} className="h-fit space-y-5 rounded-2xl border bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3 border-b border-gray-100 pb-4">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-lg" aria-hidden="true">👤</span>

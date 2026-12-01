@@ -341,7 +341,7 @@ function ImproveQualityPageInner() {
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2" role="tabpanel" aria-label={`${tab} quality settings`}>
+      <div className="grid gap-6 min-[1367px]:grid-cols-2" role="tabpanel" aria-label={`${tab} quality settings`}>
         <section className="space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-semibold text-gray-900">1. Choose {tab === "image" ? "an image" : "a video"}</h2>
           <input

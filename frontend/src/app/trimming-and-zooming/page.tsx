@@ -866,7 +866,7 @@ function TrimmingAndZoomingPageInner() {
 
         </div>
 
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-center">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 min-[1367px]:grid-cols-7 gap-2 text-center">
 
           {[
 
@@ -910,7 +910,7 @@ function TrimmingAndZoomingPageInner() {
 
 
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 min-[1367px]:grid-cols-2">
 
         {/* Clips */}
 

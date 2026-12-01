@@ -635,7 +635,7 @@ function PublishPackagePageInner() {
 
 
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 min-[1367px]:grid-cols-2">
 
         {/* Left: master + thumbnail design */}
 
@@ -1194,7 +1194,7 @@ function PublishPackagePageInner() {
 
 
 
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 min-[1367px]:grid-cols-3">
 
               <div className="space-y-2">
 
@@ -1214,7 +1214,7 @@ function PublishPackagePageInner() {
 
               </div>
 
-              <div className="space-y-2 lg:col-span-2">
+              <div className="space-y-2 min-[1367px]:col-span-2">
 
                 <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Master film</div>
 

@@ -40,8 +40,8 @@ export default function ManualShell({
         </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-        <aside className="lg:sticky lg:top-4 self-start rounded-xl border bg-white p-4 shadow-sm">
+      <div className="grid gap-6 min-[1367px]:grid-cols-[240px_1fr]">
+        <aside className="min-[1367px]:sticky min-[1367px]:top-4 self-start rounded-xl border bg-white p-4 shadow-sm">
           <div className="text-sm font-semibold text-gray-900 mb-2">Jump to</div>
           <nav className="space-y-1">
             {filtered.length === 0 ? (

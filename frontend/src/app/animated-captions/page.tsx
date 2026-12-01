@@ -958,7 +958,7 @@ function AnimatedCaptionsPageInner() {
 
 
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-6 min-[1367px]:grid-cols-2">
 
         {/* Left: source + script */}
 

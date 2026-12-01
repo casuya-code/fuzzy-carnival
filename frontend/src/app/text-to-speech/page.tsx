@@ -308,8 +308,8 @@ export default function TextToSpeechPage() {
         </div>
       </header>
 
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="grid gap-6 xl:grid-cols-2 min-w-0">
+      <div className="grid gap-6 min-[1367px]:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-6 min-[1367px]:grid-cols-2 min-w-0">
           <div className="space-y-6 min-w-0">
             <VoiceRecorder
               onUploaded={handleVoice}
@@ -345,7 +345,7 @@ export default function TextToSpeechPage() {
           </div>
         </div>
 
-        <div className="min-w-0 2xl:sticky 2xl:top-4 self-start">
+        <div className="min-w-0 min-[1367px]:sticky min-[1367px]:top-4 self-start">
           <SpeechTimelineSidebar
             audioUrl={result?.audio_url}
             audioKey={result?.audio_r2_key}

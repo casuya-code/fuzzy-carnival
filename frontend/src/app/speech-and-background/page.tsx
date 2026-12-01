@@ -1132,7 +1132,7 @@ function SpeechAndBackgroundPageInner() {
 
 
 
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 min-[1367px]:grid-cols-6 gap-2 text-center">
 
           {[
 
@@ -1180,7 +1180,7 @@ function SpeechAndBackgroundPageInner() {
 
 
 
-        <form onSubmit={handleUpload} className="grid gap-3 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end rounded-lg border border-dashed bg-gray-50/50 p-3">
+        <form onSubmit={handleUpload} className="grid gap-3 min-[1367px]:grid-cols-[1fr_1fr_auto_auto] min-[1367px]:items-end rounded-lg border border-dashed bg-gray-50/50 p-3">
 
           <div className="space-y-1">
 
@@ -1250,7 +1250,7 @@ function SpeechAndBackgroundPageInner() {
 
           </div>
 
-          <div className="lg:pb-0.5">
+          <div className="min-[1367px]:pb-0.5">
 
             <button
 
@@ -1269,7 +1269,7 @@ function SpeechAndBackgroundPageInner() {
 
           </div>
 
-          <div className="text-[11px] text-gray-500 lg:col-span-4">
+          <div className="text-[11px] text-gray-500 min-[1367px]:col-span-4">
 
             {file ? <>Selected: <span className="font-mono">{file.name}</span> ({fmtSize(file.size)}) → <span className="font-mono">{kind === "music" ? "L3 music" : "L2 ambient"}</span></> : <>Choose a file and a layer. <InfoTip text="L2 = steady ambient; L3 = music that ducks under speech." label="Layer choice" /></>}
 
@@ -1339,7 +1339,7 @@ function SpeechAndBackgroundPageInner() {
 
 
 
-        <div className="grid gap-6 xl:grid-cols-3">
+        <div className="grid gap-6 min-[1367px]:grid-cols-3">
 
           <div className="space-y-3 min-w-0">
 
@@ -1549,7 +1549,7 @@ function SpeechAndBackgroundPageInner() {
 
 
 
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 min-[1367px]:grid-cols-3">
 
           <div className="rounded-lg border p-3 space-y-2">
 

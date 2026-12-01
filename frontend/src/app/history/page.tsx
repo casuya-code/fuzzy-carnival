@@ -171,7 +171,7 @@ export default function HistoryPage() {
               {KIND_LABEL[kind]}
               <span className="text-xs font-normal text-gray-400">({list.length})</span>
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 min-[1367px]:grid-cols-3">
               {list.map((item) => (
                 <div key={item.id} className="rounded-lg border bg-white p-3 sm:p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-2">
