@@ -208,7 +208,7 @@ export default function InstructionManualPage() {
           Social apps compress uploads. Use the <b>Quality Guide</b> page to pick the correct export size and upload checklist for Facebook, Instagram, or YouTube.
         </p>
         <ul className="space-y-1.5">
-          <Li><b>Video:</b> 1080p or 4K, 30fps, H.264 MP4, high bitrate, AAC audio.</Li>
+          <Li><b>Video:</b> 1080p or 4K target (upscaled), source/30fps, H.264 MP4, high bitrate, AAC audio.</Li>
           <Li><b>Reels / Shorts:</b> 1080×1920 vertical, uploaded over WiFi.</Li>
           <Li><b>Facebook:</b> Upload Videos in HD = ON.</Li>
           <Li><b>Instagram:</b> Upload at Highest Quality = ON; no extra edits inside the app.</Li>

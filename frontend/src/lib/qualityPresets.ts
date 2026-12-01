@@ -23,6 +23,7 @@ export interface QualityMode {
   crf: number;
   preset: string;
   maxRateMbps: number;
+  audioBitrate: string;
 }
 
 export const QUALITY_PRESETS: QualityPreset[] = [
@@ -149,22 +150,22 @@ export const QUALITY_PRESETS: QualityPreset[] = [
     fps: 30,
     bitrate: "16 Mbps target / 20 Mbps max",
     maxRateMbps: 20,
-    audioBitrate: "320 kbps",
-    note: "Best default for normal YouTube videos. Use 60fps only for fast motion.",
+    audioBitrate: "192 kbps (320 kbps in Best)",
+    note: "Best default for normal YouTube videos. Use 60fps only when the source has fast motion.",
   },
   {
     id: "youtube-4k",
     platform: "youtube",
     kind: "fourk",
-    label: "YouTube 4K",
+    label: "YouTube 4K target",
     ratio: "16:9",
     width: 3840,
     height: 2160,
     fps: 30,
     bitrate: "35–45 Mbps",
     maxRateMbps: 45,
-    audioBitrate: "320 kbps",
-    note: "Use only when the source footage is genuinely sharp enough for 4K.",
+    audioBitrate: "192 kbps (320 kbps in Best)",
+    note: "This app targets 4K by upscaling. Use only when the source already has real 4K-level detail.",
   },
   {
     id: "youtube-thumbnail",
@@ -190,6 +191,7 @@ export const QUALITY_MODES: QualityMode[] = [
     crf: 26,
     preset: "veryfast",
     maxRateMbps: 8,
+    audioBitrate: "128 kbps",
   },
   {
     id: "social",
@@ -198,6 +200,7 @@ export const QUALITY_MODES: QualityMode[] = [
     crf: 22,
     preset: "veryfast",
     maxRateMbps: 12,
+    audioBitrate: "160 kbps",
   },
   {
     id: "high",
@@ -206,6 +209,7 @@ export const QUALITY_MODES: QualityMode[] = [
     crf: 20,
     preset: "fast",
     maxRateMbps: 16,
+    audioBitrate: "192 kbps",
   },
   {
     id: "max",
@@ -214,6 +218,7 @@ export const QUALITY_MODES: QualityMode[] = [
     crf: 18,
     preset: "medium",
     maxRateMbps: 20,
+    audioBitrate: "320 kbps",
   },
 ];
 
@@ -259,11 +264,14 @@ export const PLATFORM_LABELS: Record<QualityPlatform, string> = {
   youtube: "YouTube",
 };
 
+export function effectiveBitrate(preset: QualityPreset, mode: QualityMode): string {
+  if (preset.kind === "photo" || preset.maxRateMbps <= 0) return preset.bitrate;
+  const applied = Math.min(preset.maxRateMbps, mode.maxRateMbps);
+  return `${applied} Mbps max (${mode.label} mode; preset range ${preset.bitrate})`;
+}
+
 export function presetSummary(preset: QualityPreset, mode: QualityMode): string {
   const resolution = `${preset.width}×${preset.height}`;
   const fps = preset.fps === 60 ? "60fps" : "30fps";
-  const bitrate = mode.maxRateMbps > preset.maxRateMbps
-    ? `${preset.bitrate} (quality mode may raise this)`
-    : preset.bitrate;
-  return `${PLATFORM_LABELS[preset.platform]} · ${preset.label}: ${resolution} (${preset.ratio}), ${fps}, H.264 MP4, ${bitrate}, AAC ${preset.audioBitrate}, quality ${mode.label}. Upload checklist: ${UPLOAD_CHECKLISTS[preset.platform].join(" ")}`;
+  return `${PLATFORM_LABELS[preset.platform]} · ${preset.label}: ${resolution} (${preset.ratio}), ${fps}, H.264 MP4, ${effectiveBitrate(preset, mode)}, AAC ${mode.audioBitrate}, quality ${mode.label}. Upload checklist: ${UPLOAD_CHECKLISTS[preset.platform].join(" ")}`;
 }

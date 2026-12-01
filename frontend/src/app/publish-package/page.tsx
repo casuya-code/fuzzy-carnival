@@ -1161,7 +1161,7 @@ function PublishPackagePageInner() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-gray-600">Frame rate <InfoTip text="60fps is only useful when the source has fast motion." label="Frame rate" focusable={false} /></span>
+                  <span className="mb-1 block text-xs font-medium text-gray-600">Frame rate <InfoTip text="60fps duplicates frames when the source is lower; it cannot add real motion detail." label="Frame rate" focusable={false} /></span>
                   <select value={exportFps} onChange={(e) => setExportFps(e.target.value)} className="w-full rounded-md border border-gray-300 px-2 py-2 text-sm">
                     <option value="source">Source</option>
                     <option value="30">30fps</option>

@@ -9,6 +9,7 @@ import {
   QUALITY_PRESETS,
   PLATFORM_LABELS,
   UPLOAD_CHECKLISTS,
+  effectiveBitrate,
   presetSummary,
   type QualityModeId,
   type QualityPlatform,
@@ -118,6 +119,10 @@ export default function QualityGuidePage() {
           ))}
         </div>
 
+        <p className="rounded-lg border border-blue-100 bg-blue-50/40 p-3 text-xs text-blue-900 break-words">
+          These are platform <b>targets</b>. Yakodonyo currently exports a 16:9 master, 1080×1920 Reels/Shorts, and a 1280×720 YouTube thumbnail. Other feed sizes are guidance for preparing files in another editor.
+        </p>
+
         <div className="grid gap-3 min-h-[24rem] sm:grid-cols-2 min-[1367px]:grid-cols-3">
           {platformPresets.map((preset) => (
             <button
@@ -203,7 +208,7 @@ export default function QualityGuidePage() {
         </div>
 
         <div className="rounded-xl border bg-white p-4 shadow-sm">
-          <h2 className="text-base font-semibold text-gray-900">Selected export</h2>
+          <h2 className="text-base font-semibold text-gray-900">Target export spec</h2>
           <dl className="mt-3 grid grid-cols-2 gap-2 text-sm min-w-0">
             <div className="rounded-lg bg-gray-50 p-3 min-w-0">
               <dt className="text-[11px] uppercase text-gray-500">Resolution</dt>
@@ -223,11 +228,13 @@ export default function QualityGuidePage() {
             </div>
             <div className="rounded-lg bg-gray-50 p-3 min-w-0">
               <dt className="text-[11px] uppercase text-gray-500">Bitrate</dt>
-              <dd className="mt-1 font-semibold text-gray-900 break-words">{selectedPreset.bitrate}</dd>
+              <dd className="mt-1 font-semibold text-gray-900 break-words">{effectiveBitrate(selectedPreset, mode)}</dd>
             </div>
             <div className="rounded-lg bg-gray-50 p-3 min-w-0">
               <dt className="text-[11px] uppercase text-gray-500">Audio</dt>
-              <dd className="mt-1 font-semibold text-gray-900 break-words">AAC {selectedPreset.audioBitrate}</dd>
+              <dd className="mt-1 font-semibold text-gray-900 break-words">
+                AAC {selectedPreset.kind === "photo" ? selectedPreset.audioBitrate : mode.audioBitrate}
+              </dd>
             </div>
             <div className="rounded-lg bg-gray-50 p-3 min-w-0">
               <dt className="text-[11px] uppercase text-gray-500">Quality mode</dt>
@@ -265,7 +272,7 @@ export default function QualityGuidePage() {
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-semibold">Final checklist</h2>
             <p className="mt-1 text-sm text-gray-300 break-words">
-              1080p or 4K · 30fps · High bitrate · H.264 MP4 · AAC audio · Quality Best · WiFi upload.
+              1080p (or 4K target) · source/30fps · high bitrate · H.264 MP4 · AAC audio · Quality Best · WiFi upload.
             </p>
           </div>
           <Link

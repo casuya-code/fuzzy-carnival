@@ -1,6 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import QualityGuidePage from "@/app/quality-guide/page";
+import {
+  QUALITY_MODES,
+  QUALITY_PRESETS,
+  effectiveBitrate,
+  presetSummary,
+} from "@/lib/qualityPresets";
 
 describe("Quality Guide page", () => {
   it("renders platform presets and upload checklists", () => {
@@ -23,5 +29,21 @@ describe("Quality Guide page", () => {
     render(<QualityGuidePage />);
     fireEvent.click(screen.getByRole("button", { name: /best/i }));
     expect(screen.getByText(/crf 18/i)).toBeTruthy();
+  });
+});
+
+describe("quality preset claims", () => {
+  const youtube = QUALITY_PRESETS.find((p) => p.id === "youtube-1080")!;
+  const high = QUALITY_MODES.find((m) => m.id === "high")!;
+  const max = QUALITY_MODES.find((m) => m.id === "max")!;
+
+  it("reports the bitrate actually applied by the selected mode", () => {
+    expect(effectiveBitrate(youtube, high)).toContain("16 Mbps max");
+    expect(effectiveBitrate(youtube, max)).toContain("20 Mbps max");
+  });
+
+  it("reports the audio bitrate actually applied by the selected mode", () => {
+    expect(presetSummary(youtube, high)).toContain("AAC 192 kbps");
+    expect(presetSummary(youtube, max)).toContain("AAC 320 kbps");
   });
 });
