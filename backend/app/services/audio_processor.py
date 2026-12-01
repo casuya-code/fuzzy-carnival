@@ -437,9 +437,9 @@ def transform_audio(
     if filters:
         cmd += ["-af", ",".join(filters)]
     if output_format == "wav":
-        cmd += ["-c:a", "pcm_s16le", "-ar", "44100", output_path]
+        cmd += ["-c:a", "pcm_s16le", "-ar", "44100", "-threads", "0", output_path]
     else:
-        cmd += ["-c:a", "libmp3lame", "-b:a", "128k", output_path]
+        cmd += ["-c:a", "libmp3lame", "-b:a", "128k", "-threads", "0", output_path]
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
     return output_path
 
@@ -524,6 +524,7 @@ def mix_voice_with_music(
         "-map", "[final]",
         "-c:a", "libmp3lame",
         "-b:a", "128k",
+        "-threads", "0",
         output_path,
     ]
 

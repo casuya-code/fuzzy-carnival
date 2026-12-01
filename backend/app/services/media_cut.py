@@ -68,21 +68,26 @@ def _extract_command(
     end_sec: float | None,
     kind: Literal["video", "audio"],
 ) -> list[str]:
-    cmd = ["ffmpeg", "-y", "-i", src]
-    # -ss after -i is slower but accurate; the interval boundaries matter here.
+    # Put -ss before -i for fast input seeking (accurate with default
+    # accurate_seek). This is dramatically faster than -ss after -i on long
+    # files while remaining frame-accurate.
+    cmd = ["ffmpeg", "-y"]
     cmd += ["-ss", f"{start_sec:.6f}"]
     if end_sec is not None:
         cmd += ["-t", f"{max(0.0, end_sec - start_sec):.6f}"]
+    cmd += ["-i", src]
+    cmd += ["-avoid_negative_ts", "make_zero"]
     if kind == "video":
         cmd += [
             "-map", "0:v:0",
             "-map", "0:a?",
             "-c:v", "libx264",
-            "-preset", "fast",
+            "-preset", "veryfast",
             "-crf", "23",
             "-c:a", "aac",
             "-b:a", "128k",
             "-movflags", "+faststart",
+            "-threads", "0",
             output,
         ]
     else:
@@ -90,7 +95,8 @@ def _extract_command(
             "-map", "0:a:0",
             "-vn",
             "-c:a", "libmp3lame",
-            "-q:a", "2",
+            "-q:a", "4",
+            "-threads", "0",
             output,
         ]
     return cmd
@@ -155,7 +161,10 @@ def cut_media(
             )
             runner([
                 "ffmpeg", "-y", "-f", "concat", "-safe", "0",
-                "-i", str(list_file), "-c", "copy", str(output_path),
+                "-i", str(list_file), "-c", "copy",
+                "-movflags", "+faststart",
+                "-threads", "0",
+                str(output_path),
             ])
         elif has_head:
             shutil.copyfile(part1, output_path)

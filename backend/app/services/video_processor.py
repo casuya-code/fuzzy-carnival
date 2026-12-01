@@ -174,6 +174,7 @@ def trim_and_zoom_clip(
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
         "-movflags", "+faststart",
+        "-threads", "0",
         output_path,
     ]
 
