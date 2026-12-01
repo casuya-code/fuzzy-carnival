@@ -27,6 +27,7 @@ Cloudflare R2 storage, and a FastAPI backend.
 | Mix Audio | `/speech-and-background` | Three-layer mix (voice + ambient + music) with ducking and mastering |
 | Improve Quality | `/improve-quality` | Denoise, sharpen, upscale and colour-correct one image or video, with optional Pro AI mode |
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
+| Cut Segment | `/cut` | Remove a time interval from a video or audio file and keep the rest |
 | Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
 | Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
 | Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files |
@@ -60,7 +61,7 @@ The full engine comparison and Swahili delivery notes live in
 | `frontend/src/lib` | API client, token storage, types |
 | `backend/app/routers` | HTTP endpoints (`auth`, `synthesize`, `audio`, `video`, `captions`, `packaging`, …) |
 | `backend/app/engines` | TTS provider adapters with a common base class |
-| `backend/app/services` | Model manager, audio/video/caption processors, user store, storage |
+| `backend/app/services` | Model manager, audio/video/caption processors, media cut service, user store, storage |
 | `backend/app/data` | Swahili normalization data |
 | `scripts` | Dev-server watchdog |
 | `docs` | Engine reference and screenshots |
@@ -163,7 +164,8 @@ copies — `.gitignore` excludes them.
 | Accounts | `POST /api/v1/auth/signup`, `/login`, `/profile`, `/change-password`, `/logout-all`, `/password-reset/request`, `/password-reset/confirm`; `GET /me`, `/stats` |
 | Speech | `POST /api/v1/synthesize`, `/normalize`, `/warm` |
 | Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx`, `/fonts/upload` |
-| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks |
+| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `/video/cut`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks |
+| Audio (Cut) | `POST /api/v1/audio/cut` (saved key JSON), `POST /api/v1/audio/cut/upload` (multipart file upload) — remove a time interval and keep the rest |
 | Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio and hook text |
 | Improve Quality | `POST /api/v1/image-quality/process`, `/api/v1/video-quality/process`; `POST /api/v1/{image,video}-quality/jobs`, `GET /jobs/{id}`, `DELETE /jobs/{id}` — shared ordered enhancement pipeline and bounded background jobs |
 | Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` — captions, lower thirds and timed hook text |
@@ -207,9 +209,10 @@ is running.
 3. Type the script, generate speech, preview and save the mastered audio.
 4. In **Speech-and-Background**, add ambient/music layers and export the mix.
 5. In **Trimming & Zooming**, add clips, set trim/aspect, attach the audio, export.
-6. In **Animated Captions**, paste the exact script, add a short opening hook and
+6. In **Cut Segment**, remove any unwanted time intervals from video or audio files.
+7. In **Animated Captions**, paste the exact script, add a short opening hook and
    burn both into the 1080×1920 Reels-ready video.
-7. In **Publish Package**, set a 3-word hook, preview the thumbnail and publish
+8. In **Publish Package**, set a 3-word hook, preview the thumbnail and publish
    the master + thumbnail + three Reels / Shorts.
 
 ## Development
@@ -254,6 +257,8 @@ are center-cropped to 256×256, capped at 300 KB; the input file limit is 5 MB.
 | Feature page says "Account required" | No active session, or `REQUIRE_AUTH=true` without a token | Log in at `/login`; check `AUTH_SECRET` and token expiry |
 | Browser shows CORS error | Origin not allowed | Add the exact frontend URL to `ALLOWED_ORIGINS` (or set `CORS_ORIGIN_REGEX`) |
 | Uploads fail / no output URL | Missing R2 credentials or FFmpeg not on PATH | Fill `R2_*`, or use the local fallback; verify `ffmpeg -version` |
+| Cut fails with "exceeds source duration" | Remove interval end time is beyond the file length | Check the file duration and use a smaller remove-to value |
+| Cut fails with "Nothing left" | The entire file is being removed | Choose a smaller interval to remove |
 | First request is slow | Railway sleep-mode cold start | Wait for `/health` to report ready; the UI shows a waking-up indicator |
 | Avatar rejected as too large | Stored image exceeds cap | Choose a smaller image; the app resizes and recompresses to ≤300 KB |
 | Dev servers not responding | Processes stopped | Run the watchdog with `-Force`; check logs in `%TEMP%` |
