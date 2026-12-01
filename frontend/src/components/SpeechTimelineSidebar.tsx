@@ -272,7 +272,7 @@ export default function SpeechTimelineSidebar({
       : source === "alignment"
         ? "Aligned"
         : source === "estimated"
-          ? "Estimated"
+          ? "Est."
           : source === "edited"
             ? "Edited"
             : source
@@ -287,8 +287,7 @@ export default function SpeechTimelineSidebar({
         className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50"
       >
         <div className="flex items-center gap-1.5">
-          <div className="text-sm font-semibold text-gray-900">Speech timeline</div>
-          <InfoTip text="Phrase timings for captions, clip planning, and prompts." label="Speech timeline" focusable={false} />
+          <div className="text-sm font-semibold text-gray-900">Timeline <InfoTip text="Phrase timings for captions, clip planning, and prompts." label="Speech timeline" focusable={false} /></div>
         </div>
         <span className="text-xs font-medium text-gray-500">{open ? "Hide" : "Show"}</span>
       </button>
@@ -305,34 +304,33 @@ export default function SpeechTimelineSidebar({
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-gray-700 font-medium">{sourceLabel} <InfoTip text="How the timings were produced." label="Timing source" /></span>
-            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">{segments.length} segments</span>
+            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">{segments.length} segs</span>
             {totalDuration > 0 && <span className="rounded-full bg-gray-100 px-2.5 py-1 text-gray-700">{totalDuration.toFixed(2)}s</span>}
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             <button
               type="button"
               onClick={generate}
               disabled={loading || !audioKey || !(scriptText || sourceText || "").trim()}
-              className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-md bg-blue-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               title={!audioKey ? "Needs audio" : !(scriptText || sourceText || "").trim() ? "Needs script text for timeline fallback/alignment" : "Generate or refresh timeline"}
             >
-              {loading ? "Generating..." : segments.length ? "Refresh timeline" : "Generate timeline"}
+              {loading ? "Gen..." : segments.length ? "Refresh" : "Generate"}
             </button>
-            <button type="button" onClick={fillPromptIdeas} disabled={!segments.length} className="rounded-md border px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Prompt ideas</button>
-            <button type="button" onClick={copyJson} disabled={!segments.length} className="rounded-md border px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Copy JSON</button>
-            <button type="button" onClick={exportJson} disabled={!segments.length} className="rounded-md border px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Export</button>
-            <button type="button" onClick={copyPrompts} disabled={!segments.length} className="rounded-md border px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Copy prompts</button>
-            <button type="button" onClick={() => setShowScript((v) => !v)} className="rounded-md border px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
-              {showScript ? "Hide script" : "Script text"}
+            <button type="button" onClick={fillPromptIdeas} disabled={!segments.length} className="rounded-md border px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Prompts</button>
+            <button type="button" onClick={copyJson} disabled={!segments.length} className="rounded-md border px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">JSON</button>
+            <button type="button" onClick={exportJson} disabled={!segments.length} className="rounded-md border px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Export</button>
+            <button type="button" onClick={copyPrompts} disabled={!segments.length} className="rounded-md border px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">Copy</button>
+            <button type="button" onClick={() => setShowScript((v) => !v)} className="rounded-md border px-2 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
+              {showScript ? "Hide" : "Script"}
             </button>
           </div>
 
           {showScript && (
             <div className="space-y-1">
               <div className="flex items-center gap-1.5">
-                <label className="block text-[11px] font-medium text-gray-600">Script text</label>
-                <InfoTip text="The words that were spoken. Paste or edit the script if missing or different. Auto-filled for new speech; otherwise paste it to build an aligned/estimated timeline." label="Script text" />
+                <label className="block text-[11px] font-medium text-gray-600">Script <InfoTip text="The words that were spoken. Paste or edit the script if missing or different. Auto-filled for new speech; otherwise paste it to build an aligned/estimated timeline." label="Script text" /></label>
               </div>
               <textarea
                 value={scriptText}
