@@ -368,6 +368,7 @@ def burn_captions_onto_video(
         cmd += ["-an"]
     cmd += [
         "-movflags", "+faststart",
+        "-threads", "0",
         out_abs,
     ]
     subprocess.run(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)

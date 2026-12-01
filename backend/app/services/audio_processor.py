@@ -15,12 +15,22 @@ from app.config import TEMP_AUDIO_DIR
 logger = logging.getLogger(__name__)
 
 
+_FFMPEG_AVAILABLE: bool | None = None
+_FFPROBE_AVAILABLE: bool | None = None
+
+
 def _ffmpeg_available() -> bool:
-    return shutil.which("ffmpeg") is not None
+    global _FFMPEG_AVAILABLE
+    if _FFMPEG_AVAILABLE is None:
+        _FFMPEG_AVAILABLE = shutil.which("ffmpeg") is not None
+    return _FFMPEG_AVAILABLE
 
 
 def _ffprobe_available() -> bool:
-    return shutil.which("ffprobe") is not None
+    global _FFPROBE_AVAILABLE
+    if _FFPROBE_AVAILABLE is None:
+        _FFPROBE_AVAILABLE = shutil.which("ffprobe") is not None
+    return _FFPROBE_AVAILABLE
 
 
 def _media_tools_available() -> bool:

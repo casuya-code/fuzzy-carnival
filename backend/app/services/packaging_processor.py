@@ -427,6 +427,7 @@ def export_three_vertical_shorts(
             "-color_primaries", "bt709",
             "-color_trc", "bt709",
             "-movflags", "+faststart",
+            "-threads", "0",
             out_path,
         ]
         subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=_FFMPEG_TIMEOUT_SEC)
@@ -515,6 +516,7 @@ def reexport_master_video(
         cmd += ["-an"]
     cmd += [
         "-movflags", "+faststart",
+        "-threads", "0",
         output_path,
     ]
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=_FFMPEG_TIMEOUT_SEC)

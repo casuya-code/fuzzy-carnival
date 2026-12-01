@@ -202,6 +202,7 @@ def _encode_common(input_path: str, output_path: str, video_filter: str, loudnor
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
         "-movflags", "+faststart",
+        "-threads", "0",
         output_path,
     ])
     return cmd
@@ -286,6 +287,7 @@ def _encode_upscaled_frames(
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
         "-movflags", "+faststart",
+        "-threads", "0",
         output_path,
     ])
     run_ffmpeg(cmd)
