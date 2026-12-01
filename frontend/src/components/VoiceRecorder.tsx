@@ -313,7 +313,7 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => setMode("record")}
@@ -330,41 +330,41 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
           Upload{" "}
           <InfoTip text="Upload a saved voice sample file." label="Upload details" focusable={false} />
         </button>
+        {mode === "record" && !recording ? (
+          <button
+            onClick={start}
+            disabled={uploading}
+            className="rounded-lg bg-red-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+          >
+            {uploading ? "Uploading..." : done ? "Record again" : "Start recording"}
+          </button>
+        ) : mode === "record" && recording ? (
+          <button
+            onClick={stop}
+            className="rounded-lg bg-gray-800 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900"
+          >
+            Stop ({seconds}s)
+          </button>
+        ) : (
+          <div />
+        )}
       </div>
 
       {mode === "record" ? (
         <div className="space-y-3 rounded-lg border bg-gray-50/40 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {!recording ? (
-              <button
-                onClick={start}
-                disabled={uploading}
-                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
-              >
-                {uploading ? "Uploading..." : done ? "Record again" : "Start recording"}
-              </button>
-            ) : (
-              <button
-                onClick={stop}
-                className="rounded-lg bg-gray-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-900"
-              >
-                Stop recording ({seconds}s)
-              </button>
-            )}
-            {recording && (
-              <div className="flex-1 min-w-[180px]">
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200">
-                  <div
-                    className={`h-full rounded-full transition-all duration-1000 ease-linear ${seconds >= MAX_SECONDS - 3 ? "bg-red-500" : "bg-blue-500"}`}
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <div className="mt-1 flex justify-between text-xs text-gray-500">
-                  <span>{seconds}s</span><span>Auto-stops at {MAX_SECONDS}s</span>
-                </div>
+          {recording && (
+            <div className="flex-1 min-w-[180px]">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200">
+                <div
+                  className={`h-full rounded-full transition-all duration-1000 ease-linear ${seconds >= MAX_SECONDS - 3 ? "bg-red-500" : "bg-blue-500"}`}
+                  style={{ width: `${progress}%` }}
+                />
               </div>
-            )}
-          </div>
+              <div className="mt-1 flex justify-between text-xs text-gray-500">
+                <span>{seconds}s</span><span>Auto-stops at {MAX_SECONDS}s</span>
+              </div>
+            </div>
+          )}
 
           {recording && (
             <div className="space-y-1">
