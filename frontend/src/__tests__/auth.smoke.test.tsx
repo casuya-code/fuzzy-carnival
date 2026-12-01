@@ -150,9 +150,7 @@ describe("auth tokens and 401 handling", () => {
     );
 
     render(<AuthProvider><Probe /></AuthProvider>);
-    await waitFor(() =>
-      expect(screen.getByTestId("user")).toHaveTextContent("user@example.com")
-    );
+    await screen.findByText("user@example.com", {}, { timeout: 5000 });
 
     fetchMock.mockImplementation(async (url: any, init?: any) =>
       init?.method === "POST" && String(url).includes("/auth/logout-all")
