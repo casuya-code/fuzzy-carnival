@@ -227,7 +227,7 @@ export default function HistoryPage() {
                   ) : item.kind === "cut" && item.meta?.media_type === "audio" ? (
                     <audio
                       src={item.url}
-                      className="mt-4 h-10 w-full"
+                      className="mt-3 h-10 w-full"
                       controls
                       preload="none"
                     />
@@ -243,14 +243,14 @@ export default function HistoryPage() {
 
                   <MetaDetails meta={item.meta} />
 
-                  <div className="mt-3 flex items-center gap-2 min-w-0">
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center min-w-0">
                     {item.kind === "preset" ? (
                       <button
                         onClick={() => {
                           const route = typeof item.meta?.route === "string" ? item.meta.route : "/publish-package";
                           router.push(`${route}?preset=${encodeURIComponent(item.id)}`);
                         }}
-                        className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                        className="w-full sm:w-auto shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                       >
                         Load
                       </button>
@@ -265,7 +265,7 @@ export default function HistoryPage() {
                               "download"
                           )
                         }
-                        className="shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                        className="w-full sm:w-auto shrink-0 rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
                       >
                         Download
                       </button>
