@@ -117,6 +117,29 @@ export async function getAccountStats(): Promise<{ total_users: number }> {
   return res.json();
 }
 
+export interface QualityPresetInfo {
+  id: string;
+  label: string;
+  crf: number;
+  x264_preset: string;
+  maxrate: string;
+  bufsize: string;
+  audio_bitrate: string;
+  audio_rate: number;
+}
+
+export interface QualityPresetsResponse {
+  default: QualityPresetInfo;
+  quality_modes: Record<string, QualityPresetInfo>;
+  platform_presets: Record<string, QualityPresetInfo>;
+}
+
+export async function getQualityPresets(): Promise<QualityPresetsResponse> {
+  const res = await fetch(`${API_BASE}/api/v1/quality/presets`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Quality presets unavailable (${res.status})`);
+  return res.json();
+}
+
 export async function signup(email: string, password: string): Promise<{ access_token: string; user: AuthUser }> {
   const res = await fetch(`${API_BASE}/api/v1/auth/signup`, {
     method: "POST",
@@ -1222,6 +1245,8 @@ export async function publishPackage(payload: {
   topic?: string;
   language?: string;
   upscale_2k?: boolean;
+  /** Export quality preset: fast | social | high | max, or a platform preset id. */
+  export_quality?: string;
   /** Explicit quick low-resolution preview; final renders stay full quality. */
   preview?: boolean;
   loudnorm?: boolean;
@@ -1245,6 +1270,7 @@ export async function publishPackage(payload: {
   if (payload.topic) fd.append("topic", payload.topic);
   if (payload.language) fd.append("language", payload.language);
   if (payload.upscale_2k != null) fd.append("upscale_2k", String(payload.upscale_2k));
+  if (payload.export_quality) fd.append("export_quality", payload.export_quality);
   if (payload.loudnorm != null) fd.append("loudnorm", String(payload.loudnorm));
   if (payload.text_style) fd.append("text_style", JSON.stringify(payload.text_style));
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
@@ -1383,6 +1409,8 @@ export interface MediaQualityRequest {
   color_strength?: number;
   stabilize?: boolean;
   loudnorm?: boolean;
+  /** Video export quality: default | fast | social | high | max, or a platform preset id. */
+  export_quality?: string;
   output_format?: string;
   background?: boolean;
   topic?: string;
@@ -1406,6 +1434,7 @@ export interface MediaQualityResult {
   duration_seconds?: number;
   stabilized?: boolean;
   loudnorm?: boolean;
+  export_preset?: string;
   ai_upscale?: boolean;
   fallback_reason?: string | null;
   processing_ms?: number;
@@ -1463,6 +1492,7 @@ export function buildMediaQualityForm(
     fd.append("steps", Array.isArray(payload.steps) ? payload.steps.join(",") : payload.steps);
   }
   if (payload.upscale_algorithm) fd.append("upscale_algorithm", payload.upscale_algorithm);
+  if (payload.export_quality) fd.append("export_quality", payload.export_quality);
   if (payload.output_format) fd.append("output_format", payload.output_format);
   if (payload.topic) fd.append("topic", payload.topic);
   if (payload.language) fd.append("language", payload.language);

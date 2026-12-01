@@ -16,6 +16,7 @@ const NAV = [
   { href: "/photos", label: "Photos → Video", icon: "🖼️", desc: "Animation from your pictures" },
   { href: "/animated-captions", label: "Captions", icon: "💬", desc: "Put words on your video" },
   { href: "/publish-package", label: "Publish", icon: "📦", desc: "Thumbnail and short clips" },
+  { href: "/quality-guide", label: "Quality Guide", icon: "🎯", desc: "Sharp uploads for social apps" },
   { href: "/history", label: "Files", icon: "🗂️", desc: "Find saved results" },
   { href: "/instruction-manual", label: "Help", icon: "📖", desc: "How to use each tool" },
   { href: "/about", label: "About", icon: "ℹ️", desc: "About this app" },

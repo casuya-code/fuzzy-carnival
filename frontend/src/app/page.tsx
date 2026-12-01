@@ -72,6 +72,14 @@ const tools = [
     step: "5",
   },
   {
+    href: "/quality-guide",
+    icon: "🎯",
+    title: "Quality Guide",
+    desc: "Sharp uploads for Facebook, Instagram and YouTube.",
+    tip: "Export settings and upload checklists so social apps compress a strong file, not a weak one.",
+    step: "6",
+  },
+  {
     href: "/history",
     icon: "🗂️",
     title: "Files",

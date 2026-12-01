@@ -14,6 +14,7 @@ from app.config import MEDIA_QUALITY_ASYNC_VIDEO_SEC, MEDIA_QUALITY_MAX_VIDEO_DU
 from app.rate_limit import rate_limit
 from app.routers import media_quality_common as mqc
 from app.services.audio_processor import _media_tools_available
+from app.services.export_presets import normalize_export_preset
 from app.services.media_quality import (
     VIDEO_STEPS,
     normalize_factor,
@@ -50,6 +51,7 @@ def _video_params(
     topic: Any,
     language: Any,
     background: Any,
+    export_quality: Any = None,
 ) -> dict[str, Any]:
     steps_value = mqc.unwrap_form_value(steps)
     if steps_value in (None, ""):
@@ -66,6 +68,7 @@ def _video_params(
         selected = steps_value
     try:
         preset_settings("video", mqc.unwrap_form_value(preset))
+        normalize_export_preset(mqc.unwrap_form_value(export_quality))
         ordered_steps = parse_steps(selected, VIDEO_STEPS)
         enabled = set(ordered_steps)
         return {
@@ -88,6 +91,7 @@ def _video_params(
             "stabilize": "stabilize" in enabled,
             "loudnorm": bool(mqc.unwrap_form_value(loudnorm)),
             "preset": str(mqc.unwrap_form_value(preset) or "social").lower(),
+            "export_quality": str(mqc.unwrap_form_value(export_quality) or "default"),
             "topic": str(mqc.unwrap_form_value(topic) or "Untitled"),
             "language": str(mqc.unwrap_form_value(language) or "en"),
             "background": bool(mqc.unwrap_form_value(background)),
@@ -180,6 +184,7 @@ async def improve_video_endpoint(
     topic: str = Form("Untitled"),
     language: str = Form("en"),
     background: bool = Form(False),
+    export_quality: str = Form("default"),
 ):
     """Enhance a video now, or return a 202 job for long/Pro requests."""
     params = _video_params(
@@ -188,6 +193,7 @@ async def improve_video_endpoint(
         upscale_factor=upscale_factor, color_correct=color_correct,
         color_strength=color_strength, stabilize=stabilize, loudnorm=loudnorm,
         preset=preset, topic=topic, language=language, background=background,
+        export_quality=export_quality,
     )
     return await _handle_video(request, video, video_r2_key, params)
 
@@ -213,6 +219,7 @@ async def submit_video_quality_job(
     topic: str = Form("Untitled"),
     language: str = Form("en"),
     background: bool = Form(True),
+    export_quality: str = Form("default"),
 ):
     """Always queue a video enhancement as a background job."""
     params = _video_params(
@@ -221,6 +228,7 @@ async def submit_video_quality_job(
         upscale_factor=upscale_factor, color_correct=color_correct,
         color_strength=color_strength, stabilize=stabilize, loudnorm=loudnorm,
         preset=preset, topic=topic, language=language, background=True,
+        export_quality=export_quality,
     )
     return await _handle_video(request, video, video_r2_key, params)
 

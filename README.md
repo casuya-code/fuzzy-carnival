@@ -33,11 +33,12 @@ and a FastAPI backend.
 | Cut Segment | `/cut` | Remove a time interval from a video or audio file and keep the rest |
 | Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
 | Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
-| Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files |
+| Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files, with export-quality presets |
+| Quality Guide | `/quality-guide` | Facebook / Instagram / YouTube export settings, quality modes, and upload checklists |
 | Profile | `/profile` | View email, add optional name/phone/avatar, change password |
 | Help | `/instruction-manual` | Public, no account required |
 
-Public pages (`/`, `/instruction-manual`, `/login`, `/signup`, `/reset-password`)
+Public pages (`/`, `/quality-guide`, `/instruction-manual`, `/login`, `/signup`, `/reset-password`)
 can be browsed without an account; all creation tools require sign-in. The home
 card also shows a live count of registered accounts (aggregate only).
 
@@ -172,7 +173,8 @@ copies — `.gitignore` excludes them.
 | Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio and hook text |
 | Improve Quality | `POST /api/v1/image-quality/process`, `/api/v1/video-quality/process`; `POST /api/v1/{image,video}-quality/jobs`, `GET /jobs/{id}`, `DELETE /jobs/{id}` — shared ordered enhancement pipeline and bounded background jobs |
 | Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` — captions, lower thirds and timed hook text |
-| Packaging | `POST /api/v1/packaging/thumbnail`, `/packaging/publish` |
+| Packaging | `POST /api/v1/packaging/thumbnail`, `/packaging/publish` — `/publish` accepts `export_quality` (`fast`, `social`, `high`, `max`) |
+| Quality presets | `GET /api/v1/quality/presets` — shared export-quality catalog for the quality guide; video-quality endpoints also accept `export_quality` |
 | Health/static | `GET /health`, `GET /ready`, `GET /static/{outputs,audio,video,thumbs}/...`, `PUT /api/v1/local-upload/{key}` |
 
 Full interactive docs are available at `http://127.0.0.1:8000/docs` when the API
@@ -215,8 +217,10 @@ is running.
 6. In **Cut Segment**, remove any unwanted time intervals from video or audio files.
 7. In **Animated Captions**, paste the exact script, add a short opening hook and
    burn both into the 1080×1920 Reels-ready video.
-8. In **Publish Package**, set a 3-word hook, preview the thumbnail and publish
-   the master + thumbnail + three Reels / Shorts.
+8. In **Publish Package**, set a 3-word hook, choose **Export quality**, preview
+   the thumbnail and publish the master + thumbnail + three Reels / Shorts.
+9. Open **Quality Guide** for the exact Facebook / Instagram / YouTube upload
+   checklist, or use **Improve Quality → Export quality** before final export.
 
 ## Development
 

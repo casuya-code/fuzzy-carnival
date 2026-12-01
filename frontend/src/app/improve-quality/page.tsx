@@ -34,6 +34,7 @@ import {
 } from "@/lib/mediaQuality";
 import { createObjectUrlRegistry } from "@/lib/objectUrls";
 import { downloadUrl } from "@/lib/download";
+import { QUALITY_MODES } from "@/lib/qualityPresets";
 import { useEffect, useRef, useState } from "react";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -278,6 +279,7 @@ function ImproveQualityPageInner() {
             engine_used: finalResult.engine_used,
             steps: finalResult.steps,
             effective_factor: finalResult.effective_factor,
+            export_preset: finalResult.export_preset,
             output_width: finalResult.output_width,
             output_height: finalResult.output_height,
             fallback_reason: finalResult.fallback_reason,
@@ -319,6 +321,9 @@ function ImproveQualityPageInner() {
             text="Fast mode works with the tools already installed. Pro mode uses AI upscaling when the server has been configured for it."
           />
         </p>
+        <a href="/quality-guide" className="mt-2 inline-flex text-sm font-medium text-blue-600 hover:underline">
+          Quality Guide →
+        </a>
       </div>
 
       <div className="grid grid-cols-2 gap-2 border-b border-gray-200" role="tablist" aria-label="Media type">
@@ -424,6 +429,31 @@ function ImproveQualityPageInner() {
             value={tab === "image" ? imageSettings.mode : videoSettings.mode}
             onChange={(mode) => tab === "image" ? setImageValue("mode", mode) : setVideoValue("mode", mode)}
           />
+
+          {tab === "video" && (
+            <div>
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-gray-600">
+                Export quality <InfoTip text="Higher quality makes a larger MP4 but keeps more detail after social upload." label="Export quality" />
+              </div>
+              <div className="grid grid-cols-2 gap-2 min-[1367px]:grid-cols-4">
+                {QUALITY_MODES.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setVideoValue("export_quality", m.id)}
+                    aria-pressed={videoSettings.export_quality === m.id}
+                    className={`min-w-0 rounded-lg border px-2 py-2 text-xs font-medium transition ${
+                      videoSettings.export_quality === m.id
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-gray-600">Preset</span>

@@ -14,6 +14,7 @@ const SECTIONS = [
   { id: "photos", title: "Photos → Video" },
   { id: "captions", title: "Add Captions" },
   { id: "publish", title: "Ready to Post" },
+  { id: "quality-guide", title: "Quality Guide" },
   { id: "history", title: "My Files" },
   { id: "files-limits", title: "File Types & Limits" },
   { id: "troubleshooting", title: "Tips & Fixes" },
@@ -199,6 +200,19 @@ export default function InstructionManualPage() {
           <Li><b>Reels/Shorts:</b> each 1080×1920 clip gets a hook banner for its first 5 seconds.</Li>
           <Li><b>Options:</b> clip length, start times, phases, upscale 2K, loudness normalization, text style, lower third.</Li>
           <Li>Download the files you need, or save the package to <b>My Files</b>.</Li>
+        </ul>
+      </Section>
+
+      <Section id="quality-guide" title="Quality Guide">
+        <p>
+          Social apps compress uploads. Use the <b>Quality Guide</b> page to pick the correct export size and upload checklist for Facebook, Instagram, or YouTube.
+        </p>
+        <ul className="space-y-1.5">
+          <Li><b>Video:</b> 1080p or 4K, 30fps, H.264 MP4, high bitrate, AAC audio.</Li>
+          <Li><b>Reels / Shorts:</b> 1080×1920 vertical, uploaded over WiFi.</Li>
+          <Li><b>Facebook:</b> Upload Videos in HD = ON.</Li>
+          <Li><b>Instagram:</b> Upload at Highest Quality = ON; no extra edits inside the app.</Li>
+          <Li><b>YouTube:</b> Studio on a computer, Always HD; 4K only when the source supports it.</Li>
         </ul>
       </Section>
 

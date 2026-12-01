@@ -26,6 +26,8 @@ import { getMediaDuration } from "@/lib/media";
 
 import InfoTip from "@/components/InfoTip";
 
+import { QUALITY_MODES, type QualityModeId } from "@/lib/qualityPresets";
+
 import {
 
   type LowerThird,
@@ -129,6 +131,8 @@ function PublishPackagePageInner() {
   const [upscale2k, setUpscale2k] = useState(false);
 
   const [loudnorm, setLoudnorm] = useState(true);
+
+  const [exportQuality, setExportQuality] = useState<QualityModeId>("high");
 
   const [processing, setProcessing] = useState(false);
   const [activePart, setActivePart] = useState(-1);
@@ -279,6 +283,12 @@ function PublishPackagePageInner() {
     if (typeof s.topic === "string") setTopic(s.topic);
 
     if (s.language === "en" || s.language === "sw") setLanguage(s.language);
+
+    if (QUALITY_MODES.some((m) => m.id === s.export_quality)) setExportQuality(s.export_quality);
+
+    if (typeof s.upscale_2k === "boolean") setUpscale2k(s.upscale_2k);
+
+    if (typeof s.loudnorm === "boolean") setLoudnorm(s.loudnorm);
 
   }, [presetId, styleReady, lowerReady]);
 
@@ -461,6 +471,8 @@ function PublishPackagePageInner() {
 
         upscale_2k: upscale2k,
 
+        export_quality: exportQuality,
+
         loudnorm,
 
         text_style: textStyle,
@@ -473,7 +485,7 @@ function PublishPackagePageInner() {
 
       setResult(r);
 
-      addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, duration_seconds: r.duration_seconds } });
+      addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, duration_seconds: r.duration_seconds, export_quality: exportQuality } });
 
       r.shorts.forEach((s) => addDeliverable({ kind: "package", title: `Reel / Short part ${s.part}`, url: s.url, r2_key: s.r2_key, meta: { start_sec: s.start_sec, length_sec: s.length_sec } }));
 
@@ -555,6 +567,12 @@ function PublishPackagePageInner() {
 
           topic, language,
 
+          export_quality: exportQuality,
+
+          upscale_2k: upscale2k,
+
+          loudnorm,
+
         },
 
       },
@@ -586,6 +604,12 @@ function PublishPackagePageInner() {
               <InfoTip text="Prepare share-ready files from the finished video." label="About this package" />
 
             </p>
+
+            <a href="/quality-guide" className="mt-2 inline-flex text-sm font-medium text-blue-600 hover:underline">
+
+              Quality Guide →
+
+            </a>
 
           </div>
 
@@ -1078,6 +1102,29 @@ function PublishPackagePageInner() {
             <div className="rounded-lg border p-3 space-y-2">
 
               <div className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Master export options</div>
+
+              <div>
+                <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-gray-600">
+                  Export quality <InfoTip text="Higher quality means a larger file and slower render, but sharper uploads." label="Export quality" focusable={false} />
+                </div>
+                <div className="grid grid-cols-2 gap-2 min-[1367px]:grid-cols-4">
+                  {QUALITY_MODES.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setExportQuality(m.id)}
+                      aria-pressed={exportQuality === m.id}
+                      className={`min-w-0 rounded-md border px-2 py-2 text-xs font-medium transition ${
+                        exportQuality === m.id
+                          ? "border-blue-600 bg-blue-600 text-white"
+                          : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer select-none">
 

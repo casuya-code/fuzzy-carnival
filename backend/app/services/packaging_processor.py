@@ -10,16 +10,14 @@ import shutil
 import subprocess
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageStat
 
-from app.config import (
-    SOCIAL_AUDIO_BITRATE,
-    SOCIAL_AUDIO_RATE,
-    SOCIAL_BUFSIZE,
-    SOCIAL_MAXRATE,
-    SOCIAL_VIDEO_CRF,
-    SOCIAL_VIDEO_PRESET,
+from app.services.export_presets import (
+    audio_encode_args,
+    normalize_export_preset,
+    video_encode_args,
 )
 from app.services.text_styles import hex_rgb, normalize_lower_third, normalize_text_style
 
@@ -375,8 +373,10 @@ def export_three_vertical_shorts(
     banner_sec: float = 5.0,
     text_style: dict | None = None,
     lower_third: dict | None = None,
+    export_preset: Any = None,
 ) -> list[str]:
     """Slice a 16:9 master into 3 center-cropped 9:16 Shorts with a top hook banner."""
+    preset = normalize_export_preset(export_preset)
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     starts = start_times or [0, 45, 90]
@@ -410,21 +410,12 @@ def export_three_vertical_shorts(
             "-map", "[out]",
         ]
         if audio:
-            cmd += [
-                "-map", "0:a:0",
-                "-c:a", "aac",
-                "-b:a", SOCIAL_AUDIO_BITRATE,
-                "-ar", str(SOCIAL_AUDIO_RATE),
-            ]
+            cmd += ["-map", "0:a:0"] + audio_encode_args(preset)
         else:
             cmd += ["-an"]
         cmd += [
             "-c:v", "libx264",
-            "-preset", SOCIAL_VIDEO_PRESET,
-            "-crf", str(SOCIAL_VIDEO_CRF),
-            "-maxrate", SOCIAL_MAXRATE,
-            "-bufsize", SOCIAL_BUFSIZE,
-            "-pix_fmt", "yuv420p",
+            *video_encode_args(preset),
             "-colorspace", "bt709",
             "-color_primaries", "bt709",
             "-color_trc", "bt709",
@@ -476,8 +467,10 @@ def reexport_master_video(
     output_path: str,
     upscale_2k: bool = False,
     loudnorm: bool = False,
+    export_preset: Any = None,
 ) -> str:
     """Re-export a master video with social-ready encoding and optional 2K upscale/loudness normalization."""
+    preset = normalize_export_preset(export_preset)
     vf_parts = []
     if upscale_2k:
         dims = _video_dims(input_path) or (1920, 1080)
@@ -497,11 +490,7 @@ def reexport_master_video(
     cmd += [
         "-vf", ",".join(vf_parts),
         "-c:v", "libx264",
-        "-preset", SOCIAL_VIDEO_PRESET,
-        "-crf", str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
+        *video_encode_args(preset),
         "-colorspace", "bt709",
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
@@ -509,11 +498,7 @@ def reexport_master_video(
     if has_audio:
         if loudnorm:
             cmd += ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"]
-        cmd += [
-            "-c:a", "aac",
-            "-b:a", SOCIAL_AUDIO_BITRATE,
-            "-ar", str(SOCIAL_AUDIO_RATE),
-        ]
+        cmd += audio_encode_args(preset)
     else:
         cmd += ["-an"]
     cmd += [

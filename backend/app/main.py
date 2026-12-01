@@ -31,6 +31,7 @@ from app.routers import (
     observability,
     packaging,
     photos,
+    quality,
     storage,
     synthesize,
     text,
@@ -151,6 +152,7 @@ app.include_router(video_quality.router)
 app.include_router(captions.router)
 app.include_router(packaging.router)
 app.include_router(timeline.router)
+app.include_router(quality.router)
 
 # Serve only generated output subtrees when R2 is not configured (dev fallback).
 # Mounting TEMP_AUDIO_DIR itself would expose reference audio, fonts and job inputs.

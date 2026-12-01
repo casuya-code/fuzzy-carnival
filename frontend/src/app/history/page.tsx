@@ -56,6 +56,12 @@ const MetaDetails = memo(function MetaDetails({ meta }: { meta?: Record<string, 
   if (typeof meta.engine_used === "string") {
     bits.push(<span key="engine">{meta.engine_used}</span>);
   }
+  if (typeof meta.export_preset === "string") {
+    bits.push(<span key="export-preset">Export {meta.export_preset}</span>);
+  }
+  if (typeof meta.export_quality === "string") {
+    bits.push(<span key="export-quality">Export {meta.export_quality}</span>);
+  }
   if (Array.isArray(meta.steps)) {
     bits.push(<span key="steps">{(meta.steps as string[]).join(" → ")}</span>);
   }

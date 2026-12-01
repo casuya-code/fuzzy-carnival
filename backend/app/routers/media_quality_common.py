@@ -56,7 +56,7 @@ IMAGE_SERVICE_KEYS = (
 VIDEO_SERVICE_KEYS = (
     "mode", "steps", "denoise", "denoise_strength", "sharpen", "sharpen_amount",
     "upscale", "upscale_factor", "color_correct", "color_strength",
-    "stabilize", "loudnorm",
+    "stabilize", "loudnorm", "export_quality",
 )
 
 

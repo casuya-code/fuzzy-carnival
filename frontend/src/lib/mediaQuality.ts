@@ -38,13 +38,15 @@ export interface VideoQualitySettings {
   color_strength: number;
   stabilize: boolean;
   loudnorm: boolean;
+  /** Encoding quality for the final MP4 (distinct from the enhancement preset). */
+  export_quality: string;
   background: boolean;
 }
 
 type ImagePresetValues = Omit<ImageQualitySettings, "preset" | "mode" | "background">;
 type VideoPresetValues = Omit<
   VideoQualitySettings,
-  "preset" | "mode" | "background"
+  "preset" | "mode" | "background" | "export_quality"
 >;
 
 export const IMAGE_QUALITY_PRESETS: Record<string, ImagePresetValues> = {
@@ -114,7 +116,7 @@ export function defaultImageSettings(): ImageQualitySettings {
 }
 
 export function defaultVideoSettings(): VideoQualitySettings {
-  return { preset: "social", mode: "fast", background: false, ...VIDEO_QUALITY_PRESETS.social };
+  return { preset: "social", mode: "fast", background: false, export_quality: "high", ...VIDEO_QUALITY_PRESETS.social };
 }
 
 export function applyImagePreset(
@@ -183,6 +185,7 @@ export function videoQualityRequest(
     color_strength: settings.color_strength,
     stabilize: settings.stabilize,
     loudnorm: settings.loudnorm,
+    export_quality: settings.export_quality,
     background: settings.background,
     topic: topic || "Untitled",
     language: language || "en",

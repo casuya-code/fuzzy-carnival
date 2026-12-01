@@ -69,6 +69,14 @@ describe("media quality payloads", () => {
     expect(fd.get("denoise_strength")).toBe("0.9");
     expect(fd.get("color_strength")).toBe("0.65");
     expect(fd.get("language")).toBe("sw");
+    expect(fd.get("export_quality")).toBe("high");
+  });
+
+  it("sends an explicit export quality override for video", () => {
+    const settings = { ...defaultVideoSettings(), export_quality: "max" };
+    const request = videoQualityRequest(settings, new File(["v"], "clip.mp4", { type: "video/mp4" }), null, "Clip", "en");
+    const fd = buildMediaQualityForm("video", request);
+    expect(fd.get("export_quality")).toBe("max");
   });
 
   it("omits steps when individual toggles are supplied", () => {

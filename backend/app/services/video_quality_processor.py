@@ -19,12 +19,12 @@ from app.config import (
     MEDIA_QUALITY_AI_MODEL_PATH,
     MEDIA_QUALITY_AI_VIDEO_MAX_SEC,
     MEDIA_QUALITY_MAX_VIDEO_DURATION_SEC,
-    SOCIAL_AUDIO_BITRATE,
-    SOCIAL_AUDIO_RATE,
-    SOCIAL_BUFSIZE,
-    SOCIAL_MAXRATE,
-    SOCIAL_VIDEO_CRF,
-    SOCIAL_VIDEO_PRESET,
+)
+from app.services.export_presets import (
+    ExportPreset,
+    audio_encode_args,
+    normalize_export_preset,
+    video_encode_args,
 )
 from app.services.image_quality_processor import (
     _load_cv2,
@@ -174,30 +174,26 @@ def _stabilize(input_path: str, work_dir: Path) -> tuple[str | None, str | None]
     return (str(transform) if transform.is_file() else None), None
 
 
-def _audio_args(input_path: str, loudnorm: bool) -> list[str]:
+def _audio_args(input_path: str, loudnorm: bool, preset: ExportPreset) -> list[str]:
     if not _has_audio_stream(input_path):
         return []
     if loudnorm:
         return [
             "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
-            "-c:a", "aac", "-b:a", SOCIAL_AUDIO_BITRATE, "-ar", str(SOCIAL_AUDIO_RATE),
+            *audio_encode_args(preset),
         ]
     return ["-c:a", "copy"]
 
 
-def _encode_common(input_path: str, output_path: str, video_filter: str, loudnorm: bool) -> list[str]:
+def _encode_common(input_path: str, output_path: str, video_filter: str, loudnorm: bool, preset: ExportPreset) -> list[str]:
     cmd = [
         "ffmpeg", "-nostdin", "-y", "-i", input_path,
         "-map", "0:v:0", "-map", "0:a?", "-vf", video_filter,
     ]
-    cmd.extend(_audio_args(input_path, loudnorm))
+    cmd.extend(_audio_args(input_path, loudnorm, preset))
     cmd.extend([
         "-c:v", "libx264",
-        "-preset", SOCIAL_VIDEO_PRESET,
-        "-crf", str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
+        *video_encode_args(preset),
         "-colorspace", "bt709",
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
@@ -267,6 +263,7 @@ def _encode_upscaled_frames(
     fps: float,
     color_filter: str,
     loudnorm: bool,
+    preset: ExportPreset,
 ) -> None:
     pattern = str(frames_dir / "up_%06d.png")
     cmd = [
@@ -275,14 +272,10 @@ def _encode_upscaled_frames(
         "-i", input_path,
         "-map", "0:v:0", "-map", "1:a?", "-vf", color_filter, "-shortest",
     ]
-    cmd.extend(_audio_args(input_path, loudnorm))
+    cmd.extend(_audio_args(input_path, loudnorm, preset))
     cmd.extend([
         "-c:v", "libx264",
-        "-preset", SOCIAL_VIDEO_PRESET,
-        "-crf", str(SOCIAL_VIDEO_CRF),
-        "-maxrate", SOCIAL_MAXRATE,
-        "-bufsize", SOCIAL_BUFSIZE,
-        "-pix_fmt", "yuv420p",
+        *video_encode_args(preset),
         "-colorspace", "bt709",
         "-color_primaries", "bt709",
         "-color_trc", "bt709",
@@ -310,8 +303,10 @@ def improve_video(
     color_strength: float = 0.5,
     stabilize: bool = False,
     loudnorm: bool = False,
+    export_preset: Any = None,
 ) -> dict[str, Any]:
     """Enhance one video and return output metadata."""
+    preset = normalize_export_preset(export_preset)
     started = time.perf_counter()
     check_cancelled()
     report_progress("probing", 2)
@@ -359,6 +354,7 @@ def improve_video(
         "ai_upscale": False,
         "stabilized": False,
         "loudnorm": bool(loudnorm and _has_audio_stream(input_path)),
+        "export_preset": preset.id,
         "fallback_reason": None,
         "output_path": str(destination),
     }
@@ -429,9 +425,10 @@ def improve_video(
             ai_frames, input_path, str(destination),
             fps=probe["fps"], color_filter=color_only,
             loudnorm=bool(meta["loudnorm"]),
+            preset=preset,
         )
     else:
-        run_ffmpeg(_encode_common(input_path, str(destination), graph, bool(meta["loudnorm"])))
+        run_ffmpeg(_encode_common(input_path, str(destination), graph, bool(meta["loudnorm"]), preset))
 
     if not destination.is_file() or destination.stat().st_size == 0:
         raise RuntimeError("Video enhancement produced no output")
