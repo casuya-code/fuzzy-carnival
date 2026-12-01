@@ -1192,6 +1192,9 @@ export interface PackageResult {
   thumbnail_url: string;
   short_urls: string[];
   duration_seconds?: number;
+  export_quality?: string;
+  export_resolution?: string;
+  export_fps?: string;
 }
 
 export async function previewThumbnail(payload: {
@@ -1247,6 +1250,10 @@ export async function publishPackage(payload: {
   upscale_2k?: boolean;
   /** Export quality preset: fast | social | high | max, or a platform preset id. */
   export_quality?: string;
+  /** Master resolution: source | 1080p | 2k | 4k. */
+  export_resolution?: string;
+  /** Output frame rate: source | 30 | 60. */
+  export_fps?: string;
   /** Explicit quick low-resolution preview; final renders stay full quality. */
   preview?: boolean;
   loudnorm?: boolean;
@@ -1271,6 +1278,8 @@ export async function publishPackage(payload: {
   if (payload.language) fd.append("language", payload.language);
   if (payload.upscale_2k != null) fd.append("upscale_2k", String(payload.upscale_2k));
   if (payload.export_quality) fd.append("export_quality", payload.export_quality);
+  if (payload.export_resolution) fd.append("export_resolution", payload.export_resolution);
+  if (payload.export_fps) fd.append("export_fps", payload.export_fps);
   if (payload.loudnorm != null) fd.append("loudnorm", String(payload.loudnorm));
   if (payload.text_style) fd.append("text_style", JSON.stringify(payload.text_style));
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));

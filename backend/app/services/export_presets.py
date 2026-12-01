@@ -214,6 +214,42 @@ def audio_encode_args(preset: ExportPreset) -> list[str]:
     ]
 
 
+def normalize_export_resolution(value: Any = None) -> str:
+    """Resolve a master export resolution choice."""
+    if value is None or value == "":
+        return "source"
+    key = str(value).strip().lower()
+    if key not in {"source", "1080p", "2k", "4k"}:
+        raise ValueError(f"Unknown export resolution '{value}'. Use source, 1080p, 2k, or 4k")
+    return key
+
+
+def normalize_export_fps(value: Any = None) -> int | None:
+    """Resolve an output frame rate; None keeps the source frame rate."""
+    if value is None or value == "" or value == "source" or value == 0:
+        return None
+    fps = int(value)
+    if fps not in (30, 60):
+        raise ValueError(f"Unsupported export fps '{value}'. Use source, 30, or 60")
+    return fps
+
+
+def target_dims(width: int, height: int, resolution: str) -> tuple[int, int] | None:
+    """Return bounded output dimensions for an explicit resolution choice."""
+    if resolution == "source" or width <= 0 or height <= 0:
+        return None
+    ratio = width / height
+    if resolution == "1080p":
+        dims = (1920, 1080) if ratio >= 1.2 else ((1080, 1920) if ratio <= 1 / 1.2 else (1080, 1080))
+    elif resolution == "2k":
+        dims = (2560, 1440) if ratio >= 1.2 else ((1440, 2560) if ratio <= 1 / 1.2 else (1440, 1440))
+    elif resolution == "4k":
+        dims = (3840, 2160) if ratio >= 1.2 else ((2160, 3840) if ratio <= 1 / 1.2 else (2160, 2160))
+    else:
+        return None
+    return (dims[0] - dims[0] % 2, dims[1] - dims[1] % 2)
+
+
 def preset_catalog() -> dict[str, Any]:
     """Serializable catalog for the quality guide / API consumers."""
     def as_dict(p: ExportPreset) -> dict[str, Any]:
@@ -232,4 +268,6 @@ def preset_catalog() -> dict[str, Any]:
         "default": as_dict(DEFAULT_EXPORT_PRESET),
         "quality_modes": {key: as_dict(p) for key, p in QUALITY_MODE_PRESETS.items()},
         "platform_presets": {key: as_dict(p) for key, p in PLATFORM_EXPORT_PRESETS.items()},
+        "resolutions": ["source", "1080p", "2k", "4k"],
+        "frame_rates": ["source", 30, 60],
     }

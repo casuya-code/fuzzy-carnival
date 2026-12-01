@@ -22,7 +22,7 @@ import { type Language, PackageResult, previewThumbnail, publishPackage, detectB
 import { addDeliverable, getDeliverableById, loadSpeechHistory, loadVideoHistory, VideoHistoryItem } from "@/lib/history";
 import { PartProgress } from "@/components/ProgressBar";
 
-import { getMediaDuration } from "@/lib/media";
+import { getVideoMeta } from "@/lib/media";
 
 import InfoTip from "@/components/InfoTip";
 
@@ -133,6 +133,12 @@ function PublishPackagePageInner() {
   const [loudnorm, setLoudnorm] = useState(true);
 
   const [exportQuality, setExportQuality] = useState<QualityModeId>("high");
+
+  const [exportResolution, setExportResolution] = useState("source");
+
+  const [exportFps, setExportFps] = useState("source");
+
+  const [sourceMeta, setSourceMeta] = useState<{ width: number; height: number } | null>(null);
 
   const [processing, setProcessing] = useState(false);
   const [activePart, setActivePart] = useState(-1);
@@ -286,6 +292,10 @@ function PublishPackagePageInner() {
 
     if (QUALITY_MODES.some((m) => m.id === s.export_quality)) setExportQuality(s.export_quality);
 
+    if (["source", "1080p", "2k", "4k"].includes(s.export_resolution)) setExportResolution(s.export_resolution);
+
+    if (["source", "30", "60"].includes(String(s.export_fps))) setExportFps(String(s.export_fps));
+
     if (typeof s.upscale_2k === "boolean") setUpscale2k(s.upscale_2k);
 
     if (typeof s.loudnorm === "boolean") setLoudnorm(s.loudnorm);
@@ -382,6 +392,8 @@ function PublishPackagePageInner() {
 
     setSelectedVideoUrl(url);
 
+    setSourceMeta(null);
+
     const v = videoHistory.find((x) => x.video_url === url);
 
     if (v?.language) setLanguage(v.language);
@@ -473,6 +485,10 @@ function PublishPackagePageInner() {
 
         export_quality: exportQuality,
 
+        export_resolution: exportResolution,
+
+        export_fps: exportFps,
+
         loudnorm,
 
         text_style: textStyle,
@@ -485,7 +501,7 @@ function PublishPackagePageInner() {
 
       setResult(r);
 
-      addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, duration_seconds: r.duration_seconds, export_quality: exportQuality } });
+      addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, duration_seconds: r.duration_seconds, export_quality: exportQuality, export_resolution: exportResolution, export_fps: exportFps } });
 
       r.shorts.forEach((s) => addDeliverable({ kind: "package", title: `Reel / Short part ${s.part}`, url: s.url, r2_key: s.r2_key, meta: { start_sec: s.start_sec, length_sec: s.length_sec } }));
 
@@ -568,6 +584,10 @@ function PublishPackagePageInner() {
           topic, language,
 
           export_quality: exportQuality,
+
+          export_resolution: exportResolution,
+
+          export_fps: exportFps,
 
           upscale_2k: upscale2k,
 
@@ -717,15 +737,19 @@ function PublishPackagePageInner() {
 
                   setMasterFile(f); setThumb(null); setResult(null);
 
-                  const d = f ? await getMediaDuration(f, "video") : 0;
-
-                  setDeviceDuration(d);
-
-                  fitShorts(d);
+                  if (f) {
+                    const meta = await getVideoMeta(f);
+                    setDeviceDuration(meta.duration);
+                    setSourceMeta(meta.width > 0 && meta.height > 0 ? { width: meta.width, height: meta.height } : null);
+                    fitShorts(meta.duration);
+                  } else {
+                    setDeviceDuration(0);
+                    setSourceMeta(null);
+                  }
 
                 }} />
 
-                {masterFile && <p className="text-[11px] font-mono text-gray-500">{masterFile.name} · {deviceDuration.toFixed(1)}s</p>}
+                {masterFile && <p className="text-[11px] font-mono text-gray-500">{masterFile.name} · {deviceDuration.toFixed(1)}s{sourceMeta ? ` · ${sourceMeta.width}×${sourceMeta.height}` : ""}</p>}
 
                 {devicePreviewUrl && <video controls preload="metadata" src={devicePreviewUrl} className="aspect-video w-full rounded-lg bg-black" />}
 
@@ -1125,6 +1149,37 @@ function PublishPackagePageInner() {
                   ))}
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">Export resolution <InfoTip text="Source keeps the master size. 4K upscales but cannot add real detail." label="Export resolution" focusable={false} /></span>
+                  <select value={exportResolution} onChange={(e) => setExportResolution(e.target.value)} className="w-full rounded-md border border-gray-300 px-2 py-2 text-sm">
+                    <option value="source">Source</option>
+                    <option value="1080p">1080p</option>
+                    <option value="2k">2K</option>
+                    <option value="4k">4K</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-medium text-gray-600">Frame rate <InfoTip text="60fps is only useful when the source has fast motion." label="Frame rate" focusable={false} /></span>
+                  <select value={exportFps} onChange={(e) => setExportFps(e.target.value)} className="w-full rounded-md border border-gray-300 px-2 py-2 text-sm">
+                    <option value="source">Source</option>
+                    <option value="30">30fps</option>
+                    <option value="60">60fps</option>
+                  </select>
+                </label>
+              </div>
+
+              {sourceMeta && Math.min(sourceMeta.width, sourceMeta.height) < 1080 && (
+                <p className="rounded-md bg-amber-50 border border-amber-200 p-2 text-xs text-amber-800">
+                  Source is {sourceMeta.width}×{sourceMeta.height}. Upscaling will not create real detail — start with 1080p or better footage for sharp uploads.
+                </p>
+              )}
+              {sourceMeta && exportResolution === "4k" && Math.max(sourceMeta.width, sourceMeta.height) < 3840 && (
+                <p className="rounded-md bg-red-50 border border-red-200 p-2 text-xs text-red-800">
+                  This source is below 4K. Choosing 4K only enlarges the image and increases file size.
+                </p>
+              )}
 
               <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer select-none">
 

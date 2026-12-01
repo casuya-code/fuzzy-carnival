@@ -175,6 +175,9 @@ export default function QualityGuidePage() {
             </button>
           ))}
         </div>
+        <p className="text-xs text-gray-500 break-words">
+          Apply these in <Link href="/publish-package" className="font-medium text-blue-600 hover:underline">Publish Package</Link> → Master export options. Resolution and frame rate are available there too.
+        </p>
       </section>
 
       <section className="grid gap-4 min-h-[22rem] min-[1367px]:grid-cols-2">

@@ -17,6 +17,9 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageSta
 from app.services.export_presets import (
     audio_encode_args,
     normalize_export_preset,
+    normalize_export_fps,
+    normalize_export_resolution,
+    target_dims,
     video_encode_args,
 )
 from app.services.text_styles import hex_rgb, normalize_lower_third, normalize_text_style
@@ -374,9 +377,11 @@ def export_three_vertical_shorts(
     text_style: dict | None = None,
     lower_third: dict | None = None,
     export_preset: Any = None,
+    export_fps: Any = None,
 ) -> list[str]:
     """Slice a 16:9 master into 3 center-cropped 9:16 Shorts with a top hook banner."""
     preset = normalize_export_preset(export_preset)
+    fps = normalize_export_fps(export_fps)
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     starts = start_times or [0, 45, 90]
@@ -387,6 +392,8 @@ def export_three_vertical_shorts(
     short_paths: list[str] = []
 
     vf = "crop=ih*9/16:ih,scale=1080:1920,setsar=1"
+    if fps:
+        vf += f",fps={fps}"
     for idx, start in enumerate(starts[:3], start=1):
         phase = phases[idx - 1] if idx - 1 < len(phases) else f"PART {idx}"
         label = f"PART {idx}: {phase}"
@@ -468,15 +475,23 @@ def reexport_master_video(
     upscale_2k: bool = False,
     loudnorm: bool = False,
     export_preset: Any = None,
+    export_resolution: Any = "source",
+    export_fps: Any = None,
 ) -> str:
-    """Re-export a master video with social-ready encoding and optional 2K upscale/loudness normalization."""
+    """Re-export a master video with social-ready encoding and optional geometry changes."""
     preset = normalize_export_preset(export_preset)
+    resolution = normalize_export_resolution(export_resolution)
+    fps = normalize_export_fps(export_fps)
     vf_parts = []
-    if upscale_2k:
-        dims = _video_dims(input_path) or (1920, 1080)
+    dims = _video_dims(input_path) or (1920, 1080)
+    tw, th = target_dims(*dims, resolution) or (0, 0)
+    if not tw and upscale_2k:
         tw, th = _target_2k_dims(*dims)
+    if tw and th:
         vf_parts.append(f"scale={tw}:{th}:force_original_aspect_ratio=decrease")
         vf_parts.append(f"pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2:black")
+    if fps:
+        vf_parts.append(f"fps={fps}")
     vf_parts.append("format=yuv420p")
 
     has_audio = _has_audio(input_path)

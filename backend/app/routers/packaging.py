@@ -13,7 +13,11 @@ from app.config import (
     MIN_CLIP_LENGTH_SEC,
     TEMP_AUDIO_DIR,
 )
-from app.services.export_presets import normalize_export_preset
+from app.services.export_presets import (
+    normalize_export_fps,
+    normalize_export_preset,
+    normalize_export_resolution,
+)
 from app.services.naming_utils import build_video_r2_key, get_eat_parts
 from app.services.audio_processor import _media_tools_available, get_duration
 from app.services.packaging_processor import (
@@ -228,6 +232,8 @@ async def packaging_publish(
     text_style: Optional[str] = Form(None),
     lower_third: Optional[str] = Form(None),
     export_quality: str = Form("social"),
+    export_resolution: str = Form("source"),
+    export_fps: str = Form("source"),
 ):
     """Publish the full package: 16:9 master + designed thumbnail + 3 vertical Shorts."""
     _validate(bool(master_video), bool(master_r2_key), hook_words, accent, gradient, clip_length_sec)
@@ -245,11 +251,13 @@ async def packaging_publish(
         lower = _lower_third_or_400(lower_third)
         font_path = _font_path_or_400(font_path)
         normalize_export_preset(export_quality)
+        normalize_export_resolution(export_resolution)
+        normalize_export_fps(export_fps)
         master = _resolve_master(master_video, master_r2_key, work_dir)
 
         # Optional social export pass for the master (YouTube 2K upscale / loudness normalization)
         export_master = master
-        if upscale_2k or loudnorm:
+        if upscale_2k or loudnorm or export_resolution != "source" or export_fps != "source":
             export_master = str(work_dir / "youtube_master_export.mp4")
             reexport_master_video(
                 master,
@@ -257,6 +265,8 @@ async def packaging_publish(
                 upscale_2k=upscale_2k,
                 loudnorm=loudnorm,
                 export_preset=export_quality,
+                export_resolution=export_resolution,
+                export_fps=export_fps,
             )
 
         # 1) Designed thumbnail
@@ -297,6 +307,7 @@ async def packaging_publish(
             text_style=style,
             lower_third=lower,
             export_preset=export_quality,
+            export_fps=export_fps,
         )
 
         # 3) Upload all 5 deliverables to R2 (or /static in local dev)
@@ -347,6 +358,9 @@ async def packaging_publish(
             "short_urls": [s["url"] for s in uploaded_shorts],
             "text_style": style,
             "lower_third": lower,
+            "export_quality": export_quality,
+            "export_resolution": export_resolution,
+            "export_fps": export_fps,
             # Report the uploaded deliverable, not the pre-export master.
             "duration_seconds": get_duration(export_master),
         }

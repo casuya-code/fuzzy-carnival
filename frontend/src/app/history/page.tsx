@@ -62,6 +62,12 @@ const MetaDetails = memo(function MetaDetails({ meta }: { meta?: Record<string, 
   if (typeof meta.export_quality === "string") {
     bits.push(<span key="export-quality">Export {meta.export_quality}</span>);
   }
+  if (typeof meta.export_resolution === "string" && meta.export_resolution !== "source") {
+    bits.push(<span key="export-resolution">{meta.export_resolution}</span>);
+  }
+  if (typeof meta.export_fps === "string" && meta.export_fps !== "source") {
+    bits.push(<span key="export-fps">{meta.export_fps}</span>);
+  }
   if (Array.isArray(meta.steps)) {
     bits.push(<span key="steps">{(meta.steps as string[]).join(" → ")}</span>);
   }

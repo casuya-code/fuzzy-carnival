@@ -3,7 +3,10 @@ from app.services.export_presets import (
     QUALITY_MODE_PRESETS,
     audio_encode_args,
     normalize_export_preset,
+    normalize_export_fps,
+    normalize_export_resolution,
     preset_catalog,
+    target_dims,
     video_encode_args,
 )
 
@@ -60,3 +63,18 @@ def test_catalog_is_serializable():
     assert catalog["default"]["id"] == "default"
     assert "high" in catalog["quality_modes"]
     assert "youtube-1080" in catalog["platform_presets"]
+    assert "4k" in catalog["resolutions"]
+
+
+def test_geometry_normalization():
+    assert normalize_export_resolution(None) == "source"
+    assert normalize_export_resolution("4K") == "4k"
+    assert normalize_export_fps("source") is None
+    assert normalize_export_fps("60") == 60
+
+
+def test_geometry_target_dims():
+    assert target_dims(1920, 1080, "source") is None
+    assert target_dims(1920, 1080, "1080p") == (1920, 1080)
+    assert target_dims(1080, 1920, "4k") == (2160, 3840)
+    assert target_dims(1000, 1000, "2k") == (1440, 1440)
