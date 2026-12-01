@@ -164,18 +164,18 @@ export default function TextToSpeechForm({
 
       <div className="space-y-2">
         <label className="block text-sm font-medium text-gray-700">Language</label>
-        <div className="grid grid-cols-2 gap-2 max-w-md">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => setLanguage("en")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${language === "en" ? "border-blue-500 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${language === "en" ? "border-blue-500 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
           >
             🇬🇧 English
           </button>
           <button
             type="button"
             onClick={() => setLanguage("sw")}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${language === "sw" ? "border-blue-500 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition ${language === "sw" ? "border-blue-500 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}
           >
             🇹🇿 Swahili <InfoTip text="Also called Kiswahili." label="Swahili" focusable={false} />
           </button>
@@ -184,28 +184,28 @@ export default function TextToSpeechForm({
 
       <div className="rounded-lg border bg-gray-50/60 p-3 sm:p-4 space-y-2 text-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-gray-600">Selected voice <InfoTip text="Only use voices and samples you have permission to use." label="Voice permission" /></span>
+          <span className="text-gray-600">Voice <InfoTip text="Only use voices and samples you have permission to use." label="Voice permission" /></span>
           <span className="font-medium text-gray-900 text-right">{ENGINE_LABEL[engine]}</span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-gray-600">Your voice sample</span>
+          <span className="text-gray-600">Sample <InfoTip text="Whether this voice uses your recorded sample." label="Sample info" /></span>
           <span className={`inline-flex items-center gap-1.5 font-medium ${needsSample && !hasSample ? "text-amber-700" : "text-gray-900"}`}>
             {hasSample
               ? "Added"
               : needsSample
-                ? <>Default voice <InfoTip text="No sample added; this voice uses a default voice." label="Default voice" /></>
+                ? <>Default <InfoTip text="No sample added; this voice uses a default voice." label="Default voice" /></>
                 : optionalSampleEngines.includes(engine)
                   ? <>Optional <InfoTip text="Add a sample to clone your voice." label="Optional sample" /></>
-                  : <>Not used <InfoTip text="This voice does not use a sample." label="Sample not used" /></>}
+                  : <>N/A <InfoTip text="This voice does not use a sample." label="Sample not used" /></>}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-gray-600">Noise cleanup</span>
+          <span className="text-gray-600">Cleanup <InfoTip text="Noise reduction applied to your sample." label="Noise cleanup" /></span>
           <span className="font-medium text-gray-900">{denoiseRef ? "On" : "Off"}</span>
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-gray-600">Speaking pace <InfoTip text="Lower = more deliberate with longer gaps (good for narration). Higher = quicker delivery." label="Speaking pace" /></span>
+            <span className="text-gray-600">Pace <InfoTip text="Lower = more deliberate with longer gaps (good for narration). Higher = quicker delivery." label="Speaking pace" /></span>
             <span className="font-medium text-gray-900">
               {pace < 0.95 ? "Slower" : pace > 1.05 ? "Faster" : "Natural"}
             </span>
@@ -222,8 +222,8 @@ export default function TextToSpeechForm({
           />
           <p className={`flex items-center gap-1.5 text-xs ${["mms", "azure"].includes(engine) ? "text-gray-500" : "text-amber-700"}`}>
             {["mms", "azure"].includes(engine)
-              ? <>Pace applied <InfoTip text="Pace control is applied by this voice." label="Pace applied" /></>
-              : <>Pace not applied <InfoTip text="Pace works on Azure Swahili and MMS Swahili." label="Pace not applied" /></>}
+              ? <>Applied <InfoTip text="Pace control is applied by this voice." label="Pace applied" /></>
+              : <>Not applied <InfoTip text="Pace works on Azure Swahili and MMS Swahili." label="Pace not applied" /></>}
           </p>
         </div>
       </div>
