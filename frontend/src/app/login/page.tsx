@@ -67,6 +67,7 @@ function LoginInner() {
             <input
               type="password"
               required
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1 w-full rounded-lg border px-3 py-2 outline-none focus:border-blue-400"
