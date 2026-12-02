@@ -156,13 +156,13 @@ def _concat_demuxer_fallback(
     output: Path,
     runner: Runner,
 ) -> None:
-    """Last-resort join: concat demuxer with stream copy. Parts are already
-    re-encoded at the cut points, so copy join is safe and avoids filter issues."""
+    """Last-resort join: concat demuxer with re-encode for timestamp safety."""
     concat_list = output.parent / "concat_list.txt"
     concat_list.write_text(
         f"file '{part1.resolve().as_posix()}'\nfile '{part2.resolve().as_posix()}'\n",
         encoding="utf-8",
     )
+    has_audio = _has_audio(part1) and _has_audio(part2)
     cmd = [
         "ffmpeg",
         "-y",
@@ -172,13 +172,33 @@ def _concat_demuxer_fallback(
         "0",
         "-i",
         str(concat_list),
-        "-c",
-        "copy",
-        "-movflags",
-        "+faststart",
-        str(output),
+        "-fflags",
+        "+genpts",
+        "-map",
+        "0:v:0",
     ]
-    logger.info("cut join: fallback concat demuxer copy %s+%s", part1, part2)
+    if has_audio:
+        cmd += ["-map", "0:a:0"]
+    cmd += [
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        "30",
+        "-vsync",
+        "cfr",
+    ]
+    if has_audio:
+        cmd += ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
+    else:
+        cmd += ["-an"]
+    cmd += ["-movflags", "+faststart", "-threads", "0", str(output)]
+    logger.info("cut join: fallback concat demuxer reencode %s+%s", part1, part2)
     runner(cmd)
 
 
