@@ -96,6 +96,10 @@ def _extract_command(
             "aac",
             "-b:a",
             "128k",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
             "-movflags",
             "+faststart",
             "-threads",
@@ -154,9 +158,11 @@ def _join_command(
     if kind == "video":
         graph = "[0:v:0][1:v:0]concat=n=2:v=1:a=0[v]"
         maps = ["-map", "[v]"]
+        audio_codec: list[str] = ["-an"]
         if has_audio:
             graph += ";[0:a:0][1:a:0]concat=n=2:v=0:a=1[a]"
             maps += ["-map", "[a]"]
+            audio_codec = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
         return [
             "ffmpeg",
             "-y",
@@ -173,10 +179,7 @@ def _join_command(
             "veryfast",
             "-crf",
             "23",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "128k",
+            *audio_codec,
             "-movflags",
             "+faststart",
             "-threads",
@@ -259,9 +262,18 @@ def cut_media(
             has_audio = kind == "audio" or (
                 _has_audio(part1) and _has_audio(part2)
             )
-            runner(
-                _join_command(part1, part2, kind, has_audio, output_path)
-            )
+            try:
+                runner(
+                    _join_command(part1, part2, kind, has_audio, output_path)
+                )
+            except subprocess.CalledProcessError as exc:
+                # If audio concat fails (stream mismatch/missing), retry video-only.
+                if kind == "video" and has_audio:
+                    runner(
+                        _join_command(part1, part2, kind, False, output_path)
+                    )
+                else:
+                    raise
         elif has_head:
             shutil.copyfile(part1, output_path)
         else:
