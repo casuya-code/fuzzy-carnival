@@ -312,9 +312,11 @@ def generate_word_by_word_ass(
 
     if hook_shown:
         # Layer 1 keeps the opening hook above karaoke/lower-third text.
+        # The script uses WrapStyle 2 to keep karaoke chunks on one line, so
+        # opt the hook back into wrapping (\q1) within its safe-zone margins.
         lines.append(
             f"Dialogue: 1,0:00:00.00,{format_ass_time(hook_duration)},"
-            f"Hook,,0,0,0,,{{\\c{active_color}}}{_ass_escape(hook)}"
+            f"Hook,,0,0,0,,{{\\q1\\c{active_color}}}{_ass_escape(hook)}"
         )
 
     dest = Path(ass_output_path)
@@ -334,10 +336,18 @@ def ass_filter_arg(
     which avoids Windows drive-letter/colon escaping issues entirely.
     """
 
-    # Inside single-quoted FFmpeg values only backslash and apostrophe need
-    # escaping; escaping ':' here double-escapes Windows paths (H35).
+    # FFmpeg filter option values treat ':' , '\' , "'" and brackets as special.
+    # Windows absolute paths include a drive-letter colon, so escape ':' too.
     def _escape(value: str) -> str:
-        return value.replace("\\", "\\\\").replace("'", "\\'")
+        return (
+            value.replace("\\", "/")
+            .replace(":", r"\:")
+            .replace("'", r"\'")
+            .replace("[", r"\[")
+            .replace("]", r"\]")
+            .replace(",", r"\,")
+            .replace(";", r"\;")
+        )
 
     if working_dir:
         name = _escape(os.path.basename(ass_path))

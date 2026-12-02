@@ -20,6 +20,7 @@ const KIND_LABEL: Record<DeliverableItem["kind"], string> = {
   package: "Published Package",
   quality: "Improved Quality",
   cut: "Cut Segments",
+  transform: "Speed & Pitch",
   preset: "Saved Presets",
 };
 
@@ -31,6 +32,7 @@ const KIND_ICON: Record<DeliverableItem["kind"], string> = {
   package: "📦",
   quality: "✨",
   cut: "🪄",
+  transform: "🎛️",
   preset: "⚙️",
 };
 

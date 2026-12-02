@@ -44,6 +44,7 @@ describe("cut transport", () => {
     expect((body.get("video") as File).name).toBe("clip.mp4");
     expect(body.get("remove_start_sec")).toBe("1.5");
     expect(body.get("remove_end_sec")).toBe("4");
+    expect(body.get("snap_to_beat")).toBe("true");
     expect(body.get("language")).toBe("sw");
   });
 
@@ -63,6 +64,7 @@ describe("cut transport", () => {
     const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
     expect(body.audio_r2_key).toBe("audio/voice.mp3");
     expect(body.remove_start_sec).toBe(2);
+    expect(body.snap_to_beat).toBe(true);
   });
 
   it("uses the audio upload endpoint when a file is given", async () => {
@@ -74,12 +76,14 @@ describe("cut transport", () => {
       file: new File(["audio"], "voice.mp3", { type: "audio/mpeg" }),
       remove_start_sec: 0,
       remove_end_sec: 3,
+      snap_to_beat: false,
     });
 
     expect(fetchMock.mock.calls[0][0]).toContain("/api/v1/audio/cut/upload");
     const body = fetchMock.mock.calls[0][1].body as FormData;
     expect((body.get("audio") as File).name).toBe("voice.mp3");
     expect(body.get("remove_end_sec")).toBe("3");
+    expect(body.get("snap_to_beat")).toBe("false");
   });
 
   it("surfaces backend error details", async () => {

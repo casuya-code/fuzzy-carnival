@@ -194,11 +194,14 @@ def render_media_quality(
         url_key = "image_url"
     elif kind == "video-quality":
         output_path = work_dir / "enhanced_output.mp4"
+        svc = _service_params(kind, params)
+        if "export_quality" in svc and "export_preset" not in svc:
+            svc["export_preset"] = svc.pop("export_quality")
         meta = improve_video(
             str(input_path),
             str(output_path),
             str(work_dir),
-            **_service_params(kind, params),
+            **svc,
         )
         variant, default_ext = "Video_Quality", "mp4"
         url_key = "video_url"

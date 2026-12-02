@@ -152,6 +152,7 @@ export type DeliverableKind =
   | "package"
   | "quality"
   | "cut"
+  | "transform"
   | "preset";
 
 export interface DeliverableItem {

@@ -57,7 +57,7 @@ export default function HookTextEditor({
           value={duration}
           aria-label="Hook seconds on screen"
           onChange={(event) => onDurationChange(Number(event.target.value))}
-          className="w-full max-w-[10rem] accent-purple-600"
+          className="w-full max-w-xs accent-purple-600"
         />
         <span className="font-mono tabular-nums">{duration.toFixed(1)}s</span>
         <select

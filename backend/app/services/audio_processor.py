@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 _FFMPEG_AVAILABLE: bool | None = None
 _FFPROBE_AVAILABLE: bool | None = None
+_FFMPEG_FILTERS: set[str] | None = None
 
 
 def _ffmpeg_available() -> bool:
@@ -32,6 +33,33 @@ def _ffprobe_available() -> bool:
     if _FFPROBE_AVAILABLE is None:
         _FFPROBE_AVAILABLE = shutil.which("ffprobe") is not None
     return _FFPROBE_AVAILABLE
+
+
+def has_ffmpeg_filter(name: str) -> bool:
+    """Return True when the local ffmpeg build exposes an audio/video filter."""
+    global _FFMPEG_FILTERS
+    if _FFMPEG_FILTERS is None:
+        if not _ffmpeg_available():
+            _FFMPEG_FILTERS = set()
+            return False
+        try:
+            proc = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-filters"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            filters: set[str] = set()
+            for line in (proc.stdout or "").splitlines():
+                parts = line.split()
+                # ffmpeg -filters format: "<flags> <name> <in->out> <desc>"
+                # Flags are usually 3 chars, but can be shorter in some builds.
+                if len(parts) >= 3 and "->" in parts[2] and 1 <= len(parts[0]) <= 4:
+                    filters.add(parts[1])
+            _FFMPEG_FILTERS = filters
+        except Exception:
+            _FFMPEG_FILTERS = set()
+    return name in _FFMPEG_FILTERS
 
 
 def _media_tools_available() -> bool:
@@ -500,22 +528,56 @@ def _atempo_chain(speed: float) -> str | None:
     return ",".join(f"atempo={f:.5f}" for f in factors)
 
 
+def _rubberband_filter(tempo: float, pitch_semitones: float) -> str | None:
+    """Build a rubberband filter for independent tempo/pitch changes.
+
+    ``tempo`` is a speed factor like atempo (2.0 = twice as fast, preserves
+    pitch when pitch_semitones is 0). ``pitch_semitones`` shifts pitch without
+    changing duration (12 = one octave up).
+    """
+    tempo = float(max(0.25, min(4.0, tempo)))
+    pitch_semitones = float(max(-12.0, min(12.0, pitch_semitones)))
+    if abs(tempo - 1.0) < 1e-3 and abs(pitch_semitones) < 1e-3:
+        return None
+    pitch_scale = 2.0 ** (pitch_semitones / 12.0)
+    return f"rubberband=tempo={tempo:.6f}:pitch={pitch_scale:.8f}"
+
+
+def _transform_audio_filter(tempo: float, pitch_semitones: float) -> str | None:
+    if abs(pitch_semitones) < 1e-3:
+        return _atempo_chain(tempo)
+    # Pitch shifting needs rubberband. Fall back to atempo-only if unavailable.
+    rb = _rubberband_filter(tempo, pitch_semitones)
+    if rb and has_ffmpeg_filter("rubberband"):
+        return rb
+    logger.warning(
+        "rubberband filter unavailable; applying tempo only (pitch shift skipped)"
+    )
+    return _atempo_chain(tempo)
+
+
 def transform_audio(
     input_path: str,
     output_path: str,
     speed: float = 1.0,
     volume: float = 1.0,
     output_format: str = "mp3",
+    pitch_semitones: float = 0.0,
 ) -> str:
-    """Apply expert post-processing: tempo-preserving speed and volume; export as mp3/wav."""
+    """Apply audio post-processing: tempo, pitch shift, and volume.
+
+    ``speed`` changes tempo while preserving pitch (0.25x-4x). ``pitch_semitones``
+    shifts pitch without changing duration (-12..+12). Both can be combined.
+    """
     if not _ffmpeg_available():
         raise RuntimeError("FFmpeg required for audio transform")
     speed = float(max(0.25, min(4.0, speed)))
     volume = float(max(0.0, min(4.0, volume)))
+    pitch_semitones = float(max(-12.0, min(12.0, pitch_semitones)))
     filters = []
-    tempo = _atempo_chain(speed)
-    if tempo:
-        filters.append(tempo)
+    audio_fx = _transform_audio_filter(speed, pitch_semitones)
+    if audio_fx:
+        filters.append(audio_fx)
     if abs(volume - 1.0) > 1e-3:
         filters.append(f"volume={volume:.4f}")
 

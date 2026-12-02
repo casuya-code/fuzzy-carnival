@@ -168,8 +168,8 @@ copies — `.gitignore` excludes them.
 | Accounts | `POST /api/v1/auth/signup`, `/login`, `/profile`, `/change-password`, `/logout-all`, `/password-reset/request`, `/password-reset/confirm`; `GET /me`, `/stats` |
 | Speech | `POST /api/v1/synthesize`, `/normalize`, `/warm` |
 | Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx`, `/fonts/upload` |
-| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `/video/cut`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks |
-| Audio (Cut) | `POST /api/v1/audio/cut` (saved key JSON), `POST /api/v1/audio/cut/upload` (multipart file upload) — remove a time interval and keep the rest |
+| Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `/video/cut`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks; `/video/cut` also accepts `snap_to_beat` |
+| Audio (Cut) | `POST /api/v1/audio/cut` (saved key JSON), `POST /api/v1/audio/cut/upload` (multipart file upload) — remove a time interval and keep the rest. Both accept `snap_to_beat` (default on) to align each edge to the nearest beat/onset and zero crossing |
 | Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio and hook text |
 | Improve Quality | `POST /api/v1/image-quality/process`, `/api/v1/video-quality/process`; `POST /api/v1/{image,video}-quality/jobs`, `GET /jobs/{id}`, `DELETE /jobs/{id}` — shared ordered enhancement pipeline and bounded background jobs |
 | Captions | `POST /api/v1/captions/preview`, `/captions/burn`, `POST /api/v1/timeline` — captions, lower thirds and timed hook text |
@@ -214,7 +214,7 @@ is running.
 3. Type the script, generate speech, preview and save the mastered audio.
 4. In **Speech-and-Background**, add ambient/music layers and export the mix.
 5. In **Trimming & Zooming**, add clips, set trim/aspect, attach the audio, export.
-6. In **Cut Segment**, remove any unwanted time intervals from video or audio files.
+6. In **Cut Segment**, remove any unwanted time intervals from video or audio files. Beat snapping is on by default and moves each edge by up to 0.35s to a clean beat and zero crossing.
 7. In **Animated Captions**, paste the exact script, add a short opening hook and
    burn both into the 1080×1920 Reels-ready video.
 8. In **Publish Package**, set a 3-word hook, choose **Export quality**, preview

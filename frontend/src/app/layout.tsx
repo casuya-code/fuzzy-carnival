@@ -23,7 +23,7 @@ export default function RootLayout({
           <div className="min-[1367px]:flex min-[1367px]:min-h-screen min-[1367px]:items-start">
             <Sidebar />
             <main className="min-w-0 flex-1 p-4 sm:p-6 min-[1367px]:p-8">
-              <div className="mx-auto max-w-5xl">{children}</div>
+              <div className="mx-auto max-w-6xl">{children}</div>
             </main>
           </div>
         </AuthProvider>

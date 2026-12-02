@@ -337,7 +337,7 @@ Add that clause before every generic handler in the four locations.
 
 **H34 — Slot and temp files leak if submission fails after `acquire_slot()`.** `backend/app/routers/video_jobs.py:229-275,303-327,375-414`. **Fix:** wrap create/materialize/spawn in `try/except BaseException` with `store.release_slot()` and `shutil.rmtree(...)`.
 
-**H35 — Bad `.ass` path escaping.** `backend/app/services/captions_processor.py:229-231`. Line 230 inserts `\:`; line 231 re-escapes it into `C\\\:/...`. **Fix:** escape only backslash and apostrophe inside single-quoted filter values; drop colon escaping, including `fontsdir` at `:234`.
+**H35 — Bad `.ass` path escaping.** `backend/app/services/captions_processor.py:229-231`. Line 230 inserts `\:`; line 231 re-escapes it into `C\\\:/...`. **Fix:** normalize backslashes to `/` and escape the drive-letter colon as `\:` for both `ass` and `fontsdir`; also escape `'`, `,`, `;`, `[` and `]`. FFmpeg parses `:` inside filter option values as the next option separator, so an unescaped `C:/...` breaks the graph even inside single quotes. Applied in `ass_filter_arg`.
 
 ---
 

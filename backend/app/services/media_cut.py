@@ -1,8 +1,10 @@
 """Shared precise "remove a time interval" logic for video and audio.
 
 The two remaining pieces are extracted with FFmpeg and re-encoded so the cut
-points are frame-accurate, then joined with the concat demuxer. Keeping this in
-one place avoids the video and audio endpoints drifting apart.
+points are frame-accurate, then joined with FFmpeg's concat *filter*. Unlike the
+concat demuxer with stream copy, the filter decodes both pieces first, so codec
+encoder delay/padding cannot leave a silent gap or overlap at the seam. Keeping
+this in one place avoids the video and audio endpoints drifting apart.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from pathlib import Path
 from typing import Callable, Literal
 
 from app.services.audio_processor import get_duration
+from app.services.beat_snap import snap_cut_points
 from app.services.job_context import run_ffmpeg
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess]
@@ -115,11 +118,91 @@ def _extract_command(
     return cmd
 
 
-def _concat_line(path: str | Path) -> str:
-    # FFmpeg concat files treat backslashes as escapes and single quotes as
-    # quoting. Forward slashes work on Windows too.
-    safe = Path(path).as_posix().replace("'", r"'\''")
-    return f"file '{safe}'\n"
+def _has_audio(path: Path) -> bool:
+    """True when the piece carries an audio stream, so video joins map it."""
+    try:
+        probe = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "a:0",
+                "-show_entries",
+                "stream=codec_type",
+                "-of",
+                "csv=p=0",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return False
+    return bool(probe.stdout.strip())
+
+
+def _join_command(
+    part1: Path,
+    part2: Path,
+    kind: Literal["video", "audio"],
+    has_audio: bool,
+    output: Path,
+) -> list[str]:
+    """Join two re-encoded pieces with the concat filter (no codec-delay gap)."""
+    if kind == "video":
+        graph = "[0:v:0][1:v:0]concat=n=2:v=1:a=0[v]"
+        maps = ["-map", "[v]"]
+        if has_audio:
+            graph += ";[0:a:0][1:a:0]concat=n=2:v=0:a=1[a]"
+            maps += ["-map", "[a]"]
+        return [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(part1),
+            "-i",
+            str(part2),
+            "-filter_complex",
+            graph,
+            *maps,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "23",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            "-threads",
+            "0",
+            str(output),
+        ]
+    graph = "[0:a:0][1:a:0]concat=n=2:v=0:a=1[a]"
+    return [
+        "ffmpeg",
+        "-y",
+        "-i",
+        str(part1),
+        "-i",
+        str(part2),
+        "-filter_complex",
+        graph,
+        "-map",
+        "[a]",
+        "-c:a",
+        "libmp3lame",
+        "-q:a",
+        "4",
+        "-threads",
+        "0",
+        str(output),
+    ]
 
 
 def cut_media(
@@ -129,6 +212,7 @@ def cut_media(
     remove_end_sec: object,
     kind: Literal["video", "audio"],
     *,
+    snap_to_beat: bool = False,
     runner: Runner = run_ffmpeg,
 ) -> CutResult:
     """Remove ``[remove_start_sec, remove_end_sec]`` and describe the result."""
@@ -150,6 +234,10 @@ def cut_media(
 
     start = min(max(start, 0.0), duration)
     end = min(end, duration)
+    if snap_to_beat:
+        start, end = snap_cut_points(
+            src, start, end, duration, runner=runner
+        )
     has_head = start > EDGE_EPSILON_SEC
     has_tail = duration - end > EDGE_EPSILON_SEC
     if not has_head and not has_tail:
@@ -168,28 +256,11 @@ def cut_media(
             runner(_extract_command(src, str(part2), end, None, kind))
 
         if has_head and has_tail:
-            list_file = output_path.parent / "concat.txt"
-            list_file.write_text(
-                _concat_line(part1) + _concat_line(part2), encoding="utf-8"
+            has_audio = kind == "audio" or (
+                _has_audio(part1) and _has_audio(part2)
             )
             runner(
-                [
-                    "ffmpeg",
-                    "-y",
-                    "-f",
-                    "concat",
-                    "-safe",
-                    "0",
-                    "-i",
-                    str(list_file),
-                    "-c",
-                    "copy",
-                    "-movflags",
-                    "+faststart",
-                    "-threads",
-                    "0",
-                    str(output_path),
-                ]
+                _join_command(part1, part2, kind, has_audio, output_path)
             )
         elif has_head:
             shutil.copyfile(part1, output_path)

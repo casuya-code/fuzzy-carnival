@@ -230,13 +230,14 @@ def mix(req: MixRequest):
 class TransformRequest(BaseModel):
     audio_r2_key: str = Field(..., min_length=1)
     speed: float = Field(1.0, ge=0.25, le=4.0)
+    pitch_semitones: float = Field(0.0, ge=-12.0, le=12.0)
     volume: float = Field(1.0, ge=0.0, le=4.0)
     output_format: str = Field("mp3", pattern="^(mp3|wav)$")
 
 
 @router.post("/audio/transform")
 def transform(req: TransformRequest):
-    """Expert export: tempo-preserving speed and/or volume adjustment, rendered to a new file."""
+    """Export a transformed copy: tempo, pitch shift, and/or volume."""
     if not _ffmpeg_available():
         raise HTTPException(
             status_code=503, detail="FFmpeg required for audio transform"
@@ -255,6 +256,62 @@ def transform(req: TransformRequest):
             speed=req.speed,
             volume=req.volume,
             output_format=req.output_format,
+            pitch_semitones=req.pitch_semitones,
+        )
+        r2_key = f"outputs/xf_{job_id}{ext}"
+        url = upload_output(out_path, r2_key)
+        return {
+            "audio_r2_key": r2_key,
+            "audio_url": url,
+            "duration_seconds": get_duration(out_path),
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Transform failed: {e}")
+    finally:
+        _cleanup_dir(work_dir)
+
+
+@router.post("/audio/transform/upload")
+def transform_upload(
+    audio: UploadFile = File(...),
+    speed: float = Form(1.0),
+    pitch_semitones: float = Form(0.0),
+    volume: float = Form(1.0),
+    output_format: str = Form("mp3"),
+):
+    """Upload audio and export a transformed copy: tempo, pitch, and/or volume."""
+    if not _ffmpeg_available():
+        raise HTTPException(status_code=503, detail="FFmpeg required for audio transform")
+    suffix = Path(audio.filename or "").suffix.lower()
+    if suffix not in _ALLOWED_AUDIO_EXTS:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported audio type. Use MP3, WAV, M4A, OGG, FLAC, AAC or WebM.",
+        )
+    fmt = output_format if output_format in ("mp3", "wav") else "mp3"
+    job_id = uuid.uuid4().hex
+    work_dir = TEMP_AUDIO_DIR / "transform_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    src_path = work_dir / f"source{suffix}"
+    ext = ".wav" if fmt == "wav" else ".mp3"
+    out_path = str(work_dir / f"xf_{job_id}{ext}")
+    try:
+        _, prefix = copy_upload_capped(audio, src_path)
+        try:
+            validate_audio_upload(
+                audio.filename or f"source{suffix}", audio.content_type, prefix
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        transform_audio(
+            str(src_path),
+            out_path,
+            speed=speed,
+            volume=volume,
+            output_format=fmt,
+            pitch_semitones=pitch_semitones,
         )
         r2_key = f"outputs/xf_{job_id}{ext}"
         url = upload_output(out_path, r2_key)
@@ -482,6 +539,7 @@ class AudioCutRequest(BaseModel):
     audio_r2_key: str = Field(..., min_length=1)
     remove_start_sec: float = Field(..., ge=0)
     remove_end_sec: float = Field(..., gt=0)
+    snap_to_beat: bool = True
     topic: str = Field("Untitled")
     language: str = Field("en")
 
@@ -501,6 +559,7 @@ def _finish_audio_cut(
     remove_end_sec: float,
     topic: str,
     language: str,
+    snap_to_beat: bool = True,
 ) -> dict:
     final_path = work_dir / "cut.mp3"
     try:
@@ -510,6 +569,7 @@ def _finish_audio_cut(
             remove_start_sec,
             remove_end_sec,
             "audio",
+            snap_to_beat=snap_to_beat,
         )
         r2_key = build_speech_r2_key("cut", language, topic, "mp3")
         url = upload_output(str(final_path), r2_key)
@@ -550,6 +610,7 @@ def cut_audio(req: AudioCutRequest):
             req.remove_end_sec,
             req.topic,
             req.language,
+            req.snap_to_beat,
         )
     finally:
         _cleanup_dir(work_dir)
@@ -560,6 +621,7 @@ def cut_audio_upload(
     audio: UploadFile = File(...),
     remove_start_sec: float = Form(...),
     remove_end_sec: float = Form(...),
+    snap_to_beat: bool = Form(True),
     topic: str = Form("Untitled"),
     language: str = Form("en"),
 ):
@@ -592,6 +654,7 @@ def cut_audio_upload(
             remove_end_sec,
             topic,
             language,
+            snap_to_beat,
         )
     finally:
         _cleanup_dir(work_dir)

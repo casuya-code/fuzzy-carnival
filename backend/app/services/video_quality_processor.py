@@ -274,8 +274,8 @@ def _ai_upscale_frames(
             input_path,
             "-map",
             "0:v:0",
-            "-vsync",
-            "0",
+            "-fps_mode",
+            "passthrough",
             str(frames_dir / "frame_%06d.png"),
         ]
     )

@@ -525,15 +525,41 @@ export async function joinAudio(payload: {
 }
 
 export async function transformAudio(payload: {
-  audio_r2_key: string;
+  file?: File | null;
+  audio_r2_key?: string | null;
   speed?: number;
+  pitch_semitones?: number;
   volume?: number;
   output_format?: "mp3" | "wav";
 }): Promise<{ audio_r2_key?: string; audio_url: string; duration_seconds?: number }> {
+  if (payload.file) {
+    const fd = new FormData();
+    fd.append("audio", payload.file);
+    fd.append("speed", String(payload.speed ?? 1));
+    fd.append("pitch_semitones", String(payload.pitch_semitones ?? 0));
+    fd.append("volume", String(payload.volume ?? 1));
+    fd.append("output_format", payload.output_format || "mp3");
+    const res = await fetch(`${API_BASE}/api/v1/audio/transform/upload`, {
+      method: "POST",
+      headers: { ...backendAuthHeaders() },
+      body: fd,
+    });
+    if (!res.ok) {
+      const detail = extractDetail(await res.text());
+      throw new Error(detail || `Transform failed (${res.status})`);
+    }
+    return res.json();
+  }
   const res = await fetch(`${API_BASE}/api/v1/audio/transform`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...backendAuthHeaders() },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({
+      audio_r2_key: payload.audio_r2_key,
+      speed: payload.speed ?? 1,
+      pitch_semitones: payload.pitch_semitones ?? 0,
+      volume: payload.volume ?? 1,
+      output_format: payload.output_format || "mp3",
+    }),
   });
   if (!res.ok) {
     const detail = extractDetail(await res.text());
@@ -1702,6 +1728,7 @@ export interface CutVideoRequest {
   video_r2_key?: string | null;
   remove_start_sec: number;
   remove_end_sec: number;
+  snap_to_beat?: boolean;
   topic?: string;
   language?: string;
 }
@@ -1711,6 +1738,7 @@ export interface CutAudioRequest {
   audio_r2_key?: string | null;
   remove_start_sec: number;
   remove_end_sec: number;
+  snap_to_beat?: boolean;
   topic?: string;
   language?: string;
 }
@@ -1724,6 +1752,7 @@ export async function cutVideo(payload: CutVideoRequest): Promise<VideoCutResult
   if (payload.video_r2_key) fd.append("video_r2_key", payload.video_r2_key);
   fd.append("remove_start_sec", String(payload.remove_start_sec));
   fd.append("remove_end_sec", String(payload.remove_end_sec));
+  fd.append("snap_to_beat", String(payload.snap_to_beat ?? true));
   fd.append("topic", payload.topic || "Cut");
   fd.append("language", payload.language || "en");
   const res = await fetch(`${API_BASE}/api/v1/video/cut`, {
@@ -1751,6 +1780,7 @@ export async function cutAudio(payload: CutAudioRequest): Promise<AudioCutResult
     fd.append("audio", payload.file, payload.file.name);
     fd.append("remove_start_sec", String(payload.remove_start_sec));
     fd.append("remove_end_sec", String(payload.remove_end_sec));
+    fd.append("snap_to_beat", String(payload.snap_to_beat ?? true));
     fd.append("topic", payload.topic || "Cut");
     fd.append("language", payload.language || "en");
     const res = await fetch(`${API_BASE}/api/v1/audio/cut/upload`, {
@@ -1772,6 +1802,7 @@ export async function cutAudio(payload: CutAudioRequest): Promise<AudioCutResult
       audio_r2_key: payload.audio_r2_key,
       remove_start_sec: payload.remove_start_sec,
       remove_end_sec: payload.remove_end_sec,
+      snap_to_beat: payload.snap_to_beat ?? true,
       topic: payload.topic || "Cut",
       language: payload.language || "en",
     }),

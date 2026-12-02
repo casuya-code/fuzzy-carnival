@@ -69,15 +69,60 @@ def report_progress(stage: str, pct: float) -> None:
     ctx.progress(stage, min(100.0, max(0.0, float(pct))))
 
 
+def _ffmpeg_stderr_text(err: bytes | str | None) -> str:
+    if isinstance(err, (bytes, bytearray)):
+        return err.decode("utf-8", errors="replace")
+    return str(err or "")
+
+
+def _ffmpeg_vsync_compat(cmd: list[str], err: bytes | str | None) -> list[str] | None:
+    """Retry with modern frame-timing flags for newer ffmpeg builds."""
+    if "-vsync" not in cmd:
+        return None
+    text = _ffmpeg_stderr_text(err)
+    if "Unrecognized option 'vsync'" not in text and "Option not found" not in text:
+        return None
+    fixed: list[str] = []
+    i = 0
+    changed = False
+    while i < len(cmd):
+        if cmd[i] == "-vsync" and i + 1 < len(cmd):
+            value = cmd[i + 1]
+            if value == "0":
+                fixed.extend(["-fps_mode", "passthrough"])
+            elif value == "1":
+                fixed.extend(["-fps_mode", "cfr"])
+            elif value == "2":
+                fixed.extend(["-fps_mode", "vfr"])
+            else:
+                fixed.extend(cmd[i : i + 2])
+                i += 2
+                continue
+            changed = True
+            i += 2
+            continue
+        fixed.append(cmd[i])
+        i += 1
+    return fixed if changed else None
+
+
 def run_ffmpeg(
     cmd: list[str], *, check: bool = True, cwd: str | None = None
 ) -> subprocess.CompletedProcess:
     """Run FFmpeg, allowing cooperative cancellation for background jobs."""
     ctx = _job_context.get()
     if ctx is None:
-        return subprocess.run(
-            cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=check
-        )
+        try:
+            return subprocess.run(
+                cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=check
+            )
+        except subprocess.CalledProcessError as exc:
+            compat = _ffmpeg_vsync_compat(cmd, exc.stderr)
+            if compat is None:
+                raise
+            return subprocess.run(
+                compat, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=check
+            )
     check_cancelled()
     proc = subprocess.Popen(
         cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE
@@ -106,6 +151,9 @@ def run_ffmpeg(
                 pass
         raise
     if check and proc.returncode != 0:
+        compat = _ffmpeg_vsync_compat(cmd, err)
+        if compat is not None:
+            return run_ffmpeg(compat, check=check, cwd=cwd)
         raise subprocess.CalledProcessError(
             proc.returncode, cmd, output=out, stderr=err
         )

@@ -329,7 +329,7 @@ function PhotosPageInner() {
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-3 lg:grid-cols-5">
           {[
             { label: "Pictures", value: String(photos.length) },
             { label: "Length", value: `≈${totalPhotoDuration(photos).toFixed(1)}s` },
@@ -430,7 +430,7 @@ function PhotosPageInner() {
         {photos.length === 0 ? (
           <p className="text-xs text-gray-400">No pictures yet. Add at least one to create a video.</p>
         ) : (
-          <ol className="grid gap-2 sm:grid-cols-2 min-[1367px]:grid-cols-3">
+          <ol className="grid gap-2 md:grid-cols-2 min-[1367px]:grid-cols-3">
             {photos.map((photo, index) => (
               <li
                 key={photo.id}
@@ -521,7 +521,7 @@ function PhotosPageInner() {
 
       <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm">
         <h2 className="mb-3 border-b pb-2 text-base sm:text-lg font-semibold">② Video settings</h2>
-        <div className="grid gap-4 min-[1367px]:grid-cols-2">
+        <div className="grid gap-6 xl:grid-cols-2">
           <div className="space-y-4">
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
@@ -565,7 +565,7 @@ function PhotosPageInner() {
               </div>
             </div>
             <div className="rounded-lg border p-3">
-              <label className="flex items-center gap-2 text-sm text-gray-700">
+              <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
                 <span className="w-28 shrink-0">Seconds each</span>
                 <input
                   type="number"
@@ -592,9 +592,9 @@ function PhotosPageInner() {
             <TransitionPicker
               value={transition}
               onChange={setTransition}
-              className="max-w-md"
+              className="max-w-xl"
             />
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
               <span className="w-28 shrink-0">Cut length</span>
               <input
                 type="range"
@@ -603,7 +603,7 @@ function PhotosPageInner() {
                 step={0.1}
                 value={transitionDuration}
                 onChange={(event) => setTransitionDuration(Number(event.target.value))}
-                className="w-full max-w-xs accent-purple-600"
+                className="w-full max-w-md accent-purple-600"
               />
               <span className="font-mono text-xs tabular-nums">{transitionDuration.toFixed(1)}s</span>
             </label>
@@ -744,7 +744,7 @@ function PhotosPageInner() {
                 value={language}
                 aria-label="Language"
                 onChange={(event) => setLanguage(event.target.value as Language)}
-                className="w-full max-w-xs rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+                className="w-full max-w-sm rounded-md border border-gray-300 px-2 py-1.5 text-sm"
               >
                 <option value="en">English (en)</option>
                 <option value="sw">Swahili (sw)</option>
@@ -755,21 +755,23 @@ function PhotosPageInner() {
               <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                 Export options
               </div>
-              {([
-                { label: "Quick low-resolution preview", checked: quickPreview, set: setQuickPreview },
-                { label: "Render in background", checked: backgroundRender, set: setBackgroundRender },
-                { label: "Normalize loudness", checked: loudnorm, set: setLoudnorm },
-                { label: "2K upscale (slower)", checked: upscale2k, set: setUpscale2k },
-              ] as const).map((option) => (
-                <label key={option.label} className="flex items-center gap-2 text-sm text-gray-700">
-                  <input
-                    type="checkbox"
-                    checked={option.checked}
-                    onChange={(event) => option.set(event.target.checked)}
-                  />
-                  {option.label}
-                </label>
-              ))}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([
+                  { label: "Quick low-resolution preview", checked: quickPreview, set: setQuickPreview },
+                  { label: "Render in background", checked: backgroundRender, set: setBackgroundRender },
+                  { label: "Normalize loudness", checked: loudnorm, set: setLoudnorm },
+                  { label: "2K upscale (slower)", checked: upscale2k, set: setUpscale2k },
+                ] as const).map((option) => (
+                  <label key={option.label} className="flex items-center gap-2 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={option.checked}
+                      onChange={(event) => option.set(event.target.checked)}
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
               <p className="text-[11px] text-gray-400">
                 Sets with more than 12 pictures always use the background renderer.
               </p>

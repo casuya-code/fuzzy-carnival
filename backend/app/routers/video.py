@@ -889,6 +889,7 @@ def cut_video(
     video_r2_key: Optional[str] = Form(None),
     remove_start_sec: float = Form(...),
     remove_end_sec: float = Form(...),
+    snap_to_beat: bool = Form(True),
     topic: str = Form("Untitled"),
     language: str = Form("en"),
 ):
@@ -943,7 +944,12 @@ def cut_video(
                 ) from exc
 
         result = cut_media(
-            src, str(work_dir / "cut.mp4"), remove_start_sec, remove_end_sec, "video"
+            src,
+            str(work_dir / "cut.mp4"),
+            remove_start_sec,
+            remove_end_sec,
+            "video",
+            snap_to_beat=snap_to_beat,
         )
         r2_key = build_video_r2_key("Video_Cut", language, topic, "mp4")
         url = upload_output(str(work_dir / "cut.mp4"), r2_key)

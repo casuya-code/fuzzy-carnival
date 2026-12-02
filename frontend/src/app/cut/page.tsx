@@ -32,7 +32,12 @@ interface CutOutcome {
   duration?: number;
   removedStart?: number;
   removedEnd?: number;
+  requestedStart?: number;
+  requestedEnd?: number;
+  beatSnapped?: boolean;
 }
+
+const BEAT_SNAP_EPSILON_SEC = 0.01;
 
 const QUICK_RANGES = [
   { label: "0–5s", start: "0", end: "5" },
@@ -95,6 +100,7 @@ function CutInner() {
 
   const [topic, setTopic] = useState("Cut");
   const [language, setLanguage] = useState<"en" | "sw">("en");
+  const [snapToBeat, setSnapToBeat] = useState(true);
 
   const [savedVideos, setSavedVideos] = useState<SourceOption[]>([]);
   const [savedAudio, setSavedAudio] = useState<SourceOption[]>([]);
@@ -188,9 +194,16 @@ function CutInner() {
         video_r2_key: videoKey.trim() || null,
         remove_start_sec: range.start,
         remove_end_sec: range.end,
+        snap_to_beat: snapToBeat,
         topic: topic.trim() || "Cut",
         language,
       });
+      const adjustedStart = result.removed_start_sec ?? range.start;
+      const adjustedEnd = result.removed_end_sec ?? range.end;
+      const beatSnapped =
+        snapToBeat &&
+        (Math.abs(adjustedStart - range.start) > BEAT_SNAP_EPSILON_SEC ||
+          Math.abs(adjustedEnd - range.end) > BEAT_SNAP_EPSILON_SEC);
       addDeliverable({
         kind: "cut",
         title: `Cut video · ${topic.trim() || "Untitled"}`,
@@ -208,8 +221,11 @@ function CutInner() {
         url: result.video_url,
         key: result.video_r2_key,
         duration: result.duration_seconds,
-        removedStart: result.removed_start_sec,
-        removedEnd: result.removed_end_sec,
+        removedStart: adjustedStart,
+        removedEnd: adjustedEnd,
+        requestedStart: range.start,
+        requestedEnd: range.end,
+        beatSnapped,
       });
     } catch (e) {
       clearTokenIfAuthError(e);
@@ -245,9 +261,16 @@ function CutInner() {
         audio_r2_key: audioKey.trim() || null,
         remove_start_sec: range.start,
         remove_end_sec: range.end,
+        snap_to_beat: snapToBeat,
         topic: topic.trim() || "Cut",
         language,
       });
+      const adjustedStart = result.removed_start_sec ?? range.start;
+      const adjustedEnd = result.removed_end_sec ?? range.end;
+      const beatSnapped =
+        snapToBeat &&
+        (Math.abs(adjustedStart - range.start) > BEAT_SNAP_EPSILON_SEC ||
+          Math.abs(adjustedEnd - range.end) > BEAT_SNAP_EPSILON_SEC);
       addDeliverable({
         kind: "cut",
         title: `Cut audio · ${topic.trim() || "Untitled"}`,
@@ -265,8 +288,11 @@ function CutInner() {
         url: result.audio_url,
         key: result.audio_r2_key,
         duration: result.duration_seconds,
-        removedStart: result.removed_start_sec,
-        removedEnd: result.removed_end_sec,
+        removedStart: adjustedStart,
+        removedEnd: adjustedEnd,
+        requestedStart: range.start,
+        requestedEnd: range.end,
+        beatSnapped,
       });
     } catch (e) {
       clearTokenIfAuthError(e);
@@ -293,7 +319,7 @@ function CutInner() {
           Remove a piece of a video or audio file and keep the rest.{" "}
           <InfoTip
             label="How cutting works"
-            text="Enter the start and end time of the part you want gone. The app keeps everything before and after it, then joins the remaining pieces into one file."
+            text="Enter the start and end time of the part you want gone. The app keeps everything before and after it, then joins the remaining pieces into one file. Beat snapping nudges each edge to a clean beat and zero crossing so the join does not click."
           />
         </p>
       </div>
@@ -444,7 +470,9 @@ function CutInner() {
       <section className="space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5">
         <div>
           <h2 className="text-base font-semibold text-gray-900">2. Choose what to remove</h2>
-          <p className="mt-1 text-xs text-gray-500">Times are in seconds, measured from the start of the file.</p>
+          <p className="mt-1 text-xs text-gray-500">
+            Times are in seconds, measured from the start of the file. With beat snapping on, each edge may move up to 0.35s to land on a beat.
+          </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
@@ -485,6 +513,23 @@ function CutInner() {
               {range.label}
             </button>
           ))}
+        </div>
+        <div className="flex items-start gap-2 rounded-lg bg-gray-50 px-3 py-2">
+          <input
+            id="cut-snap-beat"
+            type="checkbox"
+            checked={snapToBeat}
+            onChange={(e) => setSnapToBeat(e.target.checked)}
+            disabled={busy}
+            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          />
+          <label htmlFor="cut-snap-beat" className="flex-1 text-xs text-gray-600">
+            <span className="font-medium text-gray-700">Snap cuts to the beat</span> — nudges each edge to the nearest beat/onset and zero crossing so the join stays clean.
+          </label>
+          <InfoTip
+            label="Beat snapping"
+            text="The app listens to the audio around each cut point and moves the edge by up to 0.35 seconds to the nearest beat. It then lands on a zero crossing so the remaining audio joins without a click. Turn this off to cut at the exact times you typed."
+          />
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
@@ -563,10 +608,17 @@ function CutInner() {
               <span className="rounded-full bg-blue-50 px-2.5 py-1">Length {outcome.duration.toFixed(1)}s</span>
             )}
             {typeof outcome.removedStart === "number" && typeof outcome.removedEnd === "number" && (
-              <span className="rounded-full bg-red-50 px-2.5 py-1">
-                Removed {outcome.removedStart.toFixed(1)}–{outcome.removedEnd.toFixed(1)}s
+              <span className="rounded-full bg-red-50 px-2.5 py-1" title="The exact range removed after snapping">
+                Removed {outcome.removedStart.toFixed(2)}–{outcome.removedEnd.toFixed(2)}s
               </span>
             )}
+            {outcome.beatSnapped &&
+              typeof outcome.requestedStart === "number" &&
+              typeof outcome.requestedEnd === "number" && (
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-700" title="Beat snapping moved the edges to the nearest beat and zero crossing">
+                  Beat-snapped from {outcome.requestedStart.toFixed(2)}–{outcome.requestedEnd.toFixed(2)}s
+                </span>
+              )}
           </div>
           {outcome.kind === "video" ? (
             <video src={outcome.url} controls playsInline className="aspect-video w-full rounded-lg bg-black" />
