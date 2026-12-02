@@ -190,8 +190,6 @@ def _concat_demuxer_fallback(
         "yuv420p",
         "-r",
         "30",
-        "-vsync",
-        "cfr",
     ]
     if has_audio:
         cmd += ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
