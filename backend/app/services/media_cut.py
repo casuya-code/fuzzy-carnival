@@ -150,6 +150,38 @@ def _has_audio(path: Path) -> bool:
     return bool(probe.stdout.strip())
 
 
+def _concat_demuxer_fallback(
+    part1: Path,
+    part2: Path,
+    output: Path,
+    runner: Runner,
+) -> None:
+    """Last-resort join: concat demuxer with stream copy. Parts are already
+    re-encoded at the cut points, so copy join is safe and avoids filter issues."""
+    concat_list = output.parent / "concat_list.txt"
+    concat_list.write_text(
+        f"file '{part1.resolve().as_posix()}'\nfile '{part2.resolve().as_posix()}'\n",
+        encoding="utf-8",
+    )
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "concat",
+        "-safe",
+        "0",
+        "-i",
+        str(concat_list),
+        "-c",
+        "copy",
+        "-movflags",
+        "+faststart",
+        str(output),
+    ]
+    logger.info("cut join: fallback concat demuxer copy %s+%s", part1, part2)
+    runner(cmd)
+
+
 def _join_command(
     part1: Path,
     part2: Path,
@@ -159,11 +191,25 @@ def _join_command(
 ) -> list[str]:
     """Join two re-encoded pieces with the concat filter (no codec-delay gap)."""
     if kind == "video":
-        graph = "[0:v:0][1:v:0]concat=n=2:v=1:a=0[v]"
+        # Normalize stream params so concat never fails on SAR/fps/format mismatch.
+        vgraph = (
+            "[0:v:0]settb=AVTB,setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2,"
+            "setsar=1,fps=30,format=yuv420p[v0];"
+            "[1:v:0]settb=AVTB,setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2,"
+            "setsar=1,fps=30,format=yuv420p[v1tmp];"
+            "[v1tmp][v0]scale2ref[v1][v0ref];"
+            "[v0ref][v1]concat=n=2:v=1:a=0[v]"
+        )
         maps = ["-map", "[v]"]
         audio_codec: list[str] = ["-an"]
         if has_audio:
-            graph += ";[0:a:0][1:a:0]concat=n=2:v=0:a=1[a]"
+            vgraph += (
+                ";[0:a:0]aformat=sample_rates=48000:channel_layouts=stereo,"
+                "asetpts=PTS-STARTPTS[a0];"
+                "[1:a:0]aformat=sample_rates=48000:channel_layouts=stereo,"
+                "asetpts=PTS-STARTPTS[a1];"
+                "[a0][a1]concat=n=2:v=0:a=1[a]"
+            )
             maps += ["-map", "[a]"]
             audio_codec = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
         return [
@@ -174,7 +220,7 @@ def _join_command(
             "-i",
             str(part2),
             "-filter_complex",
-            graph,
+            vgraph,
             *maps,
             "-c:v",
             "libx264",
@@ -189,7 +235,11 @@ def _join_command(
             "0",
             str(output),
         ]
-    graph = "[0:a:0][1:a:0]concat=n=2:v=0:a=1[a]"
+    graph = (
+        "[0:a:0]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a0];"
+        "[1:a:0]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a1];"
+        "[a0][a1]concat=n=2:v=0:a=1[a]"
+    )
     return [
         "ffmpeg",
         "-y",
@@ -281,13 +331,16 @@ def cut_media(
                 logger.error(
                     "cut join failed (has_audio=%s): %s", has_audio, _ffmpeg_error(exc)
                 )
+                # Fallback 1: drop audio for video joins.
                 if kind == "video" and has_audio:
                     logger.info("cut join: retrying video-only")
-                    runner(
-                        _join_command(part1, part2, kind, False, output_path)
-                    )
+                    try:
+                        runner(_join_command(part1, part2, kind, False, output_path))
+                    except subprocess.CalledProcessError as exc2:
+                        logger.error("cut join video-only failed: %s", _ffmpeg_error(exc2))
+                        _concat_demuxer_fallback(part1, part2, output_path, runner)
                 else:
-                    raise
+                    _concat_demuxer_fallback(part1, part2, output_path, runner)
         elif has_head:
             shutil.copyfile(part1, output_path)
         else:
