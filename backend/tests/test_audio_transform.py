@@ -117,3 +117,22 @@ def test_transform_upload_endpoint_passes_pitch(tmp_path, monkeypatch):
     assert res.status_code == 200, res.text
     assert captured["pitch_semitones"] == 2.0
     assert captured["speed"] == 0.9
+
+
+def test_transform_upload_rejects_out_of_bounds(tmp_path, monkeypatch):
+    monkeypatch.setattr(storage, "TEMP_AUDIO_DIR", tmp_path)
+    monkeypatch.setattr(storage, "_ffmpeg_available", lambda: True)
+
+    res = client.post("/api/v1/audio/transform/upload", files={"audio": ("a.mp3", b"ID3data", "audio/mpeg")}, data={
+        "speed": "8.0",
+        "pitch_semitones": "0",
+        "volume": "1.0",
+        "output_format": "mp3",
+    })
+    assert res.status_code == 400
+    assert "speed" in res.json()["detail"]
+
+
+def test_transform_audio_rejects_non_finite():
+    with pytest.raises(ValueError):
+        audio_processor.transform_audio("in.wav", "out.mp3", speed=float("nan"))

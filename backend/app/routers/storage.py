@@ -1,4 +1,5 @@
 import logging
+import math
 import shutil
 import time
 import uuid
@@ -291,6 +292,13 @@ def transform_upload(
             detail="Unsupported audio type. Use MP3, WAV, M4A, OGG, FLAC, AAC or WebM.",
         )
     fmt = output_format if output_format in ("mp3", "wav") else "mp3"
+    for name, value, lo, hi in (
+        ("speed", speed, 0.25, 4.0),
+        ("pitch_semitones", pitch_semitones, -12.0, 12.0),
+        ("volume", volume, 0.0, 4.0),
+    ):
+        if not math.isfinite(float(value)) or not (lo <= float(value) <= hi):
+            raise HTTPException(status_code=400, detail=f"{name} must be between {lo:g} and {hi:g}")
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "transform_jobs" / job_id
     work_dir.mkdir(parents=True, exist_ok=True)

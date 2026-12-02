@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly
-from math import gcd
+from math import gcd, isfinite
 
 from app.config import TEMP_AUDIO_DIR
 
@@ -571,9 +571,14 @@ def transform_audio(
     """
     if not _ffmpeg_available():
         raise RuntimeError("FFmpeg required for audio transform")
-    speed = float(max(0.25, min(4.0, speed)))
-    volume = float(max(0.0, min(4.0, volume)))
-    pitch_semitones = float(max(-12.0, min(12.0, pitch_semitones)))
+    speed = float(speed)
+    volume = float(volume)
+    pitch_semitones = float(pitch_semitones)
+    if not all(isfinite(v) for v in (speed, volume, pitch_semitones)):
+        raise ValueError("speed, pitch_semitones, and volume must be finite numbers")
+    speed = max(0.25, min(4.0, speed))
+    volume = max(0.0, min(4.0, volume))
+    pitch_semitones = max(-12.0, min(12.0, pitch_semitones))
     filters = []
     audio_fx = _transform_audio_filter(speed, pitch_semitones)
     if audio_fx:
