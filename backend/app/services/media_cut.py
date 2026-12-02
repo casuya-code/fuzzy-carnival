@@ -9,6 +9,7 @@ this in one place avoids the video and audio endpoints drifting apart.
 
 from __future__ import annotations
 
+import logging
 import math
 import shutil
 import subprocess
@@ -19,6 +20,8 @@ from typing import Callable, Literal
 from app.services.audio_processor import get_duration
 from app.services.beat_snap import snap_cut_points
 from app.services.job_context import run_ffmpeg
+
+logger = logging.getLogger(__name__)
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess]
 
@@ -263,12 +266,23 @@ def cut_media(
                 _has_audio(part1) and _has_audio(part2)
             )
             try:
+                logger.info(
+                    "cut join: kind=%s has_audio=%s parts=%s,%s src=%s",
+                    kind,
+                    has_audio,
+                    part1,
+                    part2,
+                    src,
+                )
                 runner(
                     _join_command(part1, part2, kind, has_audio, output_path)
                 )
             except subprocess.CalledProcessError as exc:
-                # If audio concat fails (stream mismatch/missing), retry video-only.
+                logger.error(
+                    "cut join failed (has_audio=%s): %s", has_audio, _ffmpeg_error(exc)
+                )
                 if kind == "video" and has_audio:
+                    logger.info("cut join: retrying video-only")
                     runner(
                         _join_command(part1, part2, kind, False, output_path)
                     )
@@ -279,6 +293,7 @@ def cut_media(
         else:
             shutil.copyfile(part2, output_path)
     except subprocess.CalledProcessError as exc:
+        logger.error("cut ffmpeg failed: %s", _ffmpeg_error(exc))
         raise MediaCutError(_ffmpeg_error(exc)) from exc
     except OSError as exc:
         raise MediaCutError(f"Could not write cut file: {exc}") from exc
