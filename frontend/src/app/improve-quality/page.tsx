@@ -2,7 +2,9 @@
 "use client";
 
 import RequireAuth from "@/components/RequireAuth";
+import DropZone from "@/components/DropZone";
 import InfoTip from "@/components/InfoTip";
+import Link from "next/link";
 import ProgressBar from "@/components/ProgressBar";
 import {
   clearTokenIfAuthError,
@@ -416,6 +418,18 @@ function ImproveQualityPageInner() {
             className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
             aria-label={tab === "image" ? "Upload image" : "Upload video"}
           />
+          <DropZone
+            accept={tab === "image" ? IMAGE_TYPES.join(",") : VIDEO_TYPES.join(",")}
+            label={`Drop ${tab === "image" ? "an image" : "a video"} here`}
+            hint={tab === "image" ? "PNG, JPG or WebP" : "MP4, MOV or WebM"}
+            rejectMessage={
+              tab === "image"
+                ? "Choose a PNG, JPG or WebP image."
+                : "Choose an MP4, MOV or WebM video."
+            }
+            disabled={busy}
+            onFiles={(files) => pickFile(files[0] ?? null)}
+          />
 
           {tab === "video" && videoHistory.length > 0 && (
             <label className="block">
@@ -761,6 +775,14 @@ function ImproveQualityPageInner() {
               >
                 Open in new tab
               </a>
+              {result.kind === "video" && result.r2_key && (
+                <Link
+                  href={`/cut?tab=video&key=${encodeURIComponent(result.r2_key)}`}
+                  className="rounded-lg border border-blue-300 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
+                >
+                  Cut segment →
+                </Link>
+              )}
             </div>
             <p className="text-xs text-gray-500">Saved to My Files so you can find it later.</p>
           </div>

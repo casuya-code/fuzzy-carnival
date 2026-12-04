@@ -1,6 +1,26 @@
 /** Read a file's media metadata entirely in the browser (no upload). */
 const DURATION_TIMEOUT_MS = 8_000;
 
+/** Accept lists shared by the file pickers and the drag-and-drop zones. */
+export const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm";
+export const AUDIO_ACCEPT = "audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm";
+
+/**
+ * Does a dropped file satisfy an `accept` list (mime types and/or extensions)?
+ * Unlike the native input filter this also runs on files from a drag event.
+ */
+export function fileMatchesAccept(file: File, accept: string): boolean {
+  const name = file.name.toLowerCase();
+  const type = (file.type || "").toLowerCase();
+  return accept.split(",").some((raw) => {
+    const entry = raw.trim().toLowerCase();
+    if (!entry) return false;
+    if (entry.startsWith(".")) return name.endsWith(entry);
+    if (entry.endsWith("/*")) return type.startsWith(entry.slice(0, -1));
+    return type === entry;
+  });
+}
+
 export interface VideoMeta {
   duration: number;
   width: number;

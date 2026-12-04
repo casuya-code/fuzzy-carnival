@@ -109,7 +109,7 @@ export default function InstructionManualPage() {
           <Li><b>Voice (main):</b> your recording; the final length usually follows this track.</Li>
           <Li><b>Background sound (optional):</b> ambience like nature or crowd sounds.</Li>
           <Li><b>Music:</b> auto-lowered (ducked) while speaking for clarity.</Li>
-          <Li><b>Join audio:</b> concatenate 2–20 files in order with optional gaps/crossfades.</Li>
+          <Li><b>Join audio:</b> concatenate 2–20 files in order with optional gaps/crossfades — drop files onto the dashed zone, then drag a row to reorder it.</Li>
           <Li><b>Transform:</b> change speed (0.25–4×) or volume of any saved audio.</Li>
           <Li><b>SFX:</b> generate short local sound effects for transitions.</Li>
           <Li>Save layers, then <b>Mix & export</b>. Saved audio can be reused.</Li>
@@ -118,6 +118,9 @@ export default function InstructionManualPage() {
 
       <Section id="quality" title="Improve Quality">
         <p>One hub for a single photo or video. Steps always run in order: denoise → sharpen → upscale → colour correct. Video can be stabilized first.</p>
+        <ul className="space-y-1.5">
+          <Li><b>Drop a file:</b> drag an image or video onto the dashed zone (or use the file picker).</Li>
+        </ul>
         <Sub>Image</Sub>
         <ul className="space-y-1.5">
           <Li><b>Formats:</b> PNG, JPG, WebP (up to 25 MB).</Li>
@@ -142,7 +145,7 @@ export default function InstructionManualPage() {
       <Section id="trimming" title="Edit Video">
         <p>Prepare your video clips and attach your audio.</p>
         <ul className="space-y-1.5">
-          <Li><b>Add clips:</b> upload one or more video clips.</Li>
+          <Li><b>Add clips:</b> drop one or more video clips onto the dashed zone (or upload); drag a table row to reorder how they are stitched.</Li>
           <Li><b>Trim ends:</b> cut clip tails (useful for AI-generated clips).</Li>
           <Li><b>Platform:</b> Reels/Shorts (9:16), Feed (1:1) or YouTube (16:9) sets the shape.</Li>
           <Li><b>Transitions & sounds:</b> cut style and optional local SFX generated at each cut.</Li>
@@ -157,9 +160,11 @@ export default function InstructionManualPage() {
       <Section id="cut" title="Cut Segment">
         <p>Remove a time interval from a video or audio file and keep the rest.</p>
         <ul className="space-y-1.5">
-          <Li><b>Video:</b> upload an MP4/MOV/WebM or pick a saved video; enter remove-from and remove-to seconds.</Li>
-          <Li><b>Audio:</b> upload an audio file or pick saved speech/mix audio, then enter the interval.</Li>
-          <Li>The remaining pieces are joined into one file, previewed, and saved to My Files under Cut Segments.</Li>
+          <Li><b>Video:</b> drop MP4/MOV/WebM files (or pick a saved video); <b>Audio:</b> drop audio files or pick saved speech/mix audio.</Li>
+          <Li><b>Drag &amp; drop:</b> drop one or more files onto the dashed zone to build a queue, then drag the rows to reorder it.</Li>
+          <Li><b>Batch queue:</b> the same remove-from/remove-to interval is applied to every queued file, processed one after another, with a per-file result.</Li>
+          <Li>Each remaining piece is previewed and saved to My Files under Cut Segments.</Li>
+          <Li><b>Handoff:</b> finished videos/audio on other pages have a <b>Cut segment →</b> link that prefills the saved key here.</Li>
           <Li>Use the quick-pick buttons for common 5-second removals, or type exact times.</Li>
         </ul>
       </Section>
@@ -182,7 +187,8 @@ export default function InstructionManualPage() {
       <Section id="captions" title="Add Captions">
         <p>Captions come from your script — audio is not transcribed automatically.</p>
         <ul className="space-y-1.5">
-          <Li><b>Video:</b> upload or pick a saved file.</Li>
+          <Li><b>Video:</b> upload or pick a saved file — or use <b>Fresh (1-pass)</b> to build one from clips.</Li>
+          <Li><b>Clips (Fresh mode):</b> drop MP4/MOV/WebM/MKV files onto the dashed zone; drag a table row to reorder how the clips are joined.</Li>
           <Li><b>Script:</b> paste the exact spoken words; load a saved script; timings are estimated from script + duration.</Li>
           <Li><b>Timing:</b> intro delay, voice duration, words per chunk.</Li>
           <Li><b>Opening hook (optional):</b> short line, duration, top/middle/bottom; uses the shared caption style.</Li>

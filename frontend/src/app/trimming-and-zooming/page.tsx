@@ -12,6 +12,8 @@ import { useSearchParams } from "next/navigation";
 
 import InfoTip from "@/components/InfoTip";
 
+import DropZone from "@/components/DropZone";
+
 import OverlayPicker from "@/components/OverlayPicker";
 
 import PlatformAspectPicker from "@/components/PlatformAspectPicker";
@@ -51,6 +53,8 @@ import {
 import { mapWithConcurrency } from "@/lib/asyncPool";
 
 import { fmtSize } from "@/lib/format";
+
+import { moveItem } from "@/lib/reorder";
 
 import { addDeliverable, addVideoHistory, getDeliverableById, loadSpeechHistory, SpeechHistoryItem } from "@/lib/history";
 import ProgressBar from "@/components/ProgressBar";
@@ -262,7 +266,7 @@ function TrimmingAndZoomingPageInner() {
 
 
 
-  const addClips = (files: FileList | null) => {
+  const addClips = (files: FileList | File[] | null) => {
 
     if (!files) return;
 
@@ -291,26 +295,6 @@ function TrimmingAndZoomingPageInner() {
       if (item) clipUrls.revoke(item.url);
 
       return prev.filter((c) => c.id !== id);
-
-    });
-
-  };
-
-
-
-  const moveClip = (idx: number, dir: -1 | 1) => {
-
-    setClips((prev) => {
-
-      const next = [...prev];
-
-      const j = idx + dir;
-
-      if (j < 0 || j >= next.length) return prev;
-
-      [next[idx], next[j]] = [next[j], next[idx]];
-
-      return next;
 
     });
 
@@ -972,6 +956,24 @@ function TrimmingAndZoomingPageInner() {
 
 
 
+          <DropZone
+
+            accept="video/*,.mp4,.mov,.webm,.mkv"
+
+            label="Drop video clips here"
+
+            hint="MP4, MOV, WEBM or MKV — multiple files are queued in order."
+
+            rejectMessage="Only video clips (MP4, MOV, WEBM, MKV) can be added."
+
+            disabled={processing}
+
+            onFiles={(files) => addClips(files)}
+
+          />
+
+
+
           {clips.length === 0 ? (
 
             <div className="rounded-lg border border-dashed p-6 text-center text-sm text-gray-400">
@@ -1006,9 +1008,47 @@ function TrimmingAndZoomingPageInner() {
 
                   {clips.map((c, i) => (
 
-                    <tr key={c.id} className={i % 2 === 0 ? "bg-white" : "bg-gray-50/40"}>
+                    <tr
 
-                      <td className="px-3 py-2 font-mono text-gray-400 tabular-nums">{i + 1}</td>
+                      key={c.id}
+
+                      draggable={!processing}
+
+                      onDragStart={(event) => {
+
+                        event.dataTransfer.effectAllowed = "move";
+
+                        event.dataTransfer.setData("text/plain", String(i));
+
+                      }}
+
+                      onDragOver={(event) => {
+
+                        event.preventDefault();
+
+                        event.dataTransfer.dropEffect = "move";
+
+                      }}
+
+                      onDrop={(event) => {
+
+                        event.preventDefault();
+
+                        const from = Number(event.dataTransfer.getData("text/plain"));
+
+                        if (Number.isInteger(from) && from >= 0 && from < clips.length && from !== i) {
+
+                          setClips((prev) => moveItem(prev, from, i));
+
+                        }
+
+                      }}
+
+                      className={`${i % 2 === 0 ? "bg-white" : "bg-gray-50/40"} cursor-grab transition hover:bg-blue-50/60 active:cursor-grabbing`}
+
+                    >
+
+                      <td className="px-3 py-2 font-mono text-gray-400 tabular-nums"><span aria-hidden title="Drag to reorder" className="mr-1 select-none text-gray-300">⠿</span>{i + 1}</td>
 
                       <td className="px-3 py-2 max-w-[12rem]">
 
@@ -1028,11 +1068,7 @@ function TrimmingAndZoomingPageInner() {
 
                         <div className="flex justify-end gap-1.5 flex-wrap">
 
-                          <button onClick={() => moveClip(i, -1)} disabled={i === 0} className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-30">↑</button>
-
-                          <button onClick={() => moveClip(i, 1)} disabled={i === clips.length - 1} className="rounded-md border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-30">↓</button>
-
-                          <button onClick={() => removeClip(c.id)} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Remove</button>
+                          <button onClick={() => removeClip(c.id)} aria-label={`Remove ${c.file.name}`} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Remove</button>
 
                         </div>
 
@@ -1518,6 +1554,22 @@ function TrimmingAndZoomingPageInner() {
 
                 </button>
 
+                <DropZone
+
+                  accept="audio/*,.mp3,.wav,.m4a,.aac"
+
+                  label="Drop an audio file here"
+
+                  hint="MP3, WAV or AAC"
+
+                  rejectMessage="Choose an MP3, WAV or AAC file."
+
+                  disabled={processing}
+
+                  onFiles={(files) => setAudioFile(files[0] ?? null)}
+
+                />
+
               </div>
 
             ) : (
@@ -1650,6 +1702,22 @@ function TrimmingAndZoomingPageInner() {
                 Add captions →
 
               </Link>
+
+              {result.video_r2_key && (
+
+                <Link
+
+                  href={`/cut?tab=video&key=${encodeURIComponent(result.video_r2_key)}`}
+
+                  className="rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-50"
+
+                >
+
+                  Cut segment →
+
+                </Link>
+
+              )}
 
               <span className="text-[11px] text-gray-500 font-mono truncate max-w-full">{result.video_r2_key || "video output"}</span>
 

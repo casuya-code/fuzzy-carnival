@@ -841,6 +841,14 @@ function PhotosPageInner() {
               >
                 Add captions →
               </Link>
+              {result.video_r2_key && (
+                <Link
+                  href={`/cut?tab=video&key=${encodeURIComponent(result.video_r2_key)}`}
+                  className="rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                >
+                  Cut segment →
+                </Link>
+              )}
               <span className="max-w-full truncate font-mono text-[11px] text-gray-500">
                 {result.video_r2_key || "video output"}
               </span>

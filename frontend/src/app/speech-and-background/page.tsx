@@ -10,9 +10,15 @@ import { useSearchParams } from "next/navigation";
 
 import InfoTip from "@/components/InfoTip";
 
+import DropZone from "@/components/DropZone";
+
+import Link from "next/link";
+
 import { generateSfx, joinAudio, mixAudio, requestUploadUrl, uploadToR2 } from "@/lib/api";
 
 import { fmtSize } from "@/lib/format";
+
+import { moveItem } from "@/lib/reorder";
 
 import {
 
@@ -721,16 +727,6 @@ function SpeechAndBackgroundPageInner() {
     });
   };
 
-  const moveJoinItem = (idx: number, dir: -1 | 1) => {
-    setJoinItems((prev) => {
-      const j = idx + dir;
-      if (j < 0 || j >= prev.length) return prev;
-      const next = prev.slice();
-      [next[idx], next[j]] = [next[j], next[idx]];
-      return next;
-    });
-  };
-
   const resetJoin = () => {
     setJoinItems((prev) => { prev.forEach((i) => { if (i.url?.startsWith("blob:")) URL.revokeObjectURL(i.url); }); return []; });
     setJoinResult(null);
@@ -1217,6 +1213,20 @@ function SpeechAndBackgroundPageInner() {
               onChange={(e) => setFile(e.target.files?.[0] || null)}
 
               className="w-full text-sm text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-blue-700"
+
+            />
+
+            <DropZone
+
+              accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
+
+              label="Drop an audio file here"
+
+              hint="MP3, WAV, M4A, OGG or FLAC"
+
+              rejectMessage="Choose an MP3, WAV, M4A, OGG or FLAC file."
+
+              onFiles={(files) => setFile(files[0] ?? null)}
 
             />
 
@@ -1899,6 +1909,22 @@ function SpeechAndBackgroundPageInner() {
 
               </span>
 
+              {mergeResult.audio_r2_key && (
+
+                <Link
+
+                  href={`/cut?tab=audio&key=${encodeURIComponent(mergeResult.audio_r2_key)}`}
+
+                  className="rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-50"
+
+                >
+
+                  Cut segment →
+
+                </Link>
+
+              )}
+
             </div>
 
           </div>
@@ -1927,16 +1953,42 @@ function SpeechAndBackgroundPageInner() {
           <span className="text-[11px] text-gray-400">{joinItems.length} file{joinItems.length === 1 ? "" : "s"}</span>
         </div>
 
+        <DropZone
+          accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
+          label="Drop audio files here"
+          hint="MP3, WAV, M4A, AAC, OGG or FLAC — added to the end of the list."
+          rejectMessage="Only audio files can be added here."
+          onFiles={(files) => void addJoinFiles(files)}
+        />
+
         {joinItems.length > 0 && (
           <ul className="divide-y rounded-md border bg-gray-50">
             {joinItems.map((item, idx) => (
-              <li key={item.id} className="flex items-center gap-2 px-3 py-2 text-xs">
+              <li
+                key={item.id}
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", String(idx));
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const from = Number(event.dataTransfer.getData("text/plain"));
+                  if (Number.isInteger(from) && from >= 0 && from < joinItems.length && from !== idx) {
+                    setJoinItems((prev) => moveItem(prev, from, idx));
+                  }
+                }}
+                className="flex cursor-grab items-center gap-2 px-3 py-2 text-xs transition hover:bg-blue-50/60 active:cursor-grabbing"
+              >
+                <span aria-hidden className="select-none text-gray-300" title="Drag to reorder">⠿</span>
                 <span className="w-5 text-[11px] font-mono text-gray-400">{idx + 1}</span>
                 <span className="flex-1 truncate text-gray-700" title={item.name}>{item.name}</span>
                 <span className="text-[10px] text-gray-400">{item.size ? fmtSize(item.size) : ""}</span>
-                <button type="button" onClick={() => moveJoinItem(idx, -1)} disabled={idx === 0} className="rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-30">↑</button>
-                <button type="button" onClick={() => moveJoinItem(idx, 1)} disabled={idx === joinItems.length - 1} className="rounded border px-1.5 py-0.5 text-[11px] disabled:opacity-30">↓</button>
-                <button type="button" onClick={() => removeJoinItem(item.id)} className="rounded border border-red-200 px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-50">✕</button>
+                <button type="button" onClick={() => removeJoinItem(item.id)} aria-label={`Remove ${item.name}`} className="rounded border border-red-200 px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-50">✕</button>
               </li>
             ))}
           </ul>
@@ -1979,6 +2031,9 @@ function SpeechAndBackgroundPageInner() {
             <div className="flex items-center gap-3 flex-wrap">
               <a href={joinResult.audio_url} download={`joined-${joinResult.audio_r2_key?.split("/").pop() || `output.${joinFormat}`}`} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">⬇ Download {joinFormat.toUpperCase()}</a>
               <span className="text-[11px] text-gray-500 font-mono truncate max-w-full">{joinResult.audio_r2_key || "joined output"}</span>
+              {joinResult.audio_r2_key && (
+                <Link href={`/cut?tab=audio&key=${encodeURIComponent(joinResult.audio_r2_key)}`} className="rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50">Cut segment →</Link>
+              )}
             </div>
           </div>
         )}

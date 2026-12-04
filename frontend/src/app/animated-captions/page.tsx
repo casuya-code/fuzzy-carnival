@@ -21,6 +21,8 @@ import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
 
 import InfoTip from "@/components/InfoTip";
 
+import Link from "next/link";
+
 import PlatformAspectPicker from "@/components/PlatformAspectPicker";
 
 import {
@@ -57,7 +59,8 @@ import {
 
 } from "@/lib/history";
 
-import { getMediaDuration } from "@/lib/media";
+import { fileMatchesAccept, getMediaDuration } from "@/lib/media";
+import { moveItem } from "@/lib/reorder";
 import ProgressBar from "@/components/ProgressBar";
 
 import { createObjectUrlRegistry } from "@/lib/objectUrls";
@@ -95,6 +98,9 @@ import {
 
 
 interface ClipItem { id: string; file: File; url: string; }
+
+/** Accept list shared by the clip picker and the drop zone. */
+const CLIP_ACCEPT = "video/*,.mp4,.mov,.webm,.mkv";
 
 interface CaptionResult {
 
@@ -172,6 +178,10 @@ function AnimatedCaptionsPageInner() {
 
 
   const [clips, setClips] = useState<ClipItem[]>([]);
+
+  const [clipsDragging, setClipsDragging] = useState(false);
+
+  const [clipDropError, setClipDropError] = useState<string | null>(null);
 
   const [audioMode, setAudioMode] = useState<"upload" | "history">("history");
 
@@ -544,7 +554,23 @@ function AnimatedCaptionsPageInner() {
 
     if (!files) return;
 
-    const next: ClipItem[] = Array.from(files).map((f) => ({
+    const all = Array.from(files);
+
+    const accepted = all.filter((f) => fileMatchesAccept(f, CLIP_ACCEPT));
+
+    const rejectedCount = all.length - accepted.length;
+
+    if (rejectedCount > 0) {
+
+      setClipDropError(`Skipped ${rejectedCount} ${rejectedCount === 1 ? "file" : "files"} — only video clips (MP4, MOV, WEBM, MKV) can be added.`);
+
+    } else {
+
+      setClipDropError(null);
+
+    }
+
+    const next: ClipItem[] = accepted.map((f) => ({
 
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
 
@@ -554,7 +580,7 @@ function AnimatedCaptionsPageInner() {
 
     }));
 
-    setClips((prev) => [...prev, ...next]);
+    if (next.length > 0) setClips((prev) => [...prev, ...next]);
 
   };
 
@@ -572,21 +598,61 @@ function AnimatedCaptionsPageInner() {
 
   };
 
-  const moveClip = (idx: number, dir: -1 | 1) => {
 
-    setClips((prev) => {
 
-      const next = [...prev];
+  /** Handle a file drop on the clips drop zone (the input's accept filter does not apply to drops). */
 
-      const j = idx + dir;
+  const onClipsDrop = (event: React.DragEvent) => {
 
-      if (j < 0 || j >= next.length) return prev;
+    event.preventDefault();
 
-      [next[idx], next[j]] = [next[j], next[idx]];
+    setClipsDragging(false);
 
-      return next;
+    addClips(event.dataTransfer?.files ?? null);
 
-    });
+  };
+
+
+
+  /** Drag one clip row to a new position (same pattern as the Photos page). */
+
+  const clipDragIndexRef = useRef<number | null>(null);
+
+  const onClipDragStart = (index: number) => (event: React.DragEvent) => {
+
+    clipDragIndexRef.current = index;
+
+    event.dataTransfer.effectAllowed = "move";
+
+    event.dataTransfer.setData("text/plain", String(index));
+
+  };
+
+  const onClipDragOver = (event: React.DragEvent) => {
+
+    event.preventDefault();
+
+    event.dataTransfer.dropEffect = "move";
+
+  };
+
+  const onClipDrop = (index: number) => (event: React.DragEvent) => {
+
+    event.preventDefault();
+
+    const from = clipDragIndexRef.current;
+
+    clipDragIndexRef.current = null;
+
+    if (from === null) return;
+
+    const raw = event.dataTransfer.getData("text/plain");
+
+    const source = raw === "" ? from : Number(raw);
+
+    if (!Number.isInteger(source) || source === index) return;
+
+    setClips((prev) => moveItem(prev, source, index));
 
   };
 
@@ -1116,13 +1182,35 @@ function AnimatedCaptionsPageInner() {
 
                 <div className="flex flex-wrap items-center gap-2">
 
-                  <input ref={clipInputRef} type="file" accept="video/*,.mp4,.mov,.webm,.mkv" multiple className="hidden" onChange={(e) => { addClips(e.target.files); e.target.value = ""; }} />
+                  <input ref={clipInputRef} type="file" accept={CLIP_ACCEPT} multiple className="hidden" onChange={(e) => { addClips(e.target.files); e.target.value = ""; }} />
 
                   <button type="button" onClick={() => clipInputRef.current?.click()} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">＋ Add clips</button>
 
                   <span className="text-[11px] font-mono text-gray-400">n = {clips.length}</span>
 
                 </div>
+
+                <div
+
+                  onDragOver={(e) => { e.preventDefault(); setClipsDragging(true); }}
+
+                  onDragLeave={() => setClipsDragging(false)}
+
+                  onDrop={onClipsDrop}
+
+                  className={`rounded-lg border-2 border-dashed px-3 py-4 text-center text-xs transition ${clipsDragging ? "border-blue-500 bg-blue-50 text-blue-700" : "border-gray-300 bg-gray-50 text-gray-500"}`}
+
+                >
+
+                  Drop video clips here — MP4, MOV, WEBM or MKV. Drag a row below to reorder it.
+
+                </div>
+
+                {clipDropError && (
+
+                  <p role="alert" className="rounded bg-red-50 px-2 py-1.5 text-xs text-red-700">{clipDropError}</p>
+
+                )}
 
                 {clips.length > 0 && (
 
@@ -1132,7 +1220,7 @@ function AnimatedCaptionsPageInner() {
 
                       <thead className="bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500">
 
-                        <tr><th className="px-2 py-1.5 text-left">#</th><th className="px-2 py-1.5 text-left">Clip</th><th className="px-2 py-1.5 text-right">Order</th></tr>
+                        <tr><th className="px-2 py-1.5 text-left">#</th><th className="px-2 py-1.5 text-left">Clip</th><th className="px-2 py-1.5 text-right">Remove</th></tr>
 
                       </thead>
 
@@ -1140,23 +1228,31 @@ function AnimatedCaptionsPageInner() {
 
                         {clips.map((c, i) => (
 
-                          <tr key={c.id} className={i % 2 ? "bg-gray-50/40" : "bg-white"}>
+                          <tr
 
-                            <td className="px-2 py-1.5 font-mono text-gray-400">{i + 1}</td>
+                            key={c.id}
+
+                            draggable
+
+                            onDragStart={onClipDragStart(i)}
+
+                            onDragOver={onClipDragOver}
+
+                            onDrop={onClipDrop(i)}
+
+                            onDragEnd={() => { clipDragIndexRef.current = null; setClipsDragging(false); }}
+
+                            className={`${i % 2 ? "bg-gray-50/40" : "bg-white"} cursor-grab transition hover:bg-blue-50/60 active:cursor-grabbing`}
+
+                          >
+
+                            <td className="px-2 py-1.5 font-mono text-gray-400"><span aria-hidden title="Drag to reorder" className="mr-1 select-none text-gray-300">⠿</span>{i + 1}</td>
 
                             <td className="px-2 py-1.5 max-w-[10rem] truncate" title={c.file.name}>{c.file.name}</td>
 
-                            <td className="px-2 py-1.5">
+                            <td className="px-2 py-1.5 text-right">
 
-                              <div className="flex justify-end gap-1">
-
-                                <button onClick={() => moveClip(i, -1)} disabled={i === 0} className="rounded border px-1.5 text-gray-600 disabled:opacity-30">↑</button>
-
-                                <button onClick={() => moveClip(i, 1)} disabled={i === clips.length - 1} className="rounded border px-1.5 text-gray-600 disabled:opacity-30">↓</button>
-
-                                <button onClick={() => removeClip(c.id)} className="rounded border border-red-200 px-1.5 text-red-600">×</button>
-
-                              </div>
+                              <button onClick={() => removeClip(c.id)} aria-label={`Remove ${c.file.name}`} className="rounded border border-red-200 px-1.5 text-red-600">×</button>
 
                             </td>
 
@@ -1851,6 +1947,8 @@ function AnimatedCaptionsPageInner() {
               <a href={result.video_url} download={`captioned-${result.video_r2_key?.split("/").pop() || "output.mp4"}`} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">⬇ Download MP4</a>
 
               {result.ass_url && <a href={result.ass_url} download className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100">⬇ Soft subtitles (.ass)</a>}
+
+              {result.video_r2_key && <Link href={`/cut?tab=video&key=${encodeURIComponent(result.video_r2_key)}`} className="rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50">Cut segment →</Link>}
 
               <span className="text-[11px] text-gray-500 font-mono truncate max-w-full">{result.video_r2_key || "video output"}</span>
 

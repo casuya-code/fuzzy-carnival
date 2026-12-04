@@ -1,10 +1,13 @@
 "use client";
 
 import RequireAuth from "@/components/RequireAuth";
+import DropZone from "@/components/DropZone";
 import InfoTip from "@/components/InfoTip";
+import Link from "next/link";
 import { clearTokenIfAuthError, transformAudio } from "@/lib/api";
 import { downloadUrl } from "@/lib/download";
 import { addDeliverable, loadDeliverables, loadSpeechHistory } from "@/lib/history";
+import { AUDIO_ACCEPT } from "@/lib/media";
 import { useEffect, useState } from "react";
 
 interface SourceOption { key: string; label: string; }
@@ -99,6 +102,14 @@ function AudioTransformInner() {
             {audioFile && <button type="button" onClick={() => setAudioFile(null)} className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50">Clear</button>}
           </div>
           {audioFile && <p className="mt-1 truncate text-xs text-gray-500">Selected: {audioFile.name}</p>}
+          <DropZone
+            accept={AUDIO_ACCEPT}
+            label="Drop an audio file here"
+            hint="MP3, WAV, M4A, OGG, FLAC, AAC or WebM"
+            rejectMessage="Choose an MP3, WAV, M4A, OGG, FLAC, AAC or WebM file."
+            disabled={busy}
+            onFiles={(files) => setAudioFile(files[0] ?? null)}
+          />
         </div>
         <div>
           <label htmlFor="at-key" className="mb-1 block text-xs font-medium text-gray-600">Or saved audio key</label>
@@ -163,6 +174,7 @@ function AudioTransformInner() {
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={() => void downloadUrl(outcome.url, outcome.key.split("/").pop() || `transform.${format}`)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Download</button>
             <a href={outcome.url} target="_blank" rel="noreferrer" className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Open</a>
+            <Link href={`/cut?tab=audio&key=${encodeURIComponent(outcome.key)}`} className="rounded-lg border border-blue-300 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50">Cut segment →</Link>
           </div>
         </section>
       )}

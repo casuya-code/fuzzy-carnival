@@ -30,13 +30,18 @@ and a FastAPI backend.
 | Mix Audio | `/speech-and-background` | Three-layer mix (voice + ambient + music) with ducking and mastering |
 | Improve Quality | `/improve-quality` | Denoise, sharpen, upscale and colour-correct one image or video, with optional Pro AI mode |
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
-| Cut Segment | `/cut` | Remove a time interval from a video or audio file and keep the rest |
+| Cut Segment | `/cut` | Remove a time interval from a video or audio file and keep the rest (drag-and-drop batch queue) |
 | Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
-| Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass |
+| Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass; drag-and-drop clip queue for Fresh mode |
 | Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files, with export-quality presets |
 | Quality Guide | `/quality-guide` | Facebook / Instagram / YouTube export settings, quality modes, and upload checklists |
 | Profile | `/profile` | View email, add optional name/phone/avatar, change password |
 | Help | `/instruction-manual` | Public, no account required |
+
+Most tool pages accept **drag & drop**: drop files onto the dashed zone to load
+them, and drag rows in a queue (Cut, Captions, Edit Video, Join audios) to
+reorder how they are processed. Finished results carry a **Cut segment →** link
+that prefills the Cut page with the saved key.
 
 Public pages (`/`, `/quality-guide`, `/instruction-manual`, `/login`, `/signup`, `/reset-password`)
 can be browsed without an account; all creation tools require sign-in. The home
@@ -214,7 +219,7 @@ is running.
 3. Type the script, generate speech, preview and save the mastered audio.
 4. In **Speech-and-Background**, add ambient/music layers and export the mix.
 5. In **Trimming & Zooming**, add clips, set trim/aspect, attach the audio, export.
-6. In **Cut Segment**, remove any unwanted time intervals from video or audio files. Beat snapping is on by default and moves each edge by up to 0.35s to a clean beat and zero crossing.
+6. In **Cut Segment**, drop one or more files to build a drag-and-drop queue (rows can be dragged to reorder), then remove any unwanted time intervals from each in turn. Beat snapping is on by default and moves each edge by up to 0.35s to a clean beat and zero crossing.
 7. In **Animated Captions**, paste the exact script, add a short opening hook and
    burn both into the 1080×1920 Reels-ready video.
 8. In **Publish Package**, set a 3-word hook, choose **Export quality**, preview
