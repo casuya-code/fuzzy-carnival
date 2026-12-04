@@ -51,6 +51,12 @@ def test_default_style_stays_visually_compatible():
     )
 
 
+import sys
+
+import pytest
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows path escaping test")
 def test_ass_filter_escapes_windows_paths_for_ffmpeg():
     arg = ass_filter_arg(
         r"C:\Users\Admin\temp_audio\captions.ass",

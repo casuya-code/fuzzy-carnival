@@ -569,13 +569,13 @@ def transform_audio(
     ``speed`` changes tempo while preserving pitch (0.25x-4x). ``pitch_semitones``
     shifts pitch without changing duration (-12..+12). Both can be combined.
     """
-    if not _ffmpeg_available():
-        raise RuntimeError("FFmpeg required for audio transform")
     speed = float(speed)
     volume = float(volume)
     pitch_semitones = float(pitch_semitones)
     if not all(isfinite(v) for v in (speed, volume, pitch_semitones)):
         raise ValueError("speed, pitch_semitones, and volume must be finite numbers")
+    if not _ffmpeg_available():
+        raise RuntimeError("FFmpeg required for audio transform")
     speed = max(0.25, min(4.0, speed))
     volume = max(0.0, min(4.0, volume))
     pitch_semitones = max(-12.0, min(12.0, pitch_semitones))
