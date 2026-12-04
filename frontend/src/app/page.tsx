@@ -56,6 +56,14 @@ const tools = [
     step: "3a",
   },
   {
+    href: "/music-studio",
+    icon: "🎹",
+    title: "Music Studio",
+    desc: "Create beats, record samples, and export with provenance.",
+    tip: "Build original tracks in a browser DAW, manage your sample vault, and generate a SHA-256 provenance certificate.",
+    step: "3b",
+  },
+  {
     href: "/animated-captions",
     icon: "💬",
     title: "Captions",
@@ -151,6 +159,7 @@ export default function Home() {
           <span className="rounded-full bg-gray-50 px-2 py-1">✂️ Edit Video</span>
           <span className="rounded-full bg-gray-50 px-2 py-1">🪄 Cut Segment</span>
           <span className="rounded-full bg-gray-50 px-2 py-1">🖼️ Photos → Video</span>
+          <span className="rounded-full bg-gray-50 px-2 py-1">🎹 Music Studio</span>
           <span className="rounded-full bg-gray-50 px-2 py-1">💬 Captions</span>
           <span className="rounded-full bg-gray-50 px-2 py-1">📦 Publish</span>
           <span className="rounded-full bg-gray-50 px-2 py-1">🗂️ Files</span>

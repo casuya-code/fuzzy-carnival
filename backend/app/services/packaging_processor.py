@@ -413,6 +413,49 @@ def _has_audio(path: str) -> bool:
         return False
 
 
+HOOK_BANNER_W = 300
+HOOK_BANNER_H = 1920
+
+
+def _vertical_column(
+    draw: ImageDraw.ImageDraw,
+    text: str,
+    max_height: int,
+    base_size: int,
+    min_size: int,
+    font_path: str | None,
+    style: dict | None,
+    fill: tuple[int, int, int],
+    outline: tuple[int, int, int] | None,
+    stroke: int,
+) -> Image.Image:
+    """Render text rotated 90° CCW so it reads bottom → top, shrunk to fit."""
+    size = base_size
+    while True:
+        font = resolve_font(size, font_path, style)
+        bbox = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
+        width = bbox[2] - bbox[0] + 2 * stroke + 10
+        if width <= max_height or size <= min_size:
+            break
+        size -= 4
+    pad = stroke + 5
+    layer = Image.new(
+        "RGBA",
+        (width, bbox[3] - bbox[1] + 2 * pad),
+        (0, 0, 0, 0),
+    )
+    _draw_text(
+        ImageDraw.Draw(layer),
+        (pad - bbox[0], pad - bbox[1]),
+        text,
+        font,
+        fill + (255,),
+        stroke,
+        outline + (255,) if outline else None,
+    )
+    return layer.rotate(90, expand=True)
+
+
 def _make_banner(
     path: str,
     label: str,
@@ -422,8 +465,12 @@ def _make_banner(
     style: dict | None = None,
     lower_third: dict | None = None,
 ) -> None:
-    """Draw the Shorts hook banner with the shared style and optional labels."""
-    w, h = 1080, 180
+    """Vertical 9:16 hook banner: right edge, text reads bottom → top.
+
+    Uses at most two columns (hook + labels) and shrinks the type until it fits
+    the full-height safe area, so long hooks never spill off the short clip.
+    """
+    w, h = HOOK_BANNER_W, HOOK_BANNER_H
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     styled = style is not None and style["preset"] != "default"
@@ -433,44 +480,65 @@ def _make_banner(
         bg = hex_rgb(style["background_color"]) + (alpha,)
     else:
         bg = (8, 8, 12, 205)
-    d.rounded_rectangle([0, 0, w, h], radius=24, fill=bg)
+    d.rounded_rectangle([0, 0, w - 1, h - 1], radius=30, fill=bg)
 
-    render_style = style if styled else None
     scale = style["font_scale"] / 100.0 if styled else 1.0
-    stroke = style["outline_width"] // 2 if styled else 0
-    outline = hex_rgb(style["outline_color"]) + (255,) if styled else None
+    stroke = max(1, style["outline_width"] // 2) if styled else 2
+    outline = hex_rgb(style["outline_color"]) if styled else (0, 0, 0)
     base_rgb = hex_rgb(style["base_color"]) if styled else (255, 255, 255)
     active_rgb = hex_rgb(style["highlight_color"]) if styled else accent_rgb
+    # A default/absent style should keep the legacy bold hook look; passing the
+    # default style dict here would silently switch the banner to a regular font.
+    render_style = style if styled else None
 
     lower = normalize_lower_third(lower_third)
     labels = [lower[key] for key in ("speaker", "location", "topic") if lower[key]]
-    label_size = int(66 * scale)
-    sub_size = int(34 * scale)
-    if labels:
-        label_size = min(label_size, 46)
-        sub_size = min(sub_size, 30)
 
-    f1, _ = _fit_font(d, label, label_size, w - 72, font_path, render_style)
-    _draw_text(
-        d, (36, 12 if labels else 20), label, f1, base_rgb + (255,), stroke, outline
+    hook_text = (title or label).upper()
+    sub_parts: list[str] = []
+    if title:
+        sub_parts.append(label.upper())
+    if labels:
+        sub_parts.append("  •  ".join(labels))
+    sub_text = "  /  ".join(sub_parts)
+
+    max_height = h - 140
+    hook_col = _vertical_column(
+        d, hook_text, max_height, int(76 * scale), 18,
+        font_path, render_style, active_rgb, outline, stroke,
     )
+    columns = [hook_col]
 
-    if labels:
-        text = "  •  ".join(labels)
-        f2, _ = _fit_font(d, text, sub_size, w - 72, font_path, render_style)
-        _draw_text(d, (38, 88), text, f2, active_rgb + (255,), stroke, outline)
-        if title:
-            f3, _ = _fit_font(
-                d, title.upper(), int(24 * scale), w - 72, font_path, render_style
+    # If the hook itself is too long, split it into two columns and drop the
+    # label column so the banner stays at two columns.
+    if hook_col.height > max_height and " " in hook_text:
+        words = hook_text.split()
+        middle = len(words) // 2
+        columns = [
+            _vertical_column(
+                d, " ".join(words[:middle]), max_height, int(70 * scale), 18,
+                font_path, render_style, active_rgb, outline, stroke,
+            ),
+            _vertical_column(
+                d, " ".join(words[middle:]), max_height, int(70 * scale), 18,
+                font_path, render_style, active_rgb, outline, stroke,
+            ),
+        ]
+    elif sub_text:
+        columns.append(
+            _vertical_column(
+                d, sub_text, max_height, int(42 * scale), 16,
+                font_path, render_style, base_rgb, outline, stroke,
             )
-            _draw_text(
-                d, (38, 136), title.upper(), f3, base_rgb + (255,), stroke, outline
-            )
-    elif title:
-        f2, _ = _fit_font(d, title.upper(), sub_size, w - 72, font_path, render_style)
-        _draw_text(
-            d, (38, 108), title.upper(), f2, accent_rgb + (255,), stroke, outline
         )
+
+    x = w - 22
+    for col in columns:
+        x -= col.width
+        img.alpha_composite(col, (max(0, x), (h - col.height) // 2))
+        x -= 14
+
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     img.save(path)
 
 
@@ -489,7 +557,7 @@ def export_three_vertical_shorts(
     export_preset: Any = None,
     export_fps: Any = None,
 ) -> list[str]:
-    """Slice a 16:9 master into 3 center-cropped 9:16 Shorts with a top hook banner."""
+    """Slice a 16:9 master into 3 center-cropped 9:16 Shorts with a vertical right-edge hook."""
     preset = normalize_export_preset(export_preset)
     fps = normalize_export_fps(export_fps)
     out_dir = Path(output_dir)
@@ -513,7 +581,8 @@ def export_three_vertical_shorts(
 
         filter_complex = (
             f"[0:v]{vf}[v];"
-            f"[v][1:v]overlay=0:0:enable='between(t,0,{banner_sec})':"
+            f"[v][1:v]overlay={1080 - HOOK_BANNER_W}:0:"
+            f"enable='between(t,0,{banner_sec})':"
             "eof_action=pass,format=yuv420p[out]"
         )
         cmd = [

@@ -1117,7 +1117,7 @@ function PublishPackagePageInner() {
 
               </div>
 
-              <p className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">Hook in first 5s <InfoTip text={<>A hook banner covers the first 5s of each Reel / Short. Master: 0s — {knownDuration.toFixed(0)}s.</>} label="Hook banner" /></p>
+              <p className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">Hook in first 5s <InfoTip text={<>A vertical hook runs up the right edge of each 9:16 Reel / Short for the first 5s, sized and wrapped into two columns to fit. Master: 0s — {knownDuration.toFixed(0)}s.</>} label="Hook banner" /></p>
 
             </div>
 

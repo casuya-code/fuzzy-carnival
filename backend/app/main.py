@@ -30,6 +30,7 @@ from app.routers import (
     auth,
     captions,
     image_quality,
+    music_studio,
     observability,
     packaging,
     photos,
@@ -97,6 +98,12 @@ async def lifespan(_: FastAPI):
         init_db()
     except Exception as e:
         logger.warning("User DB init failed: %s", e, exc_info=True)
+    try:
+        from app.services.music_studio_store import init_music_studio_db
+
+        init_music_studio_db()
+    except Exception as e:
+        logger.warning("Music studio DB init failed: %s", e, exc_info=True)
     try:
         _cleanup_temp_audio()
     except Exception as e:
@@ -174,6 +181,7 @@ app.include_router(captions.router)
 app.include_router(packaging.router)
 app.include_router(timeline.router)
 app.include_router(quality.router)
+app.include_router(music_studio.router)
 
 # Serve only generated output subtrees when R2 is not configured (dev fallback).
 # Mounting TEMP_AUDIO_DIR itself would expose reference audio, fonts and job inputs.

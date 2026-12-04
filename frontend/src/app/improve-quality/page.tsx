@@ -35,6 +35,13 @@ import {
 import { createObjectUrlRegistry } from "@/lib/objectUrls";
 import { downloadUrl } from "@/lib/download";
 import { QUALITY_MODES } from "@/lib/qualityPresets";
+import {
+  analyzeImage,
+  analyzeVideo,
+  describeIssues,
+  recommendImageSettings,
+  recommendVideoSettings,
+} from "@/lib/mediaQualityAuto";
 import { useEffect, useRef, useState } from "react";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -162,6 +169,8 @@ function ImproveQualityPageInner() {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<MediaQualityResult | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoNote, setAutoNote] = useState<string | null>(null);
   const [recent, setRecent] = useState<DeliverableItem[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const urlsRef = useRef(createObjectUrlRegistry());
@@ -201,6 +210,7 @@ function ImproveQualityPageInner() {
     clearPreview();
     setError(null);
     setResult(null);
+    setAutoNote(null);
     setTab(next);
   };
 
@@ -221,6 +231,7 @@ function ImproveQualityPageInner() {
     }
     setError(null);
     setResult(null);
+    setAutoNote(null);
     clearPreview();
     const url = urlsRef.current.create(file);
     setPreviewUrl(url);
@@ -292,7 +303,13 @@ function ImproveQualityPageInner() {
         setStage("Cancelled");
         return;
       }
-      setError((e as Error)?.message || "Could not improve this file.");
+      const msg = (e as Error)?.message || "Could not improve this file.";
+      const isNetwork = e instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(msg);
+      setError(
+        isNetwork
+          ? "Could not reach the backend. Check that the API is running, then retry. For large videos, enable “Run in background”."
+          : msg,
+      );
     } finally {
       setBusy(false);
       abortRef.current = null;
@@ -302,6 +319,49 @@ function ImproveQualityPageInner() {
   const handleCancel = () => {
     abortRef.current?.abort();
     setStage("Cancelling…");
+  };
+
+  const handleAutoDetect = async () => {
+    const file = tab === "image" ? imageFile : videoFile;
+    if (!file) {
+      setError(tab === "image" ? "Choose an image first." : "Choose a video first.");
+      return;
+    }
+    setAutoBusy(true);
+    setAutoNote(null);
+    setError(null);
+    try {
+      const analysis = tab === "image"
+        ? await analyzeImage(file)
+        : await analyzeVideo(file);
+      if (tab === "image") {
+        const suggested = recommendImageSettings(analysis);
+        setImageSettings((prev) => ({ ...prev, ...suggested }));
+        const parts: string[] = [];
+        if (suggested.denoise) parts.push(`Denoise ${suggested.denoise_strength}/20`);
+        if (suggested.sharpen) parts.push(`Sharpen ${suggested.sharpen_amount}/3`);
+        if (suggested.upscale) parts.push(`Upscale ${suggested.upscale_factor}×`);
+        if (suggested.color_correct) parts.push(`Contrast ${suggested.clip_limit}/5`);
+        setAutoNote(
+          `${describeIssues(analysis)} Suggested ${parts.join(" · ") || "a light touch"}. Fine-tune if you like.`,
+        );
+      } else {
+        const suggested = recommendVideoSettings(analysis);
+        setVideoSettings((prev) => ({ ...prev, ...suggested }));
+        const parts: string[] = [];
+        if (suggested.denoise) parts.push(`Denoise ${Math.round((suggested.denoise_strength ?? 0) * 100)}%`);
+        if (suggested.sharpen) parts.push(`Sharpen ${suggested.sharpen_amount}/2`);
+        if (suggested.upscale) parts.push(`Upscale ${suggested.upscale_factor}×`);
+        if (suggested.color_correct) parts.push(`Colour ${Math.round((suggested.color_strength ?? 0) * 100)}%`);
+        setAutoNote(
+          `${describeIssues(analysis)} Suggested ${parts.join(" · ") || "a light touch"}. Fine-tune if you like.`,
+        );
+      }
+    } catch (e) {
+      setError((e as Error)?.message || "Could not analyse this file.");
+    } finally {
+      setAutoBusy(false);
+    }
   };
 
   const resultName = result?.r2_key?.split("/").pop() || `quality.${tab === "image" ? "png" : "mp4"}`;
@@ -455,24 +515,38 @@ function ImproveQualityPageInner() {
             </div>
           )}
 
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-gray-600">Preset</span>
-            <select
-              value={tab === "image" ? imageSettings.preset : videoSettings.preset}
-              onChange={(e) =>
-                tab === "image"
-                  ? setImageSettings((prev) => applyImagePreset(prev, e.target.value))
-                  : setVideoSettings((prev) => applyVideoPreset(prev, e.target.value))
-              }
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+          <div className="flex items-end gap-2">
+            <label className="block flex-1">
+              <span className="mb-1 block text-xs font-medium text-gray-600">Preset</span>
+              <select
+                value={tab === "image" ? imageSettings.preset : videoSettings.preset}
+                onChange={(e) =>
+                  tab === "image"
+                    ? setImageSettings((prev) => applyImagePreset(prev, e.target.value))
+                    : setVideoSettings((prev) => applyVideoPreset(prev, e.target.value))
+                }
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+              >
+                {Object.keys(tab === "image" ? IMAGE_QUALITY_PRESETS : VIDEO_QUALITY_PRESETS).map((name) => (
+                  <option key={name} value={name}>
+                    {PRESET_LABEL[name] || name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={handleAutoDetect}
+              disabled={autoBusy || !(tab === "image" ? imageFile : videoFile)}
+              title="Analyse the file and set all sliders to suggested values"
+              className="shrink-0 rounded-lg border border-blue-600 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:border-gray-300 disabled:bg-gray-50 disabled:text-gray-400"
             >
-              {Object.keys(tab === "image" ? IMAGE_QUALITY_PRESETS : VIDEO_QUALITY_PRESETS).map((name) => (
-                <option key={name} value={name}>
-                  {PRESET_LABEL[name] || name}
-                </option>
-              ))}
-            </select>
-          </label>
+              {autoBusy ? "Analysing…" : "✨ Auto-detect"}
+            </button>
+          </div>
+          {autoNote && (
+            <p className="rounded-lg bg-green-50 px-3 py-2 text-xs text-green-800">{autoNote}</p>
+          )}
 
           {tab === "image" ? (
             <div className="space-y-4">

@@ -8,6 +8,7 @@ import pytest
 from app.main import app
 from app.routers.captions import _lower_third_or_400, _text_style_or_400
 from app.services.captions_processor import (
+    ass_filter_arg,
     generate_word_by_word_ass,
     normalize_hook_duration,
     normalize_hook_position,
@@ -48,6 +49,24 @@ def test_default_style_stays_visually_compatible():
         f"&H00000000&,&H80000000&,-1,0,0,0,100,100,0,0,1,5,2,"
         f"{zone['align']},{zone['ml']},{zone['mr']},{zone['mv']},1"
     )
+
+
+def test_ass_filter_escapes_windows_paths_for_ffmpeg():
+    arg = ass_filter_arg(
+        r"C:\Users\Admin\temp_audio\captions.ass",
+        working_dir=r"C:\Users\Admin\temp_audio",
+        fontsdir=r"C:\Users\Admin\temp_audio\brand_fonts, [v2];final",
+    )
+
+    assert arg.startswith("ass='captions.ass'")
+    assert ":fontsdir='" in arg
+    fontsdir = arg.split("fontsdir='", 1)[1][:-1]
+    # The drive-letter colon must be escaped so FFmpeg does not treat it as
+    # the start of the next filter option (H35).
+    assert fontsdir.endswith(
+        "C\\:/Users/Admin/temp_audio/brand_fonts\\, \\[v2\\]\\;final"
+    )
+    assert ":" not in fontsdir.replace("\\:", "")
 
 
 def test_default_ass_dialogue_uses_legacy_colors(tmp_path):
@@ -103,6 +122,10 @@ def test_hook_text_is_timed_escaped_and_styled(tmp_path):
     assert "Style: Hook," in text
     assert "Dialogue: 1,0:00:00.00,0:00:15.00,Hook" in text
     assert "STOP (SCROLL)\\NNOW" in text
+    # WrapStyle 2 keeps karaoke chunks unwrapped, but the hook opts back into
+    # wrapping so long hooks stay inside the frame width.
+    assert "WrapStyle: 2" in text
+    assert "{\\q1\\c" in text
     assert "Style: ViralCap," in text
 
 
@@ -229,4 +252,4 @@ def test_shorts_banner_reuses_shared_style_and_labels(tmp_path):
     )
     assert plain.read_bytes() != styled.read_bytes()
     with Image.open(styled) as img:
-        assert img.size == (1080, 180)
+        assert img.size == (300, 1920)
