@@ -181,9 +181,7 @@ function AnimatedCaptionsPageInner() {
 
   const [clips, setClips] = useState<ClipItem[]>([]);
 
-  const [clipsDragging, setClipsDragging] = useState(false);
 
-  const [clipDropError, setClipDropError] = useState<string | null>(null);
 
   const [audioMode, setAudioMode] = useState<"upload" | "history">("history");
 
@@ -576,25 +574,11 @@ function AnimatedCaptionsPageInner() {
 
 
 
-  const addClips = (files: FileList | null) => {
+  const addClips = (files: FileList | File[] | null) => {
 
     if (!files) return;
 
-    const all = Array.from(files);
-
-    const accepted = all.filter((f) => fileMatchesAccept(f, CLIP_ACCEPT));
-
-    const rejectedCount = all.length - accepted.length;
-
-    if (rejectedCount > 0) {
-
-      setClipDropError(`Skipped ${rejectedCount} ${rejectedCount === 1 ? "file" : "files"} — only video clips (MP4, MOV, WEBM, MKV) can be added.`);
-
-    } else {
-
-      setClipDropError(null);
-
-    }
+    const accepted = Array.from(files).filter((f) => fileMatchesAccept(f, CLIP_ACCEPT));
 
     const next: ClipItem[] = accepted.map((f) => ({
 
@@ -626,17 +610,7 @@ function AnimatedCaptionsPageInner() {
 
 
 
-  /** Handle a file drop on the clips drop zone (the input's accept filter does not apply to drops). */
 
-  const onClipsDrop = (event: React.DragEvent) => {
-
-    event.preventDefault();
-
-    setClipsDragging(false);
-
-    addClips(event.dataTransfer?.files ?? null);
-
-  };
 
 
 
@@ -1166,35 +1140,29 @@ function AnimatedCaptionsPageInner() {
 
               <div className="space-y-2">
 
-                <input
-
-                  ref={videoInputRef}
-
-                  type="file"
-
+                <DropZone
                   accept="video/*,.mp4,.mov,.webm,.mkv"
-
-                  className="hidden"
-
-                  onChange={async (e) => {
-
-                    const f = e.target.files?.[0] || null;
-
-                    setVideoFile(f); setPreview(null); setResult(null);
-
-                    setDeviceDuration(f ? await getMediaDuration(f, "video") : 0);
-
-                    e.target.value = "";
-
-                  }}
-
-                />
-
-                <button type="button" onClick={() => videoInputRef.current?.click()} className="w-full rounded-lg border-2 border-dashed border-gray-300 p-4 text-sm text-gray-600 hover:border-blue-400 hover:bg-blue-50">
-
-                  {videoFile ? `Selected: ${videoFile.name} (${fmtSize(videoFile.size)} · ${deviceDuration.toFixed(1)}s)` : <>Choose video file <InfoTip text="MP4, MOV or WEBM." label="Video formats" placement="bottom" focusable={false} /></>}
-
-                </button>
+                  label={videoFile ? `Selected: ${videoFile.name} (${fmtSize(videoFile.size)} ? ${deviceDuration.toFixed(1)}s)` : "Drop a video here"}
+                  hint="MP4, MOV or WEBM"
+                  rejectMessage="Choose an MP4, MOV, WEBM or MKV file."
+                  onFiles={(files) => void (async () => { const f = files[0] ?? null; setVideoFile(f); setPreview(null); setResult(null); setDeviceDuration(f ? await getMediaDuration(f, "video") : 0); })()}
+                >
+                  <label className="mt-3 inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                    Browse files
+                    <input
+                      ref={videoInputRef}
+                      type="file"
+                      accept="video/*,.mp4,.mov,.webm,.mkv"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0] || null;
+                        setVideoFile(f); setPreview(null); setResult(null);
+                        setDeviceDuration(f ? await getMediaDuration(f, "video") : 0);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </DropZone>
 
               </div>
 
@@ -1216,27 +1184,22 @@ function AnimatedCaptionsPageInner() {
 
                 </div>
 
-                <div
-
-                  onDragOver={(e) => { e.preventDefault(); setClipsDragging(true); }}
-
-                  onDragLeave={() => setClipsDragging(false)}
-
-                  onDrop={onClipsDrop}
-
-                  className={`rounded-lg border-2 border-dashed px-3 py-4 text-center text-xs transition ${clipsDragging ? "border-blue-500 bg-blue-50 text-blue-700" : "border-gray-300 bg-gray-50 text-gray-500"}`}
-
+                <DropZone
+                  accept={CLIP_ACCEPT}
+                  label="Drop video clips here"
+                  hint="MP4, MOV, WEBM or MKV. Drag a row below to reorder it."
+                  rejectMessage="Only video clips (MP4, MOV, WEBM, MKV) can be added."
+                  onActivate={() => clipInputRef.current?.click()}
+                  onFiles={(files) => addClips(files)}
                 >
-
-                  Drop video clips here — MP4, MOV, WEBM or MKV. Drag a row below to reorder it.
-
-                </div>
-
-                {clipDropError && (
-
-                  <p role="alert" className="rounded bg-red-50 px-2 py-1.5 text-xs text-red-700">{clipDropError}</p>
-
-                )}
+                  <button
+                    type="button"
+                    onClick={() => clipInputRef.current?.click()}
+                    className="mt-3 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                  >
+                    Browse files
+                  </button>
+                </DropZone>
 
                 {clips.length > 0 && (
 
@@ -1266,7 +1229,7 @@ function AnimatedCaptionsPageInner() {
 
                             onDrop={onClipDrop(i)}
 
-                            onDragEnd={() => { clipDragIndexRef.current = null; setClipsDragging(false); }}
+                            onDragEnd={() => { clipDragIndexRef.current = null; }}
 
                             className={`${i % 2 ? "bg-gray-50/40" : "bg-white"} cursor-grab transition hover:bg-blue-50/60 active:cursor-grabbing`}
 

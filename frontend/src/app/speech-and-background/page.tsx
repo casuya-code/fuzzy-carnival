@@ -1202,25 +1202,11 @@ function SpeechAndBackgroundPageInner() {
 
             <label className="block text-[11px] font-medium text-gray-500">Audio file</label>
 
-            <input
-
-              ref={fileInputRef}
-
-              type="file"
-
-              accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
-
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-
-              className="w-full text-sm text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-blue-700"
-
-            />
-
             <DropZone
 
               accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
 
-              label="Drop an audio file here"
+              label={file ? `Selected: ${file.name}` : "Drop an audio file here"}
 
               hint="MP3, WAV, M4A, OGG or FLAC"
 
@@ -1228,7 +1214,25 @@ function SpeechAndBackgroundPageInner() {
 
               onFiles={(files) => setFile(files[0] ?? null)}
 
-            />
+            >
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <label className="inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                  Browse files
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
+                    onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ""; }}
+                    className="hidden"
+                  />
+                </label>
+                {file && (
+                  <button type="button" onClick={() => setFile(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    Clear
+                  </button>
+                )}
+              </div>
+            </DropZone>
 
           </div>
 
@@ -1939,27 +1943,27 @@ function SpeechAndBackgroundPageInner() {
           <p className="text-xs text-gray-500 mt-0.5">Add 2+ audio files, reorder them, then export a single joined MP3/WAV.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="rounded-md bg-gray-900 px-3 py-2 text-xs font-medium text-white cursor-pointer hover:bg-gray-800">
-            + Add audio files
-            <input
-              type="file"
-              accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
-              multiple
-              className="hidden"
-              onChange={(e) => { void addJoinFiles(e.target.files || []); e.currentTarget.value = ""; }}
-            />
-          </label>
-          <span className="text-[11px] text-gray-400">{joinItems.length} file{joinItems.length === 1 ? "" : "s"}</span>
-        </div>
-
         <DropZone
           accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
           label="Drop audio files here"
-          hint="MP3, WAV, M4A, AAC, OGG or FLAC — added to the end of the list."
+          hint="MP3, WAV, M4A, AAC, OGG or FLAC ? added to the end of the list."
           rejectMessage="Only audio files can be added here."
           onFiles={(files) => void addJoinFiles(files)}
-        />
+        >
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <label className="inline-flex cursor-pointer items-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">
+              + Add audio files
+              <input
+                type="file"
+                accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
+                multiple
+                className="hidden"
+                onChange={(e) => { void addJoinFiles(e.target.files || []); e.currentTarget.value = ""; }}
+              />
+            </label>
+            <span className="text-xs text-gray-500">{joinItems.length} file{joinItems.length === 1 ? "" : "s"}</span>
+          </div>
+        </DropZone>
 
         {joinItems.length > 0 && (
           <ul className="divide-y rounded-md border bg-gray-50">

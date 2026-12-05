@@ -96,20 +96,26 @@ function AudioTransformInner() {
       <section className="space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-base font-semibold text-gray-900">1. Choose audio</h2>
         <div className="space-y-2">
-          <label htmlFor="at-file" className="mb-1 block text-xs font-medium text-gray-600">Audio file</label>
-          <div className="flex min-w-0 gap-2">
-            <input id="at-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm" onChange={(e) => setAudioFile(e.target.files?.[0] || null)} className="min-w-0 flex-1 text-sm text-gray-600 file:mr-2 file:rounded-md file:border-0 file:bg-blue-50 file:px-2 file:py-1.5 file:text-xs file:font-medium file:text-blue-700 sm:file:mr-3 sm:file:px-3 sm:file:text-sm" />
-            {audioFile && <button type="button" onClick={() => setAudioFile(null)} className="shrink-0 rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-50">Clear</button>}
-          </div>
-          {audioFile && <p className="mt-1 truncate text-xs text-gray-500">Selected: {audioFile.name}</p>}
           <DropZone
             accept={AUDIO_ACCEPT}
-            label="Drop an audio file here"
+            label={audioFile ? `Selected: ${audioFile.name}` : "Drop an audio file here"}
             hint="MP3, WAV, M4A, OGG, FLAC, AAC or WebM"
             rejectMessage="Choose an MP3, WAV, M4A, OGG, FLAC, AAC or WebM file."
             disabled={busy}
             onFiles={(files) => setAudioFile(files[0] ?? null)}
-          />
+          >
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <label htmlFor="at-file" className={`inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 ${busy ? "pointer-events-none opacity-60" : ""}`}>
+                Browse files
+              </label>
+              {audioFile && (
+                <button type="button" onClick={() => setAudioFile(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  Clear
+                </button>
+              )}
+            </div>
+            <input id="at-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.webm" onChange={(e) => setAudioFile(e.target.files?.[0] || null)} className="hidden" />
+          </DropZone>
         </div>
         <div>
           <label htmlFor="at-key" className="mb-1 block text-xs font-medium text-gray-600">Or saved audio key</label>

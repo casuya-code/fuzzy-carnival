@@ -754,17 +754,18 @@ function PublishPackagePageInner() {
 
               <div className="space-y-2">
 
-                <input type="file" accept="video/*,.mp4,.mov,.webm,.mkv" className="w-full text-xs" onChange={(e) => void handleMasterFile(e.target.files?.[0] || null)} />
-
                 <DropZone
                   accept="video/*,.mp4,.mov,.webm,.mkv"
-                  label="Drop a video here"
-                  hint="MP4, MOV, WebM or MKV"
+                  label={masterFile ? `Selected: ${masterFile.name}` : "Drop a video here"}
+                  hint={masterFile ? `${deviceDuration.toFixed(1)}s${sourceMeta ? ` ? ${sourceMeta.width}?${sourceMeta.height}` : ""} ? drop another file to replace.` : "MP4, MOV, WebM or MKV"}
                   rejectMessage="Choose an MP4, MOV, WebM or MKV file."
                   onFiles={(files) => void handleMasterFile(files[0] ?? null)}
-                />
-
-                {masterFile && <p className="text-[11px] font-mono text-gray-500">{masterFile.name} · {deviceDuration.toFixed(1)}s{sourceMeta ? ` · ${sourceMeta.width}×${sourceMeta.height}` : ""}</p>}
+                >
+                  <label className="mt-3 inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                    Browse files
+                    <input type="file" accept="video/*,.mp4,.mov,.webm,.mkv" className="hidden" onChange={(e) => { void handleMasterFile(e.target.files?.[0] || null); e.target.value = ""; }} />
+                  </label>
+                </DropZone>
 
                 {devicePreviewUrl && <video controls preload="metadata" src={devicePreviewUrl} className="aspect-video w-full rounded-lg bg-black" />}
 

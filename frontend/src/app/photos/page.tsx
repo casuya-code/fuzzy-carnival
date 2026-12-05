@@ -82,7 +82,7 @@ function PhotosPageInner() {
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhotoProcessResult | null>(null);
-  const [dragging, setDragging] = useState(false);
+
   const [hookText, setHookText] = useState("");
   const [hookDuration, setHookDuration] = useState(3);
   const [hookPosition, setHookPosition] = useState<HookPosition>("top");
@@ -400,33 +400,22 @@ function PhotosPageInner() {
           }}
         />
 
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label="Drop pictures or choose files"
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            addPhotos(event.dataTransfer.files);
-          }}
-          className={`cursor-pointer rounded-lg border-2 border-dashed p-6 text-center text-sm transition ${
-            dragging ? "border-blue-400 bg-blue-50 text-blue-700" : "border-gray-300 text-gray-500"
-          }`}
+        <DropZone
+          accept={PHOTO_ACCEPT}
+          label="Drop pictures here"
+          hint="PNG, JPG or WebP. Click anywhere in this box to add pictures. Drag a picture card below to reorder it."
+          rejectMessage="Choose PNG, JPG or WebP pictures."
+          onActivate={() => fileInputRef.current?.click()}
+          onFiles={(files) => addPhotos(files)}
         >
-          Drop pictures here, or click <b>Add pictures</b>. Drag a picture card below to reorder it.
-        </div>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="mt-3 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+          >
+            Add pictures
+          </button>
+        </DropZone>
 
         {photos.length === 0 ? (
           <p className="text-xs text-gray-400">No pictures yet. Add at least one to create a video.</p>

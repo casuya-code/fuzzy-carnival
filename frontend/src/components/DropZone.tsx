@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { fileMatchesAccept } from "@/lib/media";
 
 interface DropZoneProps {
@@ -17,6 +17,8 @@ interface DropZoneProps {
   disabled?: boolean;
   /** Called with the dropped files that match `accept`. */
   onFiles: (files: File[]) => void;
+  /** Makes the whole zone clickable/keyboard-activatable (e.g. to open a picker). */
+  onActivate?: () => void;
   /** Extra content inside the zone (e.g. a browse button). */
   children?: React.ReactNode;
   className?: string;
@@ -35,14 +37,42 @@ export default function DropZone({
   describeReject,
   disabled = false,
   onFiles,
+  onActivate,
   children,
   className = "",
 }: DropZoneProps) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Counter (not boolean) so moving over a child doesn't flicker the highlight.
+  const dragDepth = useRef(0);
+
+  const handleDragEnter = (event: React.DragEvent) => {
+    event.preventDefault();
+    if (disabled) return;
+    dragDepth.current += 1;
+    setDragging(true);
+  };
+
+  const handleDragOver = (event: React.DragEvent) => {
+    event.preventDefault();
+    if (disabled) return;
+    event.dataTransfer.dropEffect = "copy";
+    if (!dragging) setDragging(true);
+  };
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    event.preventDefault();
+    if (disabled) return;
+    dragDepth.current -= 1;
+    if (dragDepth.current <= 0) {
+      dragDepth.current = 0;
+      setDragging(false);
+    }
+  };
 
   const handleDrop = (event: React.DragEvent) => {
     event.preventDefault();
+    dragDepth.current = 0;
     setDragging(false);
     if (disabled) return;
     const dropped = Array.from(event.dataTransfer?.files ?? []);
@@ -62,18 +92,37 @@ export default function DropZone({
     if (accepted.length > 0) onFiles(accepted);
   };
 
+  const handleActivate = (event: React.MouseEvent | React.KeyboardEvent) => {
+    if (disabled || !onActivate) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, a, input, label, select, textarea")) return;
+    onActivate();
+  };
+
   return (
     <div className={className}>
       <div
-        onDragOver={(event) => {
-          event.preventDefault();
-          if (!disabled) setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onClick={onActivate ? handleActivate : undefined}
+        onKeyDown={
+          onActivate
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  handleActivate(event);
+                }
+              }
+            : undefined
+        }
+        role={onActivate ? "button" : undefined}
+        tabIndex={onActivate && !disabled ? 0 : undefined}
+        aria-disabled={onActivate && disabled ? true : undefined}
         className={`rounded-xl border-2 border-dashed px-4 py-5 text-center transition ${
-          dragging ? "border-blue-500 bg-blue-50" : "border-gray-300 bg-gray-50"
-        } ${disabled ? "opacity-60" : ""}`}
+          dragging ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200" : "border-gray-300 bg-gray-50"
+        } ${disabled ? "opacity-60" : ""} ${onActivate && !disabled ? "cursor-pointer" : ""}`}
       >
         <p className="text-sm font-medium text-gray-700">{label}</p>
         {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}

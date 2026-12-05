@@ -910,59 +910,13 @@ function TrimmingAndZoomingPageInner() {
 
 
 
-          <div className="flex flex-wrap items-center gap-2">
-
-            <input
-
-              ref={clipInputRef}
-
-              type="file"
-
-              accept="video/*,.mp4,.mov,.webm,.mkv"
-
-              multiple
-
-              className="hidden"
-
-              onChange={(e) => { addClips(e.target.files); e.target.value = ""; }}
-
-            />
-
-            <button
-
-              type="button"
-
-              onClick={() => clipInputRef.current?.click()}
-
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-
-            >
-
-              ＋ Add clips
-
-            </button>
-
-            {clips.length > 0 && (
-
-              <button type="button" onClick={clearClips} className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50">
-
-                Clear all
-
-              </button>
-
-            )}
-
-          </div>
-
-
-
           <DropZone
 
             accept="video/*,.mp4,.mov,.webm,.mkv"
 
             label="Drop video clips here"
 
-            hint="MP4, MOV, WEBM or MKV — multiple files are queued in order."
+            hint="MP4, MOV, WEBM or MKV ? multiple files are queued in order."
 
             rejectMessage="Only video clips (MP4, MOV, WEBM, MKV) can be added."
 
@@ -970,9 +924,26 @@ function TrimmingAndZoomingPageInner() {
 
             onFiles={(files) => addClips(files)}
 
-          />
-
-
+          >
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <label className={`inline-flex cursor-pointer items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 ${processing ? "pointer-events-none opacity-60" : ""}`}>
+                + Add clips
+                <input
+                  ref={clipInputRef}
+                  type="file"
+                  accept="video/*,.mp4,.mov,.webm,.mkv"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => { addClips(e.target.files); e.target.value = ""; }}
+                />
+              </label>
+              {clips.length > 0 && (
+                <button type="button" onClick={clearClips} className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50">
+                  Clear all
+                </button>
+              )}
+            </div>
+          </DropZone>
 
           {clips.length === 0 ? (
 
@@ -1546,19 +1517,11 @@ function TrimmingAndZoomingPageInner() {
 
               <div className="space-y-2">
 
-                <input ref={audioInputRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac" className="hidden" onChange={(e) => setAudioFile(e.target.files?.[0] || null)} />
-
-                <button type="button" onClick={() => audioInputRef.current?.click()} className="w-full rounded-lg border-2 border-dashed border-gray-300 p-3 text-sm text-gray-600 hover:border-blue-400 hover:bg-blue-50">
-
-                  {audioFile ? `Selected: ${audioFile.name} (${fmtSize(audioFile.size)})` : <>Choose audio file <InfoTip text="MP3, WAV or AAC." label="Audio formats" placement="bottom" focusable={false} /></>}
-
-                </button>
-
                 <DropZone
 
                   accept="audio/*,.mp3,.wav,.m4a,.aac"
 
-                  label="Drop an audio file here"
+                  label={audioFile ? `Selected: ${audioFile.name} (${fmtSize(audioFile.size)})` : "Drop an audio file here"}
 
                   hint="MP3, WAV or AAC"
 
@@ -1568,7 +1531,19 @@ function TrimmingAndZoomingPageInner() {
 
                   onFiles={(files) => setAudioFile(files[0] ?? null)}
 
-                />
+                >
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    <label className={`inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 ${processing ? "pointer-events-none opacity-60" : ""}`}>
+                      Browse files
+                      <input ref={audioInputRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac" className="hidden" onChange={(e) => { setAudioFile(e.target.files?.[0] || null); e.target.value = ""; }} />
+                    </label>
+                    {audioFile && (
+                      <button type="button" onClick={() => setAudioFile(null)} disabled={processing} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </DropZone>
 
               </div>
 

@@ -411,16 +411,9 @@ function ImproveQualityPageInner() {
       <div className="grid gap-6 min-[1367px]:grid-cols-2" role="tabpanel" aria-label={`${tab} quality settings`}>
         <section className="space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-semibold text-gray-900">1. Choose {tab === "image" ? "an image" : "a video"}</h2>
-          <input
-            type="file"
-            accept={tab === "image" ? IMAGE_TYPES.join(",") : VIDEO_TYPES.join(",")}
-            onChange={(e) => pickFile(e.target.files?.[0] || null)}
-            className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
-            aria-label={tab === "image" ? "Upload image" : "Upload video"}
-          />
           <DropZone
             accept={tab === "image" ? IMAGE_TYPES.join(",") : VIDEO_TYPES.join(",")}
-            label={`Drop ${tab === "image" ? "an image" : "a video"} here`}
+            label={(tab==='image'?imageFile:videoFile) ? `Selected: ${(tab==='image'?imageFile:videoFile)!.name}` : `Drop ${tab === "image" ? "an image" : "a video"} here`}
             hint={tab === "image" ? "PNG, JPG or WebP" : "MP4, MOV or WebM"}
             rejectMessage={
               tab === "image"
@@ -429,7 +422,29 @@ function ImproveQualityPageInner() {
             }
             disabled={busy}
             onFiles={(files) => pickFile(files[0] ?? null)}
-          />
+          >
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <label className={`inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 ${busy ? "pointer-events-none opacity-60" : ""}`}>
+                Browse files
+                <input
+                  type="file"
+                  accept={tab === "image" ? IMAGE_TYPES.join(",") : VIDEO_TYPES.join(",")}
+                  onChange={(e) => {
+                    pickFile(e.target.files?.[0] || null);
+                    e.target.value = "";
+                  }}
+                  className="hidden"
+                  aria-label={tab === "image" ? "Upload image" : "Upload video"}
+                  disabled={busy}
+                />
+              </label>
+              {(tab==='image'?imageFile:videoFile) && (
+                <button type="button" onClick={() => pickFile(null)} disabled={busy} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+                  Clear
+                </button>
+              )}
+            </div>
+          </DropZone>
 
           {tab === "video" && videoHistory.length > 0 && (
             <label className="block">
