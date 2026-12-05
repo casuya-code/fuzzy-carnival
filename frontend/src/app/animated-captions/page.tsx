@@ -19,6 +19,8 @@ const TextStylePicker = dynamic(() => import("@/components/TextStylePicker"), {
 
 import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
 
+import DropZone from "@/components/DropZone";
+
 import InfoTip from "@/components/InfoTip";
 
 import Link from "next/link";
@@ -483,6 +485,30 @@ function AnimatedCaptionsPageInner() {
     setScriptText(selectedAudio.source_text);
 
     setPreview(null);
+
+  };
+
+  const handleAudioFile = async (f: File | null) => {
+
+    setAudioFile(f); setPreview(null); setAudioFileDuration(0);
+
+    if (f) {
+
+      try {
+
+        const d = await getMediaDuration(f, "audio");
+
+        setAudioFileDuration(d);
+
+        if (!autoVoiceDuration) setVoiceDuration(Math.max(1, d - introDelay - outroSec));
+
+      } catch {
+
+        setAudioFileDuration(0);
+
+      }
+
+    }
 
   };
 
@@ -1282,31 +1308,31 @@ function AnimatedCaptionsPageInner() {
 
                   {audioMode === "upload" ? (
 
-                    <input ref={audioInputRef} type="file" accept="audio/*,.mp3,.wav,.m4a" className="w-full text-xs" onChange={async (e) => {
-
-                      const f = e.target.files?.[0] || null;
-
-                      setAudioFile(f); setPreview(null); setAudioFileDuration(0);
-
-                      if (f) {
-
-                        try {
-
-                          const d = await getMediaDuration(f, "audio");
-
-                          setAudioFileDuration(d);
-
-                          if (!autoVoiceDuration) setVoiceDuration(Math.max(1, d - introDelay - outroSec));
-
-                        } catch {
-
-                          setAudioFileDuration(0);
-
-                        }
-
-                      }
-
-                    }} />
+                    <DropZone
+                      accept="audio/*,.mp3,.wav,.m4a"
+                      label={audioFile ? `Selected: ${audioFile.name}` : "Drop an audio file here"}
+                      hint="MP3, WAV or M4A"
+                      rejectMessage="Choose an MP3, WAV or M4A file."
+                      onFiles={(files) => void handleAudioFile(files[0] ?? null)}
+                    >
+                      <input
+                        ref={audioInputRef}
+                        type="file"
+                        accept="audio/*,.mp3,.wav,.m4a"
+                        className="hidden"
+                        onChange={(e) => {
+                          void handleAudioFile(e.target.files?.[0] || null);
+                          e.target.value = "";
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => audioInputRef.current?.click()}
+                        className="mt-2 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        Browse files
+                      </button>
+                    </DropZone>
 
                   ) : (
 

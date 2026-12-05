@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DropZone from "@/components/DropZone";
 import InfoTip from "@/components/InfoTip";
 import {
   DEFAULT_OVERLAY_SIZE,
@@ -87,13 +88,24 @@ export default function OverlayPicker({
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="w-full rounded-lg border-2 border-dashed border-gray-300 p-3 text-sm text-gray-600 hover:border-blue-400 hover:bg-blue-50"
+        <DropZone
+          accept={OVERLAY_ACCEPT}
+          label="Drop an image here"
+          hint="PNG, JPG or WebP up to 10 MB. PNG keeps transparency."
+          rejectMessage="Only PNG, JPG or WebP images can be used as an overlay."
+          onFiles={(files) => {
+            const f = files[0];
+            if (f) onFileChange(f);
+          }}
         >
-          ＋ Add image <InfoTip label="Overlay formats" text="PNG, JPG or WebP up to 10 MB. PNG keeps transparency." focusable={false} />
-        </button>
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="mt-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+          >
+            ＋ Add image <InfoTip label="Overlay formats" text="PNG, JPG or WebP up to 10 MB. PNG keeps transparency." focusable={false} />
+          </button>
+        </DropZone>
       )}
 
       {file && (

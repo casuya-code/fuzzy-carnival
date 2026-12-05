@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import DropZone from "@/components/DropZone";
 import InfoTip from "@/components/InfoTip";
 import { analyzeAudio, ReferenceAnalysis, requestUploadUrl, uploadToR2 } from "@/lib/api";
 import { getMediaDuration } from "@/lib/media";
@@ -393,21 +394,27 @@ export default function VoiceRecorder({ onUploaded, voiceKey, denoiseRef, onDeno
               e.target.value = "";
             }}
           />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
+          <DropZone
+            accept="audio/*,.wav,.mp3,.webm,.m4a,.ogg"
+            label={uploading ? "Uploading..." : "Drop an audio file here"}
+            hint="WAV, MP3, WebM, M4A and more — 3–15s of clear speech."
+            rejectMessage="Only audio files can be uploaded here."
             disabled={uploading}
-            className="w-full rounded-lg border-2 border-dashed border-gray-300 p-5 text-sm text-gray-700 transition hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50"
+            onFiles={(files) => {
+              const f = files[0];
+              if (f) void handleFile(f);
+            }}
           >
-            {uploading ? (
-              "Uploading..."
-            ) : (
-              <>
-                Choose audio file{" "}
-                <InfoTip text="WAV, MP3, WebM, M4A and more." label="Audio file formats" focusable={false} />
-              </>
-            )}
-          </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="mt-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+            >
+              Choose audio file{" "}
+              <InfoTip text="WAV, MP3, WebM, M4A and more." label="Audio file formats" focusable={false} />
+            </button>
+          </DropZone>
           <p className="text-xs text-gray-500">
             Consistent voice <InfoTip text="Use the same voice sample for a series to keep the voice consistent." label="Voice consistency" />
           </p>

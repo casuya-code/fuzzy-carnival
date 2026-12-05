@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 
+import DropZone from "@/components/DropZone";
 import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
 import InfoTip from "@/components/InfoTip";
 import PlatformAspectPicker from "@/components/PlatformAspectPicker";
@@ -673,15 +674,29 @@ function PhotosPageInner() {
                     aria-label="Choose audio"
                     onChange={(event) => setAudioFile(event.target.files?.[0] || null)}
                   />
-                  <button
-                    type="button"
-                    onClick={() => audioInputRef.current?.click()}
-                    className="w-full rounded-lg border-2 border-dashed border-gray-300 p-2 text-xs text-gray-600 hover:border-blue-400 hover:bg-blue-50"
+                  <DropZone
+                    accept="audio/*,.mp3,.wav,.m4a,.aac"
+                    label={
+                      audioFile
+                        ? `${audioFile.name} (${fmtSize(audioFile.size)})`
+                        : "Drop an audio file here"
+                    }
+                    hint={
+                      audioFile
+                        ? "Drop another file to replace it."
+                        : "MP3, WAV, M4A or AAC"
+                    }
+                    rejectMessage="Choose an MP3, WAV, M4A or AAC file."
+                    onFiles={(files) => setAudioFile(files[0] ?? null)}
                   >
-                    {audioFile
-                      ? `${audioFile.name} (${fmtSize(audioFile.size)})`
-                      : "Choose audio file"}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => audioInputRef.current?.click()}
+                      className="mt-2 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      {audioFile ? "Replace file" : "Browse files"}
+                    </button>
+                  </DropZone>
                 </div>
               )}
               {audioMode === "history" && (

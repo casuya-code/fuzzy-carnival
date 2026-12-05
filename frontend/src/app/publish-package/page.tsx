@@ -8,6 +8,8 @@ import dynamic from "next/dynamic";
 
 import Image from "next/image";
 
+import Link from "next/link";
+
 import { Suspense, useEffect, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
@@ -26,6 +28,7 @@ import { PartProgress } from "@/components/ProgressBar";
 
 import { getVideoMeta } from "@/lib/media";
 
+import DropZone from "@/components/DropZone";
 import InfoTip from "@/components/InfoTip";
 
 import { QUALITY_MODES, type QualityModeId } from "@/lib/qualityPresets";
@@ -353,6 +356,24 @@ function PublishPackagePageInner() {
     setClipLength(len);
 
     setStarts([0, Math.min(maxStart, Math.round(duration / 3)), Math.min(maxStart, Math.round((2 * duration) / 3))]);
+
+  };
+
+
+
+  const handleMasterFile = async (f: File | null) => {
+
+    setMasterFile(f); setThumb(null); setResult(null);
+
+    if (f) {
+      const meta = await getVideoMeta(f);
+      setDeviceDuration(meta.duration);
+      setSourceMeta(meta.width > 0 && meta.height > 0 ? { width: meta.width, height: meta.height } : null);
+      fitShorts(meta.duration);
+    } else {
+      setDeviceDuration(0);
+      setSourceMeta(null);
+    }
 
   };
 
@@ -733,23 +754,15 @@ function PublishPackagePageInner() {
 
               <div className="space-y-2">
 
-                <input type="file" accept="video/*,.mp4,.mov,.webm,.mkv" className="w-full text-xs" onChange={async (e) => {
+                <input type="file" accept="video/*,.mp4,.mov,.webm,.mkv" className="w-full text-xs" onChange={(e) => void handleMasterFile(e.target.files?.[0] || null)} />
 
-                  const f = e.target.files?.[0] || null;
-
-                  setMasterFile(f); setThumb(null); setResult(null);
-
-                  if (f) {
-                    const meta = await getVideoMeta(f);
-                    setDeviceDuration(meta.duration);
-                    setSourceMeta(meta.width > 0 && meta.height > 0 ? { width: meta.width, height: meta.height } : null);
-                    fitShorts(meta.duration);
-                  } else {
-                    setDeviceDuration(0);
-                    setSourceMeta(null);
-                  }
-
-                }} />
+                <DropZone
+                  accept="video/*,.mp4,.mov,.webm,.mkv"
+                  label="Drop a video here"
+                  hint="MP4, MOV, WebM or MKV"
+                  rejectMessage="Choose an MP4, MOV, WebM or MKV file."
+                  onFiles={(files) => void handleMasterFile(files[0] ?? null)}
+                />
 
                 {masterFile && <p className="text-[11px] font-mono text-gray-500">{masterFile.name} · {deviceDuration.toFixed(1)}s{sourceMeta ? ` · ${sourceMeta.width}×${sourceMeta.height}` : ""}</p>}
 
@@ -1352,6 +1365,10 @@ function PublishPackagePageInner() {
                 </p>
 
                 <a href={result.master_url} download={result.master?.r2_key?.split("/").pop() || "master_video.mp4"} className="inline-block rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">⬇ Master MP4</a>
+
+                {result.master?.r2_key && (
+                  <Link href={`/cut?tab=video&key=${encodeURIComponent(result.master.r2_key)}`} className="ml-2 inline-block rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50">Cut segment →</Link>
+                )}
 
               </div>
 

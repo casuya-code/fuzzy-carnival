@@ -77,7 +77,7 @@ export default function InstructionManualPage() {
           <Li><b>Sign up</b> with email and password, then log in. Feature pages require an active session.</Li>
           <Li><b>Profile</b> (sidebar footer) lets you view your email, add an optional name, phone number and avatar, and change your password.</Li>
           <Li>Password changes revoke older sessions and return a fresh token for the current session.</Li>
-          <Li>Avatars are center-cropped to 256×256 and capped at 300 KB; input files up to 5 MB.</Li>
+          <Li><b>Avatars</b> are center-cropped to 256×256 and capped at 300 KB; drop an image onto the avatar card or choose a file (up to 5 MB).</Li>
           <Li>Password reset: request a token, then confirm with a new password. Tokens can be exposed locally for testing.</Li>
           <Li>Home shows a live count of registered accounts (aggregate only).</Li>
         </ul>
@@ -88,7 +88,7 @@ export default function InstructionManualPage() {
         <Sub>Steps</Sub>
         <ul className="space-y-1.5">
           <Li><b>Language:</b> English or Swahili.</Li>
-          <Li><b>Voice sample (optional):</b> 10–15s of clear speech. Supported voices clone that sample.</Li>
+          <Li><b>Voice sample (optional):</b> 10–15s of clear speech — drop the file onto the dashed zone or record inline. Supported voices clone that sample.</Li>
           <Li><b>Voice:</b> clone (uses your sample), preset, or online voice (Azure, ElevenLabs, Cartesia).</Li>
           <Li><b>Project name:</b> label used in saved file names.</Li>
           <Li><b>Speaking pace:</b> Slower / Natural / Faster. Slower adds pauses; Faster compresses delivery.</Li>
@@ -98,7 +98,7 @@ export default function InstructionManualPage() {
         <ul className="space-y-1.5">
           <Li>Punctuation sets pauses: full stops, commas and paragraph breaks control pacing; keep sentences under ~15 words.</Li>
           <Li>Swahili: spell out numbers and end every sentence with a period — missing full stops cause run-on reading.</Li>
-          <Li>Every click makes a fresh take; preview or download any take.</Li>
+          <Li>Every click makes a fresh take; preview or download any take. Finished audio carries a <b>Cut segment →</b> link into the Cut page.</Li>
           <Li>Engines: Kyutai (EN clone), AfriSpeech (EN African accent), Msingi/MMS (SW), Azure (SW natural), ElevenLabs, Cartesia (online).</Li>
         </ul>
       </Section>
@@ -201,11 +201,11 @@ export default function InstructionManualPage() {
       <Section id="publish" title="Ready to Post">
         <p>Create a thumbnail and three 9:16 vertical clips for Facebook Reels, Instagram Reels, TikTok and YouTube Shorts from your finished video.</p>
         <ul className="space-y-1.5">
-          <Li><b>Final video:</b> pick from saved files or upload.</Li>
+          <Li><b>Final video:</b> pick from saved files, or upload — drop MP4/MOV/WebM/MKV onto the dashed zone.</Li>
           <Li><b>Thumbnail:</b> customize the main text (up to 3 words) and style, then preview or create (1280×720).</Li>
           <Li><b>Reels/Shorts:</b> each 1080×1920 clip gets a hook banner for its first 5 seconds.</Li>
           <Li><b>Options:</b> clip length, start times, phases, upscale 2K, loudness normalization, text style, lower third.</Li>
-          <Li>Download the files you need, or save the package to <b>My Files</b>.</Li>
+          <Li>Download the files you need, or save the package to <b>My Files</b>. The master film carries a <b>Cut segment →</b> link into the Cut page.</Li>
         </ul>
       </Section>
 

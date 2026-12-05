@@ -39,7 +39,8 @@ and a FastAPI backend.
 | Help | `/instruction-manual` | Public, no account required |
 
 Most tool pages accept **drag & drop**: drop files onto the dashed zone to load
-them, and drag rows in a queue (Cut, Captions, Edit Video, Join audios) to
+them (uploads, voice samples, overlays, avatars, Music Studio JSON included),
+and drag rows in a queue (Cut, Captions, Edit Video, Join audios) to
 reorder how they are processed. Finished results carry a **Cut segment →** link
 that prefills the Cut page with the saved key.
 

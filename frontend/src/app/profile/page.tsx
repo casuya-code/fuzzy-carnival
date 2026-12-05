@@ -25,6 +25,7 @@ function ProfileForm() {
   const [phone, setPhone] = useState("");
   const [avatar, setAvatar] = useState("");
   const [avatarFileName, setAvatarFileName] = useState("");
+  const [avatarDragging, setAvatarDragging] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -52,8 +53,7 @@ function ProfileForm() {
     ? { backgroundImage: `url("${avatar}")`, backgroundSize: "cover", backgroundPosition: "center" }
     : undefined;
 
-  const onAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleAvatarFile = (file: File | null | undefined) => {
     if (!file) return;
     setProfileError(null);
     setProfileMsg(null);
@@ -87,6 +87,10 @@ function ProfileForm() {
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
+  };
+
+  const onAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
+    handleAvatarFile(e.target.files?.[0]);
   };
 
   const saveProfile = async (e: FormEvent) => {
@@ -153,7 +157,21 @@ function ProfileForm() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 p-5 text-center">
+          <div
+            onDragOver={(event) => {
+              event.preventDefault();
+              setAvatarDragging(true);
+            }}
+            onDragLeave={() => setAvatarDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setAvatarDragging(false);
+              handleAvatarFile(event.dataTransfer.files?.[0] || null);
+            }}
+            className={`rounded-xl border border-dashed bg-gray-50/60 p-5 text-center transition ${
+              avatarDragging ? "border-blue-400 bg-blue-50" : "border-gray-200"
+            }`}
+          >
             <div
               className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 text-2xl font-bold text-white shadow-md ring-4 ring-white"
               style={avatarStyle}
@@ -181,7 +199,7 @@ function ProfileForm() {
                 </button>
               )}
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-gray-400">JPG, PNG or other image up to 5 MB · resized to 256×256 · max 300 KB</p>
+            <p className="mt-3 text-[11px] leading-relaxed text-gray-400">Drop an image here or choose a file · JPG, PNG or other image up to 5 MB · resized to 256×256 · max 300 KB</p>
           </div>
 
           <div className="space-y-4">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ENGINE_LABEL, Engine, SynthesizeResponse, SynthesizeRequest, synthesize, transformAudio } from "@/lib/api";
 import InfoTip from "@/components/InfoTip";
 
@@ -131,6 +132,14 @@ export default function AudioPlayer({ result, history = [], onSelect, lastReq, o
             >
               Download audio
             </a>
+            {result.audio_r2_key && (
+              <Link
+                href={`/cut?tab=audio&key=${encodeURIComponent(result.audio_r2_key)}`}
+                className="rounded-lg border border-blue-300 px-3.5 py-1.5 text-sm font-medium text-blue-700 transition hover:bg-blue-50"
+              >
+                Cut segment →
+              </Link>
+            )}
           </div>
         </div>
 

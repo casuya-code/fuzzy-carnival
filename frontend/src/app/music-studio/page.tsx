@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import DropZone from "@/components/DropZone";
 import { useEffect, useRef, useState } from "react";
 import RequireAuth from "@/components/RequireAuth";
 import { createMusicProject, deleteMusicProject, getMusicProject, listMusicProjects, saveMusicProject } from "@/lib/musicStudioApi";
@@ -90,6 +91,16 @@ export default function MusicStudioDashboard() {
             <button onClick={() => importRef.current?.click()} disabled={busy} className="w-full rounded-lg border px-4 py-2.5 text-sm hover:bg-gray-50 disabled:opacity-50 sm:w-auto">Import JSON</button>
             <Link href="/music-studio/vault" className="w-full rounded-lg border px-4 py-2.5 text-center text-sm hover:bg-gray-50 sm:w-auto">Open Vault</Link>
             <input ref={importRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => onImportFile(e.target.files?.[0] || null)} />
+          </div>
+          <div className="mt-4">
+            <DropZone
+              accept="application/json,.json"
+              label="Drop a project JSON here"
+              hint="Exported .musicstudio.json files are imported as a new project."
+              rejectMessage="Only .json project files can be imported."
+              disabled={busy}
+              onFiles={(files) => void onImportFile(files[0] ?? null)}
+            />
           </div>
           {error && <div className="mt-3 text-sm text-red-600">{error}</div>}
         </div>

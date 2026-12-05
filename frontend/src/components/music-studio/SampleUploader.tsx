@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import DropZone from "@/components/DropZone";
 import { uploadMusicAsset } from "@/lib/musicStudioApi";
 import { useVaultStore } from "@/store/useVaultStore";
 
@@ -10,11 +11,11 @@ export default function SampleUploader({ projectId }: { projectId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const upsert = useVaultStore((s) => s.upsertAsset);
 
-  const onFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
+  const onFiles = async (files: File[]) => {
+    if (!files.length) return;
     setBusy(true); setError(null);
     try {
-      for (const file of Array.from(files)) {
+      for (const file of files) {
         const asset = await uploadMusicAsset({ file, filename: file.name, kind: "sample", projectId });
         upsert(asset);
       }
@@ -35,7 +36,17 @@ export default function SampleUploader({ projectId }: { projectId?: string }) {
         </div>
         <button onClick={() => inputRef.current?.click()} disabled={busy} className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm text-white disabled:opacity-50 sm:w-auto">{busy ? "Uploading..." : "Upload"}</button>
       </div>
-      <input ref={inputRef} type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
+      <input ref={inputRef} type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm" multiple className="hidden" onChange={(e) => void onFiles(Array.from(e.target.files || []))} />
+      <div className="mt-3">
+        <DropZone
+          accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm"
+          label="Drop audio samples here"
+          hint="WAV, MP3, OGG, M4A, FLAC or WebM — files are hashed for provenance."
+          rejectMessage="Only audio files can be uploaded here."
+          disabled={busy}
+          onFiles={(files) => void onFiles(files)}
+        />
+      </div>
       {error && <div className="mt-2 text-sm text-red-600">{error}</div>}
     </div>
   );
