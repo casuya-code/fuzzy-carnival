@@ -225,7 +225,7 @@ export default function Home() {
             <InfoTip text="Every tool is also reachable from the left menu." label="Menu" />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 min-[1367px]:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 min-[769px]:grid-cols-3">
           {tools.map((t) => (
             <Link
               key={t.href}

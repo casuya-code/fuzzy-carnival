@@ -20,9 +20,9 @@ export default function RootLayout({
       <body className="min-h-screen bg-gray-50 text-gray-900 antialiased overflow-x-hidden">
         <PerformanceReporter />
         <AuthProvider>
-          <div className="min-[1367px]:flex min-[1367px]:min-h-screen min-[1367px]:items-start">
+          <div className="min-[769px]:flex min-[769px]:min-h-screen min-[769px]:items-start">
             <Sidebar />
-            <main className="min-w-0 flex-1 p-4 sm:p-6 min-[1367px]:p-8">
+            <main className="min-w-0 flex-1 p-4 sm:p-6 min-[769px]:p-8">
               <div className="mx-auto max-w-6xl">{children}</div>
             </main>
           </div>
