@@ -6,6 +6,8 @@ import RequireAuth from "@/components/RequireAuth";
 
 import Link from "next/link";
 
+import dynamic from "next/dynamic";
+
 import { Suspense, useEffect, useRef, useState } from "react";
 
 import { useSearchParams } from "next/navigation";
@@ -14,23 +16,17 @@ import InfoTip from "@/components/InfoTip";
 
 import DropZone from "@/components/DropZone";
 
-import OverlayPicker from "@/components/OverlayPicker";
-
-import PlatformAspectPicker from "@/components/PlatformAspectPicker";
-
-import SfxPicker from "@/components/SfxPicker";
-
-import TransitionPicker, {
-
+import {
   DEFAULT_TRANSITION,
-
   DEFAULT_TRANSITION_DURATION_SEC,
-
   TRANSITION_OPTIONS,
-
   transitionLabel,
-
 } from "@/components/TransitionPicker";
+
+const OverlayPicker = dynamic(() => import("@/components/OverlayPicker"), { ssr: false });
+const PlatformAspectPicker = dynamic(() => import("@/components/PlatformAspectPicker"), { ssr: false });
+const SfxPicker = dynamic(() => import("@/components/SfxPicker"), { ssr: false });
+const TransitionPicker = dynamic(() => import("@/components/TransitionPicker"), { ssr: false });
 
 import {
 
@@ -285,6 +281,10 @@ function TrimmingAndZoomingPageInner() {
   };
 
 
+
+  const moveClip = (index: number, direction: -1 | 1) => {
+    setClips((prev) => moveItem(prev, index, index + direction));
+  };
 
   const removeClip = (id: string) => {
 
@@ -916,11 +916,13 @@ function TrimmingAndZoomingPageInner() {
 
             label="Drop video clips here"
 
-            hint="MP4, MOV, WEBM or MKV ? multiple files are queued in order."
+            hint="MP4, MOV, WEBM or MKV ? multiple files are queued in order. Click to browse."
 
             rejectMessage="Only video clips (MP4, MOV, WEBM, MKV) can be added."
 
             disabled={processing}
+
+            onActivate={() => clipInputRef.current?.click()}
 
             onFiles={(files) => addClips(files)}
 
@@ -1019,7 +1021,7 @@ function TrimmingAndZoomingPageInner() {
 
                     >
 
-                      <td className="px-3 py-2 font-mono text-gray-400 tabular-nums"><span aria-hidden title="Drag to reorder" className="mr-1 select-none text-gray-300">⠿</span>{i + 1}</td>
+                      <td className="px-3 py-2 font-mono text-gray-400 tabular-nums"><button type="button" onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); moveClip(i, -1); } if (e.key === "ArrowDown") { e.preventDefault(); moveClip(i, 1); } }} aria-label={`Reorder clip ${i + 1}. Use arrow keys.`} title="Drag to reorder (or arrow keys)" className="mr-1 cursor-grab rounded px-1 text-gray-300 hover:bg-gray-100 hover:text-gray-600">?</button>{i + 1}</td>
 
                       <td className="px-3 py-2 max-w-[12rem]">
 
@@ -1523,7 +1525,7 @@ function TrimmingAndZoomingPageInner() {
 
                   label={audioFile ? `Selected: ${audioFile.name} (${fmtSize(audioFile.size)})` : "Drop an audio file here"}
 
-                  hint="MP3, WAV or AAC"
+                  hint="MP3, WAV or AAC. Click to browse."
 
                   rejectMessage="Choose an MP3, WAV or AAC file."
 

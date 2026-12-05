@@ -13,7 +13,7 @@ import { useSearchParams } from "next/navigation";
 const TextStylePicker = dynamic(() => import("@/components/TextStylePicker"), {
   ssr: false,
 
-  loading: () => <p className="text-sm text-gray-500">Loading caption styles…</p>,
+  loading: () => <p className="text-sm text-gray-500">Loading caption styles...</p>,
 
 });
 
@@ -25,7 +25,7 @@ import InfoTip from "@/components/InfoTip";
 
 import Link from "next/link";
 
-import PlatformAspectPicker from "@/components/PlatformAspectPicker";
+const PlatformAspectPicker = dynamic(() => import("@/components/PlatformAspectPicker"), { ssr: false });
 
 import {
 
@@ -594,6 +594,10 @@ function AnimatedCaptionsPageInner() {
 
   };
 
+  const moveClip = (index: number, direction: -1 | 1) => {
+    setClips((prev) => moveItem(prev, index, index + direction));
+  };
+
   const removeClip = (id: string) => {
 
     setClips((prev) => {
@@ -1143,8 +1147,9 @@ function AnimatedCaptionsPageInner() {
                 <DropZone
                   accept="video/*,.mp4,.mov,.webm,.mkv"
                   label={videoFile ? `Selected: ${videoFile.name} (${fmtSize(videoFile.size)} ? ${deviceDuration.toFixed(1)}s)` : "Drop a video here"}
-                  hint="MP4, MOV or WEBM"
+                  hint="MP4, MOV or WEBM. Click to browse."
                   rejectMessage="Choose an MP4, MOV, WEBM or MKV file."
+                  onActivate={() => videoInputRef.current?.click()}
                   onFiles={(files) => void (async () => { const f = files[0] ?? null; setVideoFile(f); setPreview(null); setResult(null); setDeviceDuration(f ? await getMediaDuration(f, "video") : 0); })()}
                 >
                   <label className="mt-3 inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
@@ -1235,7 +1240,7 @@ function AnimatedCaptionsPageInner() {
 
                           >
 
-                            <td className="px-2 py-1.5 font-mono text-gray-400"><span aria-hidden title="Drag to reorder" className="mr-1 select-none text-gray-300">⠿</span>{i + 1}</td>
+                            <td className="px-2 py-1.5 font-mono text-gray-400"><button type="button" onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); moveClip(i, -1); } if (e.key === "ArrowDown") { e.preventDefault(); moveClip(i, 1); } }} aria-label={`Reorder clip ${i + 1}. Use arrow keys.`} title="Drag to reorder (or arrow keys)" className="mr-1 cursor-grab rounded px-1 text-gray-300 hover:bg-gray-100 hover:text-gray-600">?</button>{i + 1}</td>
 
                             <td className="px-2 py-1.5 max-w-[10rem] truncate" title={c.file.name}>{c.file.name}</td>
 
@@ -1274,8 +1279,9 @@ function AnimatedCaptionsPageInner() {
                     <DropZone
                       accept="audio/*,.mp3,.wav,.m4a"
                       label={audioFile ? `Selected: ${audioFile.name}` : "Drop an audio file here"}
-                      hint="MP3, WAV or M4A"
+                      hint="MP3, WAV or M4A. Click to browse."
                       rejectMessage="Choose an MP3, WAV or M4A file."
+                      onActivate={() => audioInputRef.current?.click()}
                       onFiles={(files) => void handleAudioFile(files[0] ?? null)}
                     >
                       <input

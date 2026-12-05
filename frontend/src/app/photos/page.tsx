@@ -439,6 +439,18 @@ function PhotosPageInner() {
                 }}
                 className="flex items-center gap-2 rounded-lg border bg-white p-2 shadow-sm"
               >
+                <button
+                  type="button"
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowUp") { e.preventDefault(); movePhoto(index, -1); }
+                    if (e.key === "ArrowDown") { e.preventDefault(); movePhoto(index, 1); }
+                  }}
+                  aria-label={`Reorder ${photo.file.name}. Use arrow keys.`}
+                  title="Drag to reorder (or arrow keys)"
+                  className="shrink-0 cursor-grab rounded px-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                >
+                  ?
+                </button>
                 <span className="w-6 shrink-0 text-center font-mono text-xs font-bold text-gray-400">
                   {index + 1}
                 </span>

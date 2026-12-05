@@ -258,6 +258,7 @@ function SpeechAndBackgroundPageInner() {
   const blobUrlRef = useRef<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const joinFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [speeches, setSpeeches] = useState<SpeechHistoryItem[]>([]);
 
@@ -717,6 +718,10 @@ function SpeechAndBackgroundPageInner() {
         setJoinError(e?.message || `Failed to add ${file.name}`);
       }
     }
+  };
+
+  const moveJoinItem = (index: number, direction: -1 | 1) => {
+    setJoinItems((prev) => moveItem(prev, index, index + direction));
   };
 
   const removeJoinItem = (id: string) => {
@@ -1208,7 +1213,7 @@ function SpeechAndBackgroundPageInner() {
 
               label={file ? `Selected: ${file.name}` : "Drop an audio file here"}
 
-              hint="MP3, WAV, M4A, OGG or FLAC"
+              hint="MP3, WAV, M4A, OGG or FLAC. Click to browse."
 
               rejectMessage="Choose an MP3, WAV, M4A, OGG or FLAC file."
 
@@ -1946,14 +1951,16 @@ function SpeechAndBackgroundPageInner() {
         <DropZone
           accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
           label="Drop audio files here"
-          hint="MP3, WAV, M4A, AAC, OGG or FLAC ? added to the end of the list."
+          hint="MP3, WAV, M4A, AAC, OGG or FLAC ? added to the end of the list. Click to browse."
           rejectMessage="Only audio files can be added here."
+          onActivate={() => joinFileInputRef.current?.click()}
           onFiles={(files) => void addJoinFiles(files)}
         >
           <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <label className="inline-flex cursor-pointer items-center rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">
               + Add audio files
               <input
+                ref={joinFileInputRef}
                 type="file"
                 accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac"
                 multiple
@@ -1988,7 +1995,7 @@ function SpeechAndBackgroundPageInner() {
                 }}
                 className="flex cursor-grab items-center gap-2 px-3 py-2 text-xs transition hover:bg-blue-50/60 active:cursor-grabbing"
               >
-                <span aria-hidden className="select-none text-gray-300" title="Drag to reorder">⠿</span>
+                <button type="button" onKeyDown={(e) => { if (e.key === "ArrowUp") { e.preventDefault(); moveJoinItem(idx, -1); } if (e.key === "ArrowDown") { e.preventDefault(); moveJoinItem(idx, 1); } }} aria-label={`Reorder ${item.name}. Use arrow keys.`} title="Drag to reorder (or arrow keys)" className="cursor-grab rounded px-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700">?</button>
                 <span className="w-5 text-[11px] font-mono text-gray-400">{idx + 1}</span>
                 <span className="flex-1 truncate text-gray-700" title={item.name}>{item.name}</span>
                 <span className="text-[10px] text-gray-400">{item.size ? fmtSize(item.size) : ""}</span>

@@ -99,7 +99,7 @@ function AudioTransformInner() {
           <DropZone
             accept={AUDIO_ACCEPT}
             label={audioFile ? `Selected: ${audioFile.name}` : "Drop an audio file here"}
-            hint="MP3, WAV, M4A, OGG, FLAC, AAC or WebM"
+            hint="MP3, WAV, M4A, OGG, FLAC, AAC or WebM. Click to browse."
             rejectMessage="Choose an MP3, WAV, M4A, OGG, FLAC, AAC or WebM file."
             disabled={busy}
             onFiles={(files) => setAudioFile(files[0] ?? null)}

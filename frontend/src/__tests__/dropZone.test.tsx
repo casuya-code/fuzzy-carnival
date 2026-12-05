@@ -99,4 +99,37 @@ describe("DropZone", () => {
     expect(onFiles).not.toHaveBeenCalled();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("activates on click when onActivate is provided", () => {
+    const onActivate = vi.fn();
+    render(
+      <DropZone accept="video/mp4" label="Drop here" onFiles={() => {}} onActivate={onActivate}>
+        <button type="button">Browse files</button>
+      </DropZone>,
+    );
+
+    fireEvent.click(screen.getByText("Drop here"));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+
+    // clicking an inner button should not double-trigger activation
+    fireEvent.click(screen.getByRole("button", { name: "Browse files" }));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it("activates on keyboard and ignores when disabled", () => {
+    const onActivate = vi.fn();
+    const { rerender } = render(
+      <DropZone accept="video/mp4" label="Drop here" onFiles={() => {}} onActivate={onActivate} />,
+    );
+
+    const zone = screen.getByRole("button", { name: /drop here/i });
+    fireEvent.keyDown(zone, { key: "Enter" });
+    fireEvent.keyDown(zone, { key: " " });
+    expect(onActivate).toHaveBeenCalledTimes(2);
+
+    rerender(<DropZone accept="video/mp4" label="Drop here" onFiles={() => {}} onActivate={onActivate} disabled />);
+    fireEvent.click(screen.getByText("Drop here"));
+    fireEvent.keyDown(screen.getByText("Drop here").closest("[role=button]")!, { key: "Enter" });
+    expect(onActivate).toHaveBeenCalledTimes(2);
+  });
 });

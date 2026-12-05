@@ -156,6 +156,7 @@ function ModePicker({
 }
 
 function ImproveQualityPageInner() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<MediaQualityKind>("image");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -414,19 +415,21 @@ function ImproveQualityPageInner() {
           <DropZone
             accept={tab === "image" ? IMAGE_TYPES.join(",") : VIDEO_TYPES.join(",")}
             label={(tab==='image'?imageFile:videoFile) ? `Selected: ${(tab==='image'?imageFile:videoFile)!.name}` : `Drop ${tab === "image" ? "an image" : "a video"} here`}
-            hint={tab === "image" ? "PNG, JPG or WebP" : "MP4, MOV or WebM"}
+            hint={tab === "image" ? "PNG, JPG or WebP. Click to browse." : "MP4, MOV or WebM. Click to browse."}
             rejectMessage={
               tab === "image"
                 ? "Choose a PNG, JPG or WebP image."
                 : "Choose an MP4, MOV or WebM video."
             }
             disabled={busy}
+            onActivate={() => fileInputRef.current?.click()}
             onFiles={(files) => pickFile(files[0] ?? null)}
           >
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <label className={`inline-flex cursor-pointer items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 ${busy ? "pointer-events-none opacity-60" : ""}`}>
                 Browse files
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept={tab === "image" ? IMAGE_TYPES.join(",") : VIDEO_TYPES.join(",")}
                   onChange={(e) => {
@@ -478,6 +481,7 @@ function ImproveQualityPageInner() {
                 <video
                   src={shownVideo || savedVideo?.video_url}
                   controls
+                  preload="metadata"
                   className="h-full w-full object-contain"
                 />
               ) : (

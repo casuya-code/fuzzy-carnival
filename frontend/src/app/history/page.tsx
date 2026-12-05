@@ -5,7 +5,7 @@ import RequireAuth from "@/components/RequireAuth";
 import Image from "next/image";
 import { memo } from "react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { clearDeliverables, DeliverableItem, loadDeliverables, removeDeliverable } from "@/lib/history";
 import { refreshMediaUrl } from "@/lib/api";
 import { mapWithConcurrency } from "@/lib/asyncPool";
@@ -132,27 +132,31 @@ export default function HistoryPage() {
     })();
   }, []);
 
-  const handleRemove = (url: string) => {
+  const handleRemove = useCallback((url: string) => {
     setItems(removeDeliverable(url));
-  };
+  }, []);
 
-  const handleClear = () => {
+  const handleClear = useCallback(() => {
     if (!confirm("Clear all history?")) return;
     clearDeliverables();
     setItems([]);
-  };
+  }, []);
 
-  const grouped = (["preset", "quality", "trimmed", "cut", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
-    kind,
-    list: items.filter((i) => i.kind === kind),
-  }));
+  const grouped = useMemo(
+    () =>
+      (["preset", "quality", "trimmed", "cut", "animation", "captioned", "thumbnail", "package"] as const).map((kind) => ({
+        kind,
+        list: items.filter((i) => i.kind === kind),
+      })),
+    [items]
+  );
 
   return (
     <RequireAuth>
     <div className="space-y-6 pb-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">🗂️ My Files</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Files</h1>
           <p className="mt-2 text-sm sm:text-base text-gray-600 max-w-2xl">
             Recent saved files. <InfoTip text="Videos, audio cuts, thumbnails and packages you created appear here." label="My Files details" />
           </p>

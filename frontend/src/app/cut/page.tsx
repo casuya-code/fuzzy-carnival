@@ -365,6 +365,10 @@ function CutInner() {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
   };
+  const moveQueue = (index: number, direction: -1 | 1) => {
+    setQueue((previous) => moveItem(previous, index, index + direction));
+  };
+
   const onCardDrop = (index: number) => (event: React.DragEvent) => {
     event.preventDefault();
     const from = dragIndexRef.current;
@@ -435,7 +439,7 @@ function CutInner() {
           label={`Drag & drop ${isVideo ? "video" : "audio"} files here`}
           hint={`${
             isVideo ? "MP4, MOV or WebM" : "MP3, WAV, M4A, OGG, FLAC, AAC or WebM"
-          } — multiple files are queued in order.`}
+          } — multiple files are queued in order. Click anywhere here to browse.`}
           describeReject={(rejected) => {
             const names = rejected.map((file) => file.name).join(", ");
             const allOtherKind = rejected.every((file) =>
@@ -447,6 +451,7 @@ function CutInner() {
                   isVideo ? "video" : "audio"
                 } files can be cut here.`;
           }}
+          onActivate={() => fileInputRef.current?.click()}
           onFiles={(files) => {
             setQueue((previous) => [...previous, ...files.map(toQueueItem)]);
             setError(null);
@@ -752,9 +757,9 @@ function CutInner() {
                     )}
                 </div>
                 {item.kind === "video" ? (
-                  <video src={item.url} controls playsInline className="aspect-video w-full rounded-lg bg-black" />
+                  <video src={item.url} controls playsInline preload="metadata" className="aspect-video w-full rounded-lg bg-black" />
                 ) : (
-                  <audio src={item.url} controls className="h-10 w-full" />
+                  <audio src={item.url} controls preload="metadata" className="h-10 w-full" />
                 )}
                 <div className="flex flex-wrap gap-3">
                   <button

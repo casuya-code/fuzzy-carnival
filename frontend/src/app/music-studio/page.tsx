@@ -96,11 +96,21 @@ export default function MusicStudioDashboard() {
             <DropZone
               accept="application/json,.json"
               label="Drop a project JSON here"
-              hint="Exported .musicstudio.json files are imported as a new project."
+              hint="Exported .musicstudio.json files are imported as a new project, or click to browse."
               rejectMessage="Only .json project files can be imported."
               disabled={busy}
+              onActivate={() => importRef.current?.click()}
               onFiles={(files) => void onImportFile(files[0] ?? null)}
-            />
+            >
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => importRef.current?.click()}
+                className="mt-3 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
+              >
+                Browse JSON
+              </button>
+            </DropZone>
           </div>
           {error && <div className="mt-3 text-sm text-red-600">{error}</div>}
         </div>

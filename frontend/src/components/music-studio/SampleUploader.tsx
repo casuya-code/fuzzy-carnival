@@ -41,11 +41,21 @@ export default function SampleUploader({ projectId }: { projectId?: string }) {
         <DropZone
           accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac,.webm"
           label="Drop audio samples here"
-          hint="WAV, MP3, OGG, M4A, FLAC or WebM — files are hashed for provenance."
+          hint="WAV, MP3, OGG, M4A, FLAC or WebM — files are hashed for provenance. Click to browse."
           rejectMessage="Only audio files can be uploaded here."
           disabled={busy}
+          onActivate={() => inputRef.current?.click()}
           onFiles={(files) => void onFiles(files)}
-        />
+        >
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => inputRef.current?.click()}
+            className="mt-3 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
+          >
+            Browse files
+          </button>
+        </DropZone>
       </div>
       {error && <div className="mt-2 text-sm text-red-600">{error}</div>}
     </div>

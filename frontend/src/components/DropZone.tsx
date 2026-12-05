@@ -121,9 +121,16 @@ export default function DropZone({
         tabIndex={onActivate && !disabled ? 0 : undefined}
         aria-disabled={onActivate && disabled ? true : undefined}
         className={`rounded-xl border-2 border-dashed px-4 py-5 text-center transition ${
-          dragging ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200" : "border-gray-300 bg-gray-50"
+          dragging ? "border-blue-500 bg-blue-50 ring-2 ring-blue-200" : "border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100/70"
         } ${disabled ? "opacity-60" : ""} ${onActivate && !disabled ? "cursor-pointer" : ""}`}
       >
+        <div className={`mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-full ring-1 ${dragging ? "bg-blue-100 text-blue-600 ring-blue-200" : "bg-white text-gray-400 ring-gray-200"}`}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 16V4" />
+            <path d="m8 8 4-4 4 4" />
+            <path d="M4 20h16" />
+          </svg>
+        </div>
         <p className="text-sm font-medium text-gray-700">{label}</p>
         {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
         {children}
