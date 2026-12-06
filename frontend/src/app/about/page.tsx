@@ -1,7 +1,5 @@
 "use client";
 
-import InfoTip from "@/components/InfoTip";
-
 export default function AboutPage() {
   return <AboutInner />;
 }
@@ -10,7 +8,7 @@ function AboutInner() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">ℹ️ About Yakodonyo Studio</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">About Yakodonyo Studio</h1>
         <p className="mt-2 text-sm text-gray-600 sm:text-base">
           A browser-based studio for creating speech and short-form video in{" "}
           <b>English</b> and <b>Swahili</b> — from text to finished, publish-ready
@@ -29,6 +27,7 @@ function AboutInner() {
           <li><b>Photos → Video</b> — Arrange pictures into an animated MP4 with motion and transitions.</li>
           <li><b>Captions</b> — Burn word-by-word karaoke captions and opening hooks into video.</li>
           <li><b>Publish</b> — Generate thumbnails and 9:16 Reels/Shorts ready to post.</li>
+          <li><b>Music Studio</b> — Make beats, manage samples, and track provenance.</li>
           <li><b>Files</b> — Browse, preview, download, and manage all saved results.</li>
         </ul>
       </section>
@@ -74,6 +73,11 @@ function AboutInner() {
           <li>Add karaoke captions and a short opening hook.</li>
           <li>Generate thumbnails and Reels/Shorts for posting.</li>
         </ol>
+        <p className="text-sm text-gray-600">
+          Tip: across the studio you can drag &amp; drop files onto dashed zones (or
+          click/press Enter to browse), and reorder queues with drag handles or
+          Arrow Up/Down.
+        </p>
       </section>
 
       <section className="space-y-3 rounded-xl border bg-white p-4 shadow-sm sm:p-5">
@@ -113,7 +117,7 @@ function AboutInner() {
       </section>
 
       <p className="text-center text-xs text-gray-400">
-        Yakodonyo Studio · MIT License · Built with ❤️
+        Yakodonyo Studio · MIT License
       </p>
     </div>
   );

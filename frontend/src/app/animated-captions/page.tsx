@@ -1126,7 +1126,7 @@ function AnimatedCaptionsPageInner() {
 
                   <div className="space-y-2">
 
-                    <video controls preload="metadata" src={selectedVideo.video_url} className="aspect-video w-full rounded-lg bg-black" />
+                    <video controls preload="metadata" src={selectedVideo.video_url} style={{ aspectRatio: (selectedVideo.aspect_ratio || aspectRatio).replace(":", " / ") }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
 
                     <p className="text-[11px] font-mono text-gray-500 truncate">{selectedVideo.video_r2_key || selectedVideo.video_url}</p>
 
@@ -1935,7 +1935,7 @@ function AnimatedCaptionsPageInner() {
 
             )}
 
-            <video controls preload="metadata" src={result.video_url} className="aspect-video w-full rounded-lg bg-black" />
+            <video controls preload="metadata" src={result.video_url} style={{ aspectRatio: aspectRatio.replace(":", " / ") }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
 
             <div className="flex items-center gap-3 flex-wrap">
 

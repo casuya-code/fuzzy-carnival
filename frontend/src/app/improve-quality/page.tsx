@@ -482,7 +482,7 @@ function ImproveQualityPageInner() {
                   src={shownVideo || savedVideo?.video_url}
                   controls
                   preload="metadata"
-                  className="h-full w-full object-contain"
+                  className="h-full w-full bg-black object-contain"
                 />
               ) : (
                 <span className="text-sm text-gray-400">Your video preview appears here</span>

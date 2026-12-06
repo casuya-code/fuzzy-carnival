@@ -747,7 +747,7 @@ function PublishPackagePageInner() {
 
                 {videoHistory.length === 0 && <p className="flex items-center gap-1.5 text-[11px] text-gray-400">No videos yet. <InfoTip text="Create one in Edit Video or Add Captions, or upload." label="No videos" /></p>}
 
-                {selectedVideo && <video controls preload="metadata" src={selectedVideo.video_url} className="aspect-video w-full rounded-lg bg-black" />}
+                {selectedVideo && <video controls preload="metadata" src={selectedVideo.video_url} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />}
 
               </div>
 
@@ -768,7 +768,7 @@ function PublishPackagePageInner() {
                   </label>
                 </DropZone>
 
-                {devicePreviewUrl && <video controls preload="metadata" src={devicePreviewUrl} className="aspect-video w-full rounded-lg bg-black" />}
+                {devicePreviewUrl && <video controls preload="metadata" src={devicePreviewUrl} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />}
 
               </div>
 
@@ -1354,7 +1354,7 @@ function PublishPackagePageInner() {
 
                 <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Master film</div>
 
-                <video controls preload="metadata" src={result.master_url} className="aspect-video w-full rounded-lg bg-black" />
+                <video controls preload="metadata" src={result.master_url} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
 
                 <p className="text-[11px] font-mono text-gray-500">
 
@@ -1396,7 +1396,7 @@ function PublishPackagePageInner() {
 
                     </div>
 
-                    <video controls preload="metadata" src={s.url} className="aspect-video w-full rounded-lg bg-black" />
+                    <video controls preload="metadata" src={s.url} style={{ aspectRatio: "9 / 16" }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
 
                     <a href={s.url} download={`short_part_${s.part}_9x16.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">⬇ Reel {s.part}</a>
 

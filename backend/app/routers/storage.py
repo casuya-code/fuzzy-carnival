@@ -33,10 +33,17 @@ from app.services.beat_sync_processor import (
 )
 from app.services.media_cut import CutValidationError, MediaCutError, cut_media
 from app.services.naming_utils import build_speech_r2_key
-from app.services.r2_storage import download_reference, public_url, upload_output
+from app.services.r2_storage import (
+    delete_object,
+    download_reference,
+    public_url,
+    upload_output,
+)
 from app.services.upload_validation import (
+    brand_font_key,
     copy_stream_capped,
     copy_upload_capped,
+    resolve_brand_font_path,
     scan_upload_stream,
     validate_audio_upload,
 )
@@ -495,6 +502,15 @@ _FONT_MAX_FILES = 64
 _FONT_TTL_SEC = 30 * 24 * 3600
 
 
+def _remove_brand_font(path: Path) -> None:
+    """Drop a pruned font locally and its persisted object-storage copy."""
+    path.unlink(missing_ok=True)
+    try:
+        delete_object(brand_font_key(path.name))
+    except Exception as e:
+        logger.warning("Brand-font object cleanup skipped: %s", e)
+
+
 def _prune_brand_fonts(fonts_dir: Path) -> None:
     """Bound brand-font storage by both count and age (M38)."""
     try:
@@ -507,10 +523,10 @@ def _prune_brand_fonts(fonts_dir: Path) -> None:
         now = time.time()
         for p in files:
             if now - p.stat().st_mtime > _FONT_TTL_SEC:
-                p.unlink(missing_ok=True)
+                _remove_brand_font(p)
         files = [p for p in files if p.exists()]
         for p in files[: max(0, len(files) - _FONT_MAX_FILES)]:
-            p.unlink(missing_ok=True)
+            _remove_brand_font(p)
     except Exception as e:
         logger.warning("Brand-font cleanup failed: %s", e)
 
@@ -536,11 +552,34 @@ async def upload_brand_font(font: UploadFile = File(...)):
     except Exception:
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="Invalid font file")
+    # Keep a copy outside the ephemeral temp dir so a restart/redeploy does not
+    # turn the saved path into "Brand font not found".
+    key = brand_font_key(dest.name)
+    try:
+        upload_output(str(dest), key)
+    except Exception as e:
+        logger.warning("Brand-font persistence skipped: %s", e)
     return {
-        "font_path": str(dest),
+        # A stable key works across replicas and rebuilds; the resolver restores
+        # it into the local temp dir when rendering.
+        "font_path": key,
         "font_name": family or Path(name).stem,
         "font_style": style or "",
     }
+
+
+class BrandFontCheckRequest(BaseModel):
+    font_path: str
+
+
+@router.post("/fonts/check")
+def check_brand_font(font: BrandFontCheckRequest):
+    """Report whether a saved brand font still resolves (restoring if needed)."""
+    try:
+        available = resolve_brand_font_path(font.font_path) is not None
+    except ValueError:
+        available = False
+    return {"available": available}
 
 
 class AudioCutRequest(BaseModel):

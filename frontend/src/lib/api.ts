@@ -1397,6 +1397,21 @@ export async function uploadBrandFont(file: File): Promise<BrandFontResult> {
   return res.json();
 }
 
+/** Ask the backend whether a saved brand font still exists (it restores R2 copies). */
+export async function checkBrandFont(fontPath: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/api/v1/fonts/check`, {
+    method: "POST",
+    body: JSON.stringify({ font_path: fontPath }),
+    headers: { "Content-Type": "application/json", ...backendAuthHeaders() },
+  });
+  if (!res.ok) {
+    const detail = extractDetail(await res.text());
+    throw new Error(detail || `Font check failed (${res.status})`);
+  }
+  const data = (await res.json()) as { available?: boolean };
+  return !!data.available;
+}
+
 export async function buildSpeechTimeline(payload: {
   audio_r2_key: string;
   text: string;

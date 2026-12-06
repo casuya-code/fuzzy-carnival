@@ -757,7 +757,7 @@ function CutInner() {
                     )}
                 </div>
                 {item.kind === "video" ? (
-                  <video src={item.url} controls playsInline preload="metadata" className="aspect-video w-full rounded-lg bg-black" />
+                  <video src={item.url} controls playsInline preload="metadata" className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
                 ) : (
                   <audio src={item.url} controls preload="metadata" className="h-10 w-full" />
                 )}

@@ -32,16 +32,17 @@ and a FastAPI backend.
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
 | Cut Segment | `/cut` | Remove a time interval from a video or audio file and keep the rest (drag-and-drop batch queue) |
 | Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
+| Music Studio | `/music-studio` | Make beats, manage samples, and track provenance |
 | Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass; drag-and-drop clip queue for Fresh mode |
 | Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files, with export-quality presets |
 | Quality Guide | `/quality-guide` | Facebook / Instagram / YouTube export settings, quality modes, and upload checklists |
 | Profile | `/profile` | View email, add optional name/phone/avatar, change password |
 | Help | `/instruction-manual` | Public, no account required |
 
-Most tool pages accept **drag & drop**: drop files onto the dashed zone to load
+Most tool pages accept **drag & drop**: drop files onto the dashed drop zone (or click/keyboard-activate it) to load
 them (uploads, voice samples, overlays, avatars, Music Studio JSON included),
 and drag rows in a queue (Cut, Captions, Edit Video, Join audios) to
-reorder how they are processed. Finished results carry a **Cut segment →** link
+reorder how they are processed (Arrow Up/Down on a reorder handle also works). Finished results carry a **Cut segment** link
 that prefills the Cut page with the saved key.
 
 Public pages (`/`, `/quality-guide`, `/instruction-manual`, `/login`, `/signup`, `/reset-password`)
@@ -173,7 +174,8 @@ copies — `.gitignore` excludes them.
 |---|---|
 | Accounts | `POST /api/v1/auth/signup`, `/login`, `/profile`, `/change-password`, `/logout-all`, `/password-reset/request`, `/password-reset/confirm`; `GET /me`, `/stats` |
 | Speech | `POST /api/v1/synthesize`, `/normalize`, `/warm` |
-| Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx`, `/fonts/upload` |
+| Audio | `POST /api/v1/mix`, `/audio/transform`, `/audio/analyze`, `/audio/bpm`, `/audio/sfx` |
+| Brand fonts | `POST /api/v1/fonts/upload`, `/fonts/check` — uploads are mirrored to R2 and restored into the local temp dir after a restart; `/fonts/check` reports whether a saved path still resolves |
 | Video | `POST /api/v1/video/process`, `/video/process-batch`, `/video/finalize`, `/video/cut`, `POST /api/v1/video/jobs/process` — all accept `hook_text`, `hook_duration_sec`, `hook_position` for Reels hooks; `/video/cut` also accepts `snap_to_beat` |
 | Audio (Cut) | `POST /api/v1/audio/cut` (saved key JSON), `POST /api/v1/audio/cut/upload` (multipart file upload) — remove a time interval and keep the rest. Both accept `snap_to_beat` (default on) to align each edge to the nearest beat/onset and zero crossing |
 | Photos → Video | `POST /api/v1/photos/process`, `POST /api/v1/video/jobs/photos` — ordered images, per-image duration, Ken Burns motion, transitions, optional audio and hook text |

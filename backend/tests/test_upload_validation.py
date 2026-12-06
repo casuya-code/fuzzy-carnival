@@ -1,5 +1,7 @@
 """Tests for upload magic-byte validation helpers."""
 
+from pathlib import Path
+
 import pytest
 
 from app.services.upload_validation import (
@@ -93,3 +95,72 @@ def test_validate_audio_upload(data, ext, should_pass):
     else:
         with pytest.raises(ValueError):
             validate_audio_upload(f"file.{ext}", None, data)
+
+
+def _brand_font_root(tmp_path, monkeypatch):
+    from app.services import upload_validation as uv
+
+    monkeypatch.setattr(uv, "TEMP_AUDIO_DIR", tmp_path)
+    root = tmp_path / "brand_fonts"
+    root.mkdir(parents=True, exist_ok=True)
+    return uv, root
+
+
+def test_resolve_brand_font_rejects_foreign_path(tmp_path, monkeypatch):
+    uv, _root = _brand_font_root(tmp_path, monkeypatch)
+    with pytest.raises(ValueError):
+        uv.resolve_brand_font_path(str(tmp_path / "elsewhere.ttf"))
+
+
+def test_resolve_brand_font_returns_existing_file(tmp_path, monkeypatch):
+    uv, root = _brand_font_root(tmp_path, monkeypatch)
+    font = root / "abc.ttf"
+    font.write_bytes(b"font")
+    assert uv.resolve_brand_font_path(str(font)) == str(font.resolve())
+
+
+def test_resolve_brand_font_restores_missing_file_from_storage(tmp_path, monkeypatch):
+    uv, root = _brand_font_root(tmp_path, monkeypatch)
+    font = root / "abc.ttf"
+    calls = {}
+
+    def fake_download(key, dest=None):
+        calls["key"] = key
+        Path(dest).write_bytes(b"font")
+        return str(dest)
+
+    monkeypatch.setattr(uv, "download_reference", fake_download)
+    restored = uv.resolve_brand_font_path(str(font))
+    assert restored == str(font.resolve())
+    assert calls["key"] == "brand_fonts/abc.ttf"
+
+
+def test_resolve_brand_font_falls_back_when_restore_fails(tmp_path, monkeypatch):
+    uv, root = _brand_font_root(tmp_path, monkeypatch)
+
+    def fail_download(key, dest=None):
+        raise RuntimeError("missing")
+
+    monkeypatch.setattr(uv, "download_reference", fail_download)
+    assert uv.resolve_brand_font_path(str(root / "gone.ttf")) is None
+
+
+def test_resolve_brand_font_accepts_logical_key(tmp_path, monkeypatch):
+    uv, root = _brand_font_root(tmp_path, monkeypatch)
+    calls = {}
+
+    def fake_download(key, dest=None):
+        calls["key"] = key
+        Path(dest).write_bytes(b"font")
+        return str(dest)
+
+    monkeypatch.setattr(uv, "download_reference", fake_download)
+    restored = uv.resolve_brand_font_path("brand_fonts/key.ttf")
+    assert restored == str((root / "key.ttf").resolve())
+    assert calls["key"] == "brand_fonts/key.ttf"
+
+
+def test_resolve_brand_font_rejects_key_traversal(tmp_path, monkeypatch):
+    uv, _root = _brand_font_root(tmp_path, monkeypatch)
+    with pytest.raises(ValueError):
+        uv.resolve_brand_font_path("brand_fonts/../escape.ttf")

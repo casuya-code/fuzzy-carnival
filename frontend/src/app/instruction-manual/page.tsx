@@ -67,6 +67,7 @@ export default function InstructionManualPage() {
           <Li>Use the <b>left menu</b> (<b>Menu</b> on phones) to open a tool.</Li>
           <Li>Public pages: Home, this manual, Login, Signup, Reset password. All creation tools require sign-in.</Li>
           <Li>Saved files live in <b>My Files</b>; speech and mixes stay inside the audio tools.</Li>
+          <Li>Where you see a dashed drop zone, you can <b>drop a file</b> or <b>click/press Enter</b> to browse.</Li>
           <Li>The first action may be slow while the service wakes up; a "waking up" indicator shows progress.</Li>
           <Li>Download finished files to keep them — the saved list is per browser/device.</Li>
         </ul>
@@ -109,7 +110,7 @@ export default function InstructionManualPage() {
           <Li><b>Voice (main):</b> your recording; the final length usually follows this track.</Li>
           <Li><b>Background sound (optional):</b> ambience like nature or crowd sounds.</Li>
           <Li><b>Music:</b> auto-lowered (ducked) while speaking for clarity.</Li>
-          <Li><b>Join audio:</b> concatenate 2–20 files in order with optional gaps/crossfades — drop files onto the dashed zone, then drag a row to reorder it.</Li>
+          <Li><b>Join audio:</b> concatenate 2–20 files in order with optional gaps/crossfades — drop files onto the dashed zone (or click to browse), then drag a row to reorder it (or use Arrow Up/Down on the handle).</Li>
           <Li><b>Transform:</b> change speed (0.25–4×) or volume of any saved audio.</Li>
           <Li><b>SFX:</b> generate short local sound effects for transitions.</Li>
           <Li>Save layers, then <b>Mix & export</b>. Saved audio can be reused.</Li>
@@ -145,7 +146,7 @@ export default function InstructionManualPage() {
       <Section id="trimming" title="Edit Video">
         <p>Prepare your video clips and attach your audio.</p>
         <ul className="space-y-1.5">
-          <Li><b>Add clips:</b> drop one or more video clips onto the dashed zone (or upload); drag a table row to reorder how they are stitched.</Li>
+          <Li><b>Add clips:</b> drop one or more video clips onto the dashed zone (or click to browse); drag a table row to reorder how they are stitched (or use Arrow Up/Down on the handle).</Li>
           <Li><b>Trim ends:</b> cut clip tails (useful for AI-generated clips).</Li>
           <Li><b>Platform:</b> Reels/Shorts (9:16), Feed (1:1) or YouTube (16:9) sets the shape.</Li>
           <Li><b>Transitions & sounds:</b> cut style and optional local SFX generated at each cut.</Li>
@@ -161,7 +162,7 @@ export default function InstructionManualPage() {
         <p>Remove a time interval from a video or audio file and keep the rest.</p>
         <ul className="space-y-1.5">
           <Li><b>Video:</b> drop MP4/MOV/WebM files (or pick a saved video); <b>Audio:</b> drop audio files or pick saved speech/mix audio.</Li>
-          <Li><b>Drag &amp; drop:</b> drop one or more files onto the dashed zone to build a queue, then drag the rows to reorder it.</Li>
+          <Li><b>Drag &amp; drop:</b> drop one or more files onto the dashed zone (or click to browse) to build a queue, then drag rows to reorder them (or use Arrow Up/Down on the handle).</Li>
           <Li><b>Batch queue:</b> the same remove-from/remove-to interval is applied to every queued file, processed one after another, with a per-file result.</Li>
           <Li>Each remaining piece is previewed and saved to My Files under Cut Segments.</Li>
           <Li><b>Handoff:</b> finished videos/audio on other pages have a <b>Cut segment →</b> link that prefills the saved key here.</Li>
@@ -188,7 +189,7 @@ export default function InstructionManualPage() {
         <p>Captions come from your script — audio is not transcribed automatically.</p>
         <ul className="space-y-1.5">
           <Li><b>Video:</b> upload or pick a saved file — or use <b>Fresh (1-pass)</b> to build one from clips.</Li>
-          <Li><b>Clips (Fresh mode):</b> drop MP4/MOV/WebM/MKV files onto the dashed zone; drag a table row to reorder how the clips are joined.</Li>
+          <Li><b>Clips (Fresh mode):</b> drop MP4/MOV/WebM/MKV files onto the dashed zone (or click to browse); drag a table row to reorder how the clips are joined (or use Arrow Up/Down on the handle).</Li>
           <Li><b>Script:</b> paste the exact spoken words; load a saved script; timings are estimated from script + duration.</Li>
           <Li><b>Timing:</b> intro delay, voice duration, words per chunk.</Li>
           <Li><b>Opening hook (optional):</b> short line, duration, top/middle/bottom; uses the shared caption style.</Li>
@@ -201,7 +202,7 @@ export default function InstructionManualPage() {
       <Section id="publish" title="Ready to Post">
         <p>Create a thumbnail and three 9:16 vertical clips for Facebook Reels, Instagram Reels, TikTok and YouTube Shorts from your finished video.</p>
         <ul className="space-y-1.5">
-          <Li><b>Final video:</b> pick from saved files, or upload — drop MP4/MOV/WebM/MKV onto the dashed zone.</Li>
+          <Li><b>Final video:</b> pick from saved files, or upload — drop MP4/MOV/WebM/MKV onto the dashed zone (or click to browse).</Li>
           <Li><b>Thumbnail:</b> customize the main text (up to 3 words) and style, then preview or create (1280×720).</Li>
           <Li><b>Reels/Shorts:</b> each 1080×1920 clip gets a hook banner for its first 5 seconds.</Li>
           <Li><b>Options:</b> clip length, start times, phases, upscale 2K, loudness normalization, text style, lower third.</Li>
@@ -254,6 +255,7 @@ export default function InstructionManualPage() {
           <Li><b>Swahili rushed:</b> lower Speaking pace and add a period at every sentence end.</Li>
           <Li><b>CORS errors:</b> ensure frontend URL is allowed by the backend.</Li>
           <Li><b>Uploads fail / no output URL:</b> check R2 credentials or use local fallback; verify FFmpeg.</Li>
+          <Li><b>Brand font unavailable:</b> uploads are stored with R2, but a font uploaded before that change can expire after a restart — upload it again in Text style. Exports fall back to the default font instead of failing.</Li>
           <Li><b>Pro upscaling unavailable:</b> server needs optional AI weights; Fast still works.</Li>
         </ul>
       </Section>
@@ -271,6 +273,9 @@ export default function InstructionManualPage() {
 
       <Section id="updates" title="What's New">
         <ul className="space-y-1.5">
+          <Li><b>Drag &amp; drop everywhere:</b> drop files onto any dashed zone (or click/press Enter to browse) across uploads, voice samples, overlays, avatars, and Music Studio imports.</Li>
+          <Li><b>Queue reorder + keyboard:</b> drag queue rows/cards to reorder (Cut, Captions, Edit Video, Join audios, Photos) or use Arrow Up/Down on the reorder handle.</Li>
+          <Li><b>Brand fonts that stick:</b> uploaded fonts are kept in R2 and restored after a server restart; if an old saved font cannot be restored, exports use the default font and the picker asks you to upload it again.</Li>
           <Li><b>Pace control:</b> slider in Create Speech changes delivery speed without rewriting text.</Li>
           <Li><b>Smarter pauses:</b> breathes after sentences, pauses at commas, waits at paragraph breaks.</Li>
           <Li><b>Swahili clean-up:</b> numbers/dates/times become spoken Swahili; missing full stops added.</Li>

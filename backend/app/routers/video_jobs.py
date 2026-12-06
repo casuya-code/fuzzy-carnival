@@ -269,12 +269,14 @@ def _validate_common(
     transitions: str | None,
     lower_third: str | None = None,
     font_path: str | None = None,
-) -> None:
+) -> str | None:
     if aspect_ratio not in SAFE_ZONES:
         raise HTTPException(status_code=400, detail="Invalid aspect_ratio")
     _transition_settings(transition, duration, transitions, gap_count)
     _lower_third_or_400(lower_third)
-    _font_path_or_400(font_path)
+    # Resolve now so the background worker uses a local path even when the
+    # client's saved font has to be restored from object storage.
+    return _font_path_or_400(font_path)
 
 
 def _hook_settings(raw: str | None, duration: object, position: str | None):
@@ -387,7 +389,7 @@ async def submit_process(
         raise HTTPException(
             status_code=400, detail="At least one video clip is required"
         )
-    _validate_common(
+    font_path = _validate_common(
         aspect_ratio,
         len(clips) - 1,
         transition,
@@ -550,7 +552,7 @@ async def submit_finalize(
         raise HTTPException(
             status_code=400, detail="At least one video segment is required"
         )
-    _validate_common(
+    font_path = _validate_common(
         aspect_ratio,
         len(segments) - 1,
         transition,

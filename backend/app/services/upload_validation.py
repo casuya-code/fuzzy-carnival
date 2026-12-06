@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -13,9 +14,14 @@ from app.config import (
     UPLOAD_SCAN_TIMEOUT_SEC,
     UPLOAD_SCAN_URL,
 )
+from app.services.r2_storage import download_reference
 
 FONT_MAX_BYTES = 5 * 1024 * 1024
+_FONT_KEY_PREFIX = "brand_fonts/"
+_FONT_SUFFIXES = {".ttf", ".otf"}
 _COPY_CHUNK = 1024 * 1024
+
+logger = logging.getLogger(__name__)
 
 
 def sniff_image_type(data: bytes) -> str | None:
@@ -253,14 +259,45 @@ def scan_upload(filename: str, content_type: str | None, data: bytes) -> None:
     )
 
 
+def brand_font_key(filename: str) -> str:
+    """Object-storage key that mirrors a brand font stored in TEMP_AUDIO_DIR."""
+    return f"{_FONT_KEY_PREFIX}{Path(filename).name}"
+
+
+def _brand_font_candidate(raw: str) -> tuple[Path, str]:
+    """Map a saved font path (absolute or logical key) to its local file + R2 key."""
+    root = (TEMP_AUDIO_DIR / "brand_fonts").resolve()
+    text = str(raw).strip()
+    if text.startswith(_FONT_KEY_PREFIX):
+        name = text[len(_FONT_KEY_PREFIX):]
+        if not name or "/" in name or "\\" in name:
+            raise ValueError("font_path must be an uploaded brand font")
+        candidate = (root / name).resolve()
+    else:
+        candidate = Path(text).resolve()
+    if candidate.parent != root or candidate.suffix.lower() not in _FONT_SUFFIXES:
+        raise ValueError("font_path must be an uploaded brand font")
+    return candidate, brand_font_key(candidate.name)
+
+
 def resolve_brand_font_path(font_path: str | None) -> str | None:
-    """Accept only fonts uploaded through /fonts/upload (M31)."""
+    """Accept only fonts uploaded through /fonts/upload (M31).
+
+    Uploads also keep a copy in object storage because ``TEMP_AUDIO_DIR`` is
+    ephemeral on hosts like Railway. When the local file was lost to a restart
+    or cleanup, restore it from R2 before rendering. A font that cannot be
+    restored degrades to the default font instead of failing the whole render.
+    """
     if not font_path or not str(font_path).strip():
         return None
-    root = (TEMP_AUDIO_DIR / "brand_fonts").resolve()
-    candidate = Path(font_path).resolve()
-    if candidate.parent != root or candidate.suffix.lower() not in {".ttf", ".otf"}:
-        raise ValueError("font_path must be an uploaded brand font")
-    if not candidate.is_file():
-        raise ValueError("Brand font not found")
-    return str(candidate)
+    candidate, key = _brand_font_candidate(str(font_path))
+    if candidate.is_file():
+        return str(candidate)
+    try:
+        return download_reference(key, candidate)
+    except Exception as exc:
+        logger.warning(
+            "Brand font unavailable (%s); falling back to the default font",
+            type(exc).__name__,
+        )
+        return None

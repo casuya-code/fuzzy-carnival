@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import InfoTip from "@/components/InfoTip";
-import { uploadBrandFont } from "@/lib/api";
+import { checkBrandFont, uploadBrandFont } from "@/lib/api";
 import {
   applyPreset,
   clearBrandFont,
@@ -30,6 +30,9 @@ interface Props {
 const ALIGNMENTS = ["left", "center", "right"] as const;
 const POSITIONS = ["top", "middle", "bottom"] as const;
 
+// Several pickers can mount on one page; only ask the backend once per font.
+const brandFontChecks = new Map<string, boolean>();
+
 /** Short controls for the shared caption/title style model. */
 export default function TextStylePicker({ value, onChange, defaultOpen = true }: Props) {
   const [saved, setSaved] = useState<SavedTextPreset[]>([]);
@@ -38,8 +41,45 @@ export default function TextStylePicker({ value, onChange, defaultOpen = true }:
   const [brandFont, setBrandFont] = useState<BrandFont | null>(null);
   const [fontBusy, setFontBusy] = useState(false);
   const [fontError, setFontError] = useState<string | null>(null);
+  const valueRef = useRef(value);
+  const onChangeRef = useRef(onChange);
 
-  useEffect(() => { setSaved(loadSavedTextPresets()); setBrandFont(loadBrandFont()); }, []);
+  useEffect(() => {
+    valueRef.current = value;
+    onChangeRef.current = onChange;
+  }, [value, onChange]);
+
+  useEffect(() => {
+    setSaved(loadSavedTextPresets());
+    const stored = loadBrandFont();
+    setBrandFont(stored);
+    if (!stored) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        let available = brandFontChecks.get(stored.font_path);
+        if (available === undefined) {
+          available = await checkBrandFont(stored.font_path);
+          brandFontChecks.set(stored.font_path, available);
+        }
+        if (cancelled || available) return;
+        // A restart/redeploy can remove the uploaded file. Drop the stale
+        // saved font so exports fall back cleanly and the user can re-upload.
+        if (loadBrandFont()?.font_path !== stored.font_path) return;
+        clearBrandFont();
+        setBrandFont(null);
+        setFontError("The saved brand font is no longer available. Upload it again to keep using it.");
+        if (valueRef.current.font_family === stored.font_name) {
+          onChangeRef.current(withStyleChanges(valueRef.current, { font_family: FONT_OPTIONS[0] }));
+        }
+      } catch {
+        // Keep the saved font on transient/network errors.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Uploaded fonts are not part of FONT_OPTIONS, so pass them through explicitly
   // when the shared style validator runs.
@@ -85,7 +125,9 @@ export default function TextStylePicker({ value, onChange, defaultOpen = true }:
       const r = await uploadBrandFont(file);
       const bf = { font_path: r.font_path, font_name: r.font_name || file.name.replace(/\.[^.]+$/, "") };
       saveBrandFont(bf);
+      brandFontChecks.set(bf.font_path, true);
       setBrandFont(bf);
+      setFontError(null);
       update({ font_family: bf.font_name });
     } catch (e: any) {
       setFontError(e?.message || "Font upload failed");

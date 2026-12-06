@@ -841,7 +841,8 @@ function PhotosPageInner() {
               controls
               preload="metadata"
               src={result.video_url}
-              className="aspect-video w-full rounded-lg bg-black"
+              style={{ aspectRatio: aspectRatio.replace(":", " / ") }}
+              className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black"
             />
             <div className="flex flex-wrap items-center gap-3">
               <a
