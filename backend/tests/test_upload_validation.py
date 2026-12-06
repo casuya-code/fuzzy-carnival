@@ -52,6 +52,51 @@ def test_validate_video_upload(data, ext, should_pass):
             validate_video_upload(f"file.{ext}", None, data)
 
 
+def test_scan_upload_stream_noop_without_url(monkeypatch):
+    from app.services import upload_validation as uv
+
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_URL", "")
+    uv.scan_upload_stream("a.mp3", "audio/mpeg", 3, "abc")  # should not raise
+
+
+def test_scan_upload_stream_rejects_non_2xx(monkeypatch):
+    from app.services import upload_validation as uv
+
+    class R:
+        status_code = 403
+
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_URL", "https://scanner.example/scan")
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_FAIL_CLOSED", True)
+    monkeypatch.setattr(uv.requests, "post", lambda *a, **k: R())
+    with pytest.raises(ValueError, match="rejected"):
+        uv.scan_upload_stream("a.mp3", "audio/mpeg", 3, "abc")
+
+
+def test_scan_upload_stream_fails_closed_on_scanner_error(monkeypatch):
+    from app.services import upload_validation as uv
+
+    def boom(*a, **k):
+        raise RuntimeError("timeout")
+
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_URL", "https://scanner.example/scan")
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_FAIL_CLOSED", True)
+    monkeypatch.setattr(uv.requests, "post", boom)
+    with pytest.raises(ValueError, match="unavailable"):
+        uv.scan_upload_stream("a.mp3", "audio/mpeg", 3, "abc")
+
+
+def test_scan_upload_stream_allows_advisory_failure(monkeypatch):
+    from app.services import upload_validation as uv
+
+    def boom(*a, **k):
+        raise RuntimeError("timeout")
+
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_URL", "https://scanner.example/scan")
+    monkeypatch.setattr(uv, "UPLOAD_SCAN_FAIL_CLOSED", False)
+    monkeypatch.setattr(uv.requests, "post", boom)
+    uv.scan_upload_stream("a.mp3", "audio/mpeg", 3, "abc")  # advisory mode
+
+
 @pytest.mark.parametrize(
     "data,expected",
     [

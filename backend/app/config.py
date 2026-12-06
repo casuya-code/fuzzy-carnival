@@ -173,6 +173,8 @@ UPLOAD_SCAN_URL = os.getenv("UPLOAD_SCAN_URL", "").strip()
 UPLOAD_SCAN_TIMEOUT_SEC = _env_float(
     "UPLOAD_SCAN_TIMEOUT_SEC", 5.0, min_value=1.0, max_value=30.0
 )
+# When a scanner is configured, fail closed on scanner errors/timeouts.
+UPLOAD_SCAN_FAIL_CLOSED = _env_bool("UPLOAD_SCAN_FAIL_CLOSED", bool(UPLOAD_SCAN_URL))
 MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 300, min_value=1, max_value=500)
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 # H10: static serving and local media fallback are opt-in, never on by default.

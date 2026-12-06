@@ -553,16 +553,19 @@ async def upload_brand_font(font: UploadFile = File(...)):
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail="Invalid font file")
     # Keep a copy outside the ephemeral temp dir so a restart/redeploy does not
-    # turn the saved path into "Brand font not found".
+    # turn the saved path into "Brand font not found". If object storage is not
+    # available, keep the local path so the current session still works.
     key = brand_font_key(dest.name)
+    persisted_path = key
     try:
         upload_output(str(dest), key)
     except Exception as e:
-        logger.warning("Brand-font persistence skipped: %s", e)
+        persisted_path = str(dest)
+        logger.warning("Brand-font persistence skipped; using local path: %s", e)
     return {
         # A stable key works across replicas and rebuilds; the resolver restores
         # it into the local temp dir when rendering.
-        "font_path": key,
+        "font_path": persisted_path,
         "font_name": family or Path(name).stem,
         "font_style": style or "",
     }

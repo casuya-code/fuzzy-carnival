@@ -11,6 +11,7 @@ from fastapi import HTTPException, UploadFile
 from app.config import (
     MAX_UPLOAD_BYTES,
     TEMP_AUDIO_DIR,
+    UPLOAD_SCAN_FAIL_CLOSED,
     UPLOAD_SCAN_TIMEOUT_SEC,
     UPLOAD_SCAN_URL,
 )
@@ -228,7 +229,11 @@ def scan_upload_stream(
     size: int,
     sha256_hex: str,
 ) -> None:
-    """Send only metadata/hash to the scanner; never hold the whole file in RAM."""
+    """Send only metadata/hash to the scanner; never hold the whole file in RAM.
+
+    When UPLOAD_SCAN_URL is configured, scanner outages reject uploads by default
+    (fail closed). Set UPLOAD_SCAN_FAIL_CLOSED=false only when scan is advisory.
+    """
     if not UPLOAD_SCAN_URL:
         return
     payload = {
@@ -246,7 +251,9 @@ def scan_upload_stream(
     except ValueError:
         raise
     except Exception as e:
-        raise ValueError(f"Upload scan failed: {e}") from e
+        if UPLOAD_SCAN_FAIL_CLOSED:
+            raise ValueError("Upload scan unavailable") from e
+        logger.warning("Upload scan unavailable (advisory): %s", type(e).__name__)
 
 
 def scan_upload(filename: str, content_type: str | None, data: bytes) -> None:

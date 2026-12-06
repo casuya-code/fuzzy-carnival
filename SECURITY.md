@@ -14,6 +14,10 @@ Please report security vulnerabilities privately to the maintainers. Do not open
   (`/static/{outputs,audio,video,thumbs}`); reference audio, fonts, and job inputs
   are never mounted. Treat it as a development fallback and do not expose it
   publicly without auth and isolation.
+- If you configure `UPLOAD_SCAN_URL`, the backend posts upload metadata
+  (filename, content type, size, SHA-256) and only accepts 2xx responses. Keep
+  `UPLOAD_SCAN_FAIL_CLOSED=true` in production so scanner outages do not bypass
+  scan policy.
 - Rotate API/provider keys regularly and use least-privilege credentials.
 
 ## Known limitations
@@ -22,4 +26,4 @@ Please report security vulnerabilities privately to the maintainers. Do not open
   process-local buckets only when Redis was never selected. Trust
   `X-Forwarded-For` only behind `TRUST_X_FORWARDED_FOR=true`.
 - Process-local synthesis/reference caches are not shared across workers.
-- Uploaded/generated media should be treated as untrusted input; use sandboxing, quotas, and malware/media scanning in production.
+- Uploaded/generated media should be treated as untrusted input; use sandboxing, quotas, and malware/media scanning in production. The built-in scan hook is metadata-only (hash/size/type), not content malware scanning.
