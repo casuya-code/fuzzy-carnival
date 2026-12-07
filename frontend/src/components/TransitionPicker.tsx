@@ -2,7 +2,7 @@
 
 import InfoTip from "@/components/InfoTip";
 
-export const DEFAULT_TRANSITION = "fade";
+export const DEFAULT_TRANSITION = "none";
 export const DEFAULT_TRANSITION_DURATION_SEC = 0.5;
 
 export interface TransitionOption {
@@ -12,6 +12,12 @@ export interface TransitionOption {
 }
 
 export const TRANSITION_GROUPS: { label: string; items: TransitionOption[] }[] = [
+  {
+    label: "Clean cuts",
+    items: [
+      { id: "none", label: "Hard cut (no fade)", description: "Instant switch between slides. Best for text slides/reels to avoid overlap/double-text." },
+    ],
+  },
   {
     label: "Fades & blurs",
     items: [

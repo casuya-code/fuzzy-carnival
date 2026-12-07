@@ -1,5 +1,4 @@
-/** Platform-facing names for the existing aspect-ratio contract. */
-export type AspectRatio = "9:16" | "1:1" | "16:9";
+export type AspectRatio = "4:5" | "9:16" | "16:9";
 
 export interface PlatformAspect {
   ratio: AspectRatio;
@@ -8,7 +7,7 @@ export interface PlatformAspect {
 }
 
 export const PLATFORM_ASPECTS: PlatformAspect[] = [
-  { ratio: "9:16", label: "Reels / Shorts", tip: "Facebook Reels, Instagram Reels, TikTok and YouTube Shorts — 1080×1920." },
-  { ratio: "1:1", label: "Feed", tip: "Instagram and Facebook feed — 1080×1080." },
-  { ratio: "16:9", label: "YouTube", tip: "YouTube landscape — 1920×1080." },
+  { ratio: "4:5", label: "Feed", tip: "Feed post portrait. Input any image -> output 1080x1350 (4:5). No stretch." },
+  { ratio: "9:16", label: "Reel / Story", tip: "Reels, Stories, TikTok, Shorts. Output 1080x1920 video with image centered as 1080x1350 + blurred background." },
+  { ratio: "16:9", label: "Landscape", tip: "Landscape video/post. Input any image -> output 1920x1080 (16:9). No stretch." },
 ];

@@ -132,7 +132,8 @@ interface CaptionResult {
 
 type SourceMode = "device" | "history" | "fresh";
 
-type Aspect = "9:16" | "1:1" | "16:9";
+import type { AspectRatio } from "@/lib/platformAspects";
+type Aspect = AspectRatio;
 
 
 
@@ -142,9 +143,9 @@ type Aspect = "9:16" | "1:1" | "16:9";
 
 const ZONES: Record<Aspect, { w: number; h: number; font: number; ml: number; mr: number; mv: number }> = {
 
-  "9:16": { w: 1080, h: 1920, font: 78, ml: 90, mr: 160, mv: 520 },
+  "4:5": { w: 1080, h: 1350, font: 72, ml: 90, mr: 90, mv: 220 },
 
-  "1:1": { w: 1080, h: 1080, font: 72, ml: 80, mr: 80, mv: 180 },
+  "9:16": { w: 1080, h: 1920, font: 78, ml: 90, mr: 160, mv: 520 },
 
   "16:9": { w: 1920, h: 1080, font: 68, ml: 140, mr: 140, mv: 120 },
 

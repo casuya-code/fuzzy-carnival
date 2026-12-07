@@ -13,6 +13,15 @@ SAFE_ZONES = {
         "mv": 520,
         "align": 2,
     },
+    "4:5": {
+        "w": 1080,
+        "h": 1350,
+        "font": 72,
+        "ml": 90,
+        "mr": 90,
+        "mv": 220,
+        "align": 2,
+    },
     "1:1": {
         "w": 1080,
         "h": 1080,
@@ -45,6 +54,8 @@ def upscale_dims(aspect_ratio: str | None, upscale_2k: bool) -> tuple[int, int] 
         return (2560, 1440)
     if ar == "9:16":
         return (1440, 2560)
+    if ar == "4:5":
+        return (1440, 1800)
     if ar == "1:1":
         return (1440, 1440)
     zone = SAFE_ZONES.get(ar, SAFE_ZONES[DEFAULT_ASPECT_RATIO])

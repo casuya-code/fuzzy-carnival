@@ -20,14 +20,16 @@ export default function PlatformAspectPicker({ value, onChange, compact = false,
           type="button"
           aria-pressed={value === option.ratio}
           onClick={() => onChange(option.ratio)}
-          className={`${compact ? "rounded px-1.5 py-1 text-[11px]" : "rounded-md px-2 py-1.5 text-xs font-medium"} border transition ${
+          className={`${compact ? "rounded px-2 py-1 text-[11px]" : "rounded-md px-3 py-2 text-xs font-medium"} border transition ${
             value === option.ratio
-              ? "border-purple-500 bg-purple-600 text-white"
-              : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+              ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+              : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
           }`}
         >
-          {option.label}
-          <InfoTip text={`${option.tip} (${option.ratio})`} label={`${option.label} aspect`} focusable={false} />
+          <span className="block">{option.label}</span>
+          <span className={`block text-[10px] font-normal ${value === option.ratio ? "text-blue-100" : "text-gray-400"}`}>
+            {option.ratio === "4:5" ? "1080x1350" : option.ratio === "9:16" ? "1080x1920" : "1920x1080"}
+          </span>
         </button>
       ))}
     </div>

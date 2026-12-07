@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 
-DEFAULT_TRANSITION = "fade"
+DEFAULT_TRANSITION = "none"
 DEFAULT_TRANSITION_DURATION_SEC = 0.5
-MIN_TRANSITION_DURATION_SEC = 0.1
+MIN_TRANSITION_DURATION_SEC = 0.0
 MAX_TRANSITION_DURATION_SEC = 1.5
 
 _PI = "3.141592653589793"
@@ -187,16 +187,18 @@ ALLOWED_TRANSITIONS: frozenset[str] = frozenset(
 )
 TRANSITION_LABELS: dict[str, str] = {
     name: label for group in TRANSITION_GROUPS.values() for name, label in group
-}
+} | {"none": "Hard cut (no fade)"}
 
 
 def normalize_transition(value: str | None, default: str = DEFAULT_TRANSITION) -> str:
     """Validate a transition name and return its canonical xfade name."""
     name = str(value or default).strip().lower()
+    if name in {"none", "cut", "hardcut", "hard-cut"}:
+        return "none"
     if name not in ALLOWED_TRANSITIONS:
         raise ValueError(
             f"Unsupported transition '{value}'. "
-            f"Choose one of: {', '.join(sorted(ALLOWED_TRANSITIONS))}"
+            f"Choose one of: none, {', '.join(sorted(ALLOWED_TRANSITIONS))}"
         )
     return name
 
@@ -228,6 +230,9 @@ def parse_transitions(
 
 def _xfade_filter(name: str, overlap: float, offset: float) -> str:
     """Return the xfade filter string for a native or custom transition."""
+    if name == "none" or overlap <= 0:
+        # Hard cut: zero-overlap fade behaves as an instant switch.
+        return f"xfade=transition=fade:duration=0.000:offset={offset:.3f}"
     timing = f"duration={overlap:.3f}:offset={offset:.3f}"
     if name in CUSTOM_TRANSITION_EXPRS:
         expr = CUSTOM_TRANSITION_EXPRS[name]
@@ -261,11 +266,14 @@ def transition_events(
         name = normalize_transition(transitions[i - 1])
         max_overlap = min(float(durations[i - 1]), float(durations[i])) * 0.5
         if max_overlap < 0.05:
-            raise ValueError(
-                "Transition duration exceeds the available clip duration; "
-                "clips must be at least 0.1 seconds long"
-            )
-        overlap = min(requested, max_overlap)
+            # Too short for overlap transitions; force hard cut instead of failing.
+            name = "none"
+            overlap = 0.0
+            offset = elapsed
+            events.append((name, offset, overlap))
+            elapsed += float(durations[i])
+            continue
+        overlap = 0.0 if name == "none" else min(requested, max_overlap)
         offset = max(0.0, elapsed - overlap)
         events.append((name, offset, overlap))
         elapsed += float(durations[i]) - overlap

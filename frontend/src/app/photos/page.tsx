@@ -56,7 +56,7 @@ import {
 
 const TextStylePicker = dynamic(() => import("@/components/TextStylePicker"), {
   ssr: false,
-  loading: () => <p className="text-xs text-gray-500">Loading text styles…</p>,
+  loading: () => <p className="text-xs text-gray-500">Loading text styles</p>,
 });
 
 type AudioMode = "none" | "upload" | "history";
@@ -167,14 +167,6 @@ function PhotosPageInner() {
     setPhotos((previous) => [...previous].reverse());
   };
 
-  // One-click Facebook Reels setup: vertical full-quality output plus a hook.
-  const applyReelsPreset = () => {
-    setAspectRatio("9:16");
-    setMotion("zoom-in");
-    setQuickPreview(false);
-    setHookText((current) => (current.trim() ? current : "STOP SCROLLING — WATCH THIS"));
-  };
-
   const sortPhotosByName = () => {
     setPhotos((previous) =>
       previous
@@ -260,15 +252,15 @@ function PhotosPageInner() {
       // Large photo sets are always queued so slow uploads/renders can continue
       // in the background with progress and cancellation.
       if (backgroundRender || photos.length > 12) {
-        setProgress("Queuing photo render…");
+        setProgress("Queuing photo render");
         const accepted = await submitVideoJob("photos", payload as Record<string, unknown>);
         const done = await waitForVideoJob(accepted.job_id, {
           onProgress: (status: VideoJobStatus) =>
-            setProgress(`${status.stage} ${Math.round(status.progress)}%…`),
+            setProgress(`${status.stage} ${Math.round(status.progress)}%`),
         });
         data = (done.result || {}) as PhotoProcessResult;
       } else {
-        setProgress("Turning pictures into a video…");
+        setProgress("Turning pictures into a video");
         data = await processPhotos(payload);
       }
       if (!data.video_url) throw new Error("Render did not return a video.");
@@ -316,7 +308,7 @@ function PhotosPageInner() {
       <header className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">🖼️ Photos → Video</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight"> Photos  Video</h1>
             <p className="mt-2 text-sm sm:text-base text-gray-600 max-w-3xl">
               Put your pictures in any order and turn them into an animation.{" "}
               <InfoTip
@@ -333,7 +325,7 @@ function PhotosPageInner() {
         <div className="mt-4 grid grid-cols-2 gap-2 text-center sm:grid-cols-3 lg:grid-cols-5">
           {[
             { label: "Pictures", value: String(photos.length) },
-            { label: "Length", value: `≈${totalPhotoDuration(photos).toFixed(1)}s` },
+            { label: "Length", value: `${totalPhotoDuration(photos).toFixed(1)}s` },
             { label: "Shape", value: aspectRatio },
             { label: "Motion", value: motionLabel },
             { label: "Transition", value: transitionLabel(transition) },
@@ -351,7 +343,7 @@ function PhotosPageInner() {
 
       <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-          <h2 className="text-base sm:text-lg font-semibold">① Your pictures (your order)</h2>
+          <h2 className="text-base sm:text-lg font-semibold"> Your pictures (your order)</h2>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -495,7 +487,7 @@ function PhotosPageInner() {
                     onClick={() => movePhoto(index, -1)}
                     className="rounded border border-gray-200 px-1.5 text-xs hover:bg-gray-50 disabled:opacity-40"
                   >
-                    ▲
+                    
                   </button>
                   <button
                     type="button"
@@ -504,7 +496,7 @@ function PhotosPageInner() {
                     onClick={() => movePhoto(index, 1)}
                     className="rounded border border-gray-200 px-1.5 text-xs hover:bg-gray-50 disabled:opacity-40"
                   >
-                    ▼
+                    
                   </button>
                   <button
                     type="button"
@@ -512,7 +504,7 @@ function PhotosPageInner() {
                     onClick={() => removePhoto(photo.id)}
                     className="rounded border border-red-200 px-1.5 text-xs text-red-600 hover:bg-red-50"
                   >
-                    ✕
+                    
                   </button>
                 </div>
               </li>
@@ -522,26 +514,22 @@ function PhotosPageInner() {
       </section>
 
       <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm">
-        <h2 className="mb-3 border-b pb-2 text-base sm:text-lg font-semibold">② Video settings</h2>
+        <h2 className="mb-3 border-b pb-2 text-base sm:text-lg font-semibold"> Video settings</h2>
         <div className="grid gap-6 xl:grid-cols-2">
           <div className="space-y-4">
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                Shape
+                Output format <InfoTip text="3 options only. Feed = 1080x1350. Reel/Story = 1080x1920 video (image centered as 1080x1350 on blurred background). Landscape = 1920x1080. No stretch." label="Output format" />
               </div>
               <PlatformAspectPicker value={aspectRatio} onChange={setAspectRatio} />
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={applyReelsPreset}
-                  className="rounded-md border border-purple-300 bg-purple-50 px-2.5 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100"
-                >
-                  ▶ Facebook Reels setup
-                </button>
-                <span className="text-[11px] text-gray-400">
-                  Vertical 1080×1920, full quality, opening hook ready to edit.
-                </span>
-              </div>
+              <p className="mt-2 text-[11px] text-gray-500">
+                {aspectRatio === "4:5"
+                  ? "Feed: any image -> 1080x1350 (4:5). Center-crop/resize with Lanczos, no stretch."
+                  : aspectRatio === "9:16"
+                  ? "Reel/Story: any image -> 1080x1920 MP4 (30fps). Image centered as 1080x1350 on blurred 1080x1920 background."
+                  : "Landscape: any image -> 1920x1080 (16:9). Center-crop/resize with Lanczos, no stretch."}
+              </p>
+              <p className="mt-1 text-[11px] text-amber-700">Cover/Profile/Thumbnail are special: upload the right image (don&apos;t auto-crop a face).</p>
             </div>
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
@@ -617,7 +605,7 @@ function PhotosPageInner() {
                 {effectiveGaps.map((gap, index) => (
                   <label key={index} className="flex items-center gap-2 py-0.5">
                     <span className="w-16 shrink-0 font-mono">
-                      {index + 1} → {index + 2}
+                      {index + 1}  {index + 2}
                     </span>
                     <select
                       aria-label={`Transition after picture ${index + 1}`}
@@ -647,9 +635,9 @@ function PhotosPageInner() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {([
-                  { id: "none", label: "🔇 Silent" },
-                  { id: "upload", label: "📁 Upload" },
-                  { id: "history", label: "🕘 History" },
+                  { id: "none", label: " Silent" },
+                  { id: "upload", label: " Upload" },
+                  { id: "history", label: " History" },
                 ] as const).map((option) => (
                   <button
                     key={option.id}
@@ -712,10 +700,10 @@ function PhotosPageInner() {
                     }}
                     className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs"
                   >
-                    <option value="">Select saved audio…</option>
+                    <option value="">Select saved audio</option>
                     {audioHistory.map((audio) => (
                       <option key={audio.audio_url} value={audio.audio_url}>
-                        {audio.engine_used || "audio"} — {audio.audio_r2_key?.split("/").pop()?.slice(0, 14)}
+                        {audio.engine_used || "audio"}  {audio.audio_r2_key?.split("/").pop()?.slice(0, 14)}
                         {audio.duration_seconds ? ` (${audio.duration_seconds.toFixed(1)}s)` : ""}
                       </option>
                     ))}
@@ -798,7 +786,7 @@ function PhotosPageInner() {
 
       <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-          <h2 className="text-base sm:text-lg font-semibold">③ Create animation</h2>
+          <h2 className="text-base sm:text-lg font-semibold"> Create animation</h2>
           <span className="text-[11px] font-mono text-gray-400">
             {photos.length > 0 ? "Ready" : "Not ready"}
           </span>
@@ -816,14 +804,14 @@ function PhotosPageInner() {
           disabled={processing || photos.length === 0}
           className="rounded-md bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {processing ? "Creating…" : "Create video from pictures"}
+          {processing ? "Creating" : "Create video from pictures"}
         </button>
 
         {processing && (
           <div>
-            <p className="font-mono text-xs text-amber-600">{progress || "Rendering…"}</p>
+            <p className="font-mono text-xs text-amber-600">{progress || "Rendering"}</p>
             <div className="mt-2">
-              <ProgressBar active label={progress || "Rendering…"} height={6} />
+              <ProgressBar active label={progress || "Rendering"} height={6} />
             </div>
           </div>
         )}
@@ -831,10 +819,10 @@ function PhotosPageInner() {
         {result && (
           <div className="space-y-3 rounded-lg border border-green-200 bg-green-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-green-800">✅ Video rendered</p>
+              <p className="text-sm font-semibold text-green-800"> Video rendered</p>
               <span className="rounded bg-green-100 px-2 py-0.5 font-mono text-xs text-green-700">
-                n={result.images_processed ?? photos.length} · T=
-                {result.duration_seconds ? `${result.duration_seconds.toFixed(2)}s` : "—"}
+                n={result.images_processed ?? photos.length}  T=
+                {result.duration_seconds ? `${result.duration_seconds.toFixed(2)}s` : ""}
               </span>
             </div>
             <video
@@ -850,20 +838,20 @@ function PhotosPageInner() {
                 download={`photos-${result.video_r2_key?.split("/").pop() || "output.mp4"}`}
                 className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
               >
-                ⬇ Download MP4
+                 Download MP4
               </a>
               <Link
                 href={`/animated-captions?video_url=${encodeURIComponent(result.video_url)}`}
                 className="rounded-md border border-purple-300 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-50"
               >
-                Add captions →
+                Add captions 
               </Link>
               {result.video_r2_key && (
                 <Link
                   href={`/cut?tab=video&key=${encodeURIComponent(result.video_r2_key)}`}
                   className="rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50"
                 >
-                  Cut segment →
+                  Cut segment 
                 </Link>
               )}
               <span className="max-w-full truncate font-mono text-[11px] text-gray-500">
@@ -880,7 +868,7 @@ function PhotosPageInner() {
 export default function PhotosPage() {
   return (
     <RequireAuth>
-      <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading…</div>}>
+      <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading</div>}>
         <PhotosPageInner />
       </Suspense>
     </RequireAuth>

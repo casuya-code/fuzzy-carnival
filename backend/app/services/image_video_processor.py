@@ -58,26 +58,50 @@ def normalize_image_duration(value: object) -> float:
     return max(MIN_IMAGE_DURATION_SEC, min(seconds, MAX_IMAGE_DURATION_SEC))
 
 
+def _motion_expr(mode: str, frames: int) -> tuple[str, str, str]:
+    """Return zoom/x/y expressions for a Ken Burns motion."""
+    progress = f"on/{max(1, frames - 1)}"
+    if mode == "zoom-in":
+        return f"1+0.12*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    if mode == "zoom-out":
+        return f"1.12-0.12*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    if mode == "pan-left":
+        return "1.10", f"(iw-iw/zoom)*(1-{progress})", "ih/2-(ih/zoom/2)"
+    if mode == "pan-right":
+        return "1.10", f"(iw-iw/zoom)*{progress}", "ih/2-(ih/zoom/2)"
+    return "1", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+
+
 def _motion_filter(
     mode: str, frames: int, target_w: int, target_h: int, fps: int
 ) -> str:
     """Build the zoompan filter for one still image."""
-    progress = f"on/{max(1, frames - 1)}"
-    if mode == "zoom-in":
-        z, x, y = f"1+0.12*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
-    elif mode == "zoom-out":
-        z, x, y = f"1.12-0.12*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
-    elif mode == "pan-left":
-        z, x, y = "1.10", f"(iw-iw/zoom)*(1-{progress})", "ih/2-(ih/zoom/2)"
-    elif mode == "pan-right":
-        z, x, y = "1.10", f"(iw-iw/zoom)*{progress}", "ih/2-(ih/zoom/2)"
-    else:
-        z, x, y = "1", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    z, x, y = _motion_expr(mode, frames)
     return (
-        f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase,"
+        f"scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
         f"crop={target_w}:{target_h},"
         f"zoompan=z='{z}':x='{x}':y='{y}':d=1:"
         f"s={target_w}x{target_h}:fps={fps}"
+    )
+
+
+def _portrait_card_canvas_filter(mode: str, frames: int, fps: int) -> str:
+    """Build a 1080x1920 canvas: blurred/stretched bg + centered 1080x1350 fg.
+
+    Foreground is normalized to exactly 1080x1350 (4:5) with Lanczos and no
+    stretch (center-crop to 4:5 when needed), then centered on a blurred
+    1080x1920 background made from the same image.
+    """
+    z, x, y = _motion_expr(mode, frames)
+    return (
+        "[0:v]split=2[bgsrc][fgsrc];"
+        "[bgsrc]scale=1080:1920:flags=lanczos,"
+        "gblur=sigma=24:steps=2,setsar=1,format=rgba[bg];"
+        "[fgsrc]scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,"
+        "crop=1080:1350,setsar=1,"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=1080x1350:fps={fps},"
+        "format=rgba[fg];"
+        "[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
 
 
@@ -106,9 +130,16 @@ def image_to_video_clip(
     )
     frames = max(2, int(round(duration * fps)))
 
-    vf_filter = (
-        f"{_motion_filter(mode, frames, target_w, target_h, fps)},format=yuv420p"
-    )
+    # 9:16 photo posts: keep image content at exact 4:5 (1080x1350) centered on a
+    # blurred 1080x1920 canvas (no stretch). Other aspect ratios use full-frame.
+    use_portrait_canvas = (not preview) and aspect_ratio == "9:16"
+    if use_portrait_canvas:
+        target_w, target_h = 1080, 1920
+        vf_filter = _portrait_card_canvas_filter(mode, frames, fps)
+    else:
+        vf_filter = (
+            f"{_motion_filter(mode, frames, target_w, target_h, fps)},format=yuv420p"
+        )
     cmd = [
         "ffmpeg",
         "-nostdin",
