@@ -64,7 +64,7 @@ type AudioMode = "none" | "upload" | "history";
 function PhotosPageInner() {
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [defaultDuration, setDefaultDuration] = useState(DEFAULT_IMAGE_DURATION_SEC);
-  const [motion, setMotion] = useState<MotionMode>("zoom-in");
+  const [motion, setMotion] = useState<MotionMode>("none");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
   const [transition, setTransition] = useState(DEFAULT_TRANSITION);
   const [transitionDuration, setTransitionDuration] = useState(DEFAULT_TRANSITION_DURATION_SEC);

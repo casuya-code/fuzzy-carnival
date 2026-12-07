@@ -94,7 +94,7 @@ def test_image_clip_command_uses_motion_duration_and_silence(monkeypatch, tmp_pa
     assert "-loop" in cmd and "1" in cmd
     assert "-t" in cmd and "4.000" in cmd
     assert "zoompan" in joined
-    assert "1.10" in joined  # pan mode keeps a 1.10x crop for horizontal travel
+    assert "1.03" in joined  # gentle pan keeps motion subtle/readable
     assert "on/119" in joined  # FFmpeg sees the resolved frame count
     assert "anullsrc" in joined
     assert "1:a:0" in cmd
