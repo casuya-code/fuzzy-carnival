@@ -214,13 +214,13 @@ export function resolveTextStyle(value: unknown, extraFonts: readonly string[] =
   return {
     preset: isKnownPreset || preset === "custom" ? preset : "custom",
     font_family: fontAllowed ? fontFamily : base.font_family,
-    font_scale: Math.round(clamp(input.font_scale, base.font_scale, 70, 140)),
+    font_scale: Math.round(clamp(input.font_scale, base.font_scale, 50, 180)),
     bold: bool(input.bold, base.bold),
     italic: bool(input.italic, base.italic),
     highlight_color: color(input.highlight_color, base.highlight_color),
     base_color: color(input.base_color, base.base_color),
     outline_color: color(input.outline_color, base.outline_color),
-    outline_width: Math.round(clamp(input.outline_width, base.outline_width, 0, 12)),
+    outline_width: Math.round(clamp(input.outline_width, base.outline_width, 0, 16)),
     background_color: color(input.background_color, base.background_color),
     background_opacity: Math.round(clamp(input.background_opacity, base.background_opacity, 0, 100)),
     alignment: (["left", "center", "right"] as const).includes(alignment as "left")

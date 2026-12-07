@@ -17,13 +17,13 @@ import { useSearchParams } from "next/navigation";
 const TextStylePicker = dynamic(() => import("@/components/TextStylePicker"), {
   ssr: false,
 
-  loading: () => <p className="text-sm text-gray-500">Loading text styles…</p>,
+  loading: () => <p className="text-sm text-gray-500">Loading text styles...</p>,
 
 });
 
 import { type Language, PackageResult, previewThumbnail, publishPackage, detectBpm } from "@/lib/api";
 
-import { addDeliverable, getDeliverableById, loadSpeechHistory, loadVideoHistory, VideoHistoryItem } from "@/lib/history";
+import { addDeliverable, addVideoHistory, getDeliverableById, loadSpeechHistory, loadVideoHistory, VideoHistoryItem } from "@/lib/history";
 import { PartProgress } from "@/components/ProgressBar";
 
 import { getVideoMeta } from "@/lib/media";
@@ -119,6 +119,14 @@ function PublishPackagePageInner() {
   const [lowerThird, setLowerThird] = useState<LowerThird>({ ...EMPTY_LOWER_THIRD });
 
   const [lowerReady, setLowerReady] = useState(false);
+
+  const [cropPosition, setCropPosition] = useState<"center"|"left"|"right"|"top"|"bottom">("center");
+  const [hookPosition, setHookPosition] = useState<"top"|"middle"|"bottom">("top");
+  const [thumbnailFrameSec, setThumbnailFrameSec] = useState<number>(0);
+  const [feedSquare, setFeedSquare] = useState(true);
+  const [feedPortrait, setFeedPortrait] = useState(true);
+  const [burnShortCaptions, setBurnShortCaptions] = useState(false);
+  const [captionScript, setCaptionScript] = useState("");
 
   const [clipLength, setClipLength] = useState(40);
 
@@ -348,7 +356,7 @@ function PublishPackagePageInner() {
 
     if (!duration || duration < 15) return;
 
-    // Backend allows 5–180s (MAX_CLIP_LENGTH_SEC); match the slider's 180s cap.
+    // Backend allows 5180s (MAX_CLIP_LENGTH_SEC); match the slider's 180s cap.
 
     const len = Math.max(5, Math.min(180, Math.floor(duration / 3), Math.floor(duration)));
 
@@ -452,7 +460,7 @@ function PublishPackagePageInner() {
 
     try {
 
-      const r = await previewThumbnail({ ...masterPayload(), hook_words: hookWords, accent, gradient, border: frame !== "none", frame, shape, topic, language, text_style: textStyle, font_path: loadBrandFont()?.font_path });
+      const r = await previewThumbnail({ ...masterPayload(), hook_words: hookWords, accent, gradient, border: frame !== "none", frame, shape, topic, language, text_style: textStyle, font_path: loadBrandFont()?.font_path, frame_time_sec: thumbnailFrameSec > 0 ? thumbnailFrameSec : null });
 
       setThumb({ url: r.thumbnail_url, key: r.thumbnail_r2_key });
 
@@ -520,14 +528,32 @@ function PublishPackagePageInner() {
         lower_third: lowerThird,
 
         font_path: loadBrandFont()?.font_path,
+        crop_position: cropPosition,
+        hook_position: hookPosition,
+        thumbnail_frame_sec: thumbnailFrameSec > 0 ? thumbnailFrameSec : null,
+        feed_square: feedSquare,
+        feed_portrait: feedPortrait,
+        burn_short_captions: burnShortCaptions,
+        caption_script: burnShortCaptions ? (captionScript.trim() || undefined) : undefined,
 
       });
 
       setResult(r);
 
-      addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, duration_seconds: r.duration_seconds, export_quality: exportQuality, export_resolution: exportResolution, export_fps: exportFps } });
+      addVideoHistory({
+        video_r2_key: r.master.r2_key,
+        video_url: r.master_url,
+        duration_seconds: r.duration_seconds,
+        aspect_ratio: selectedVideo?.aspect_ratio || "16:9",
+        language,
+        topic,
+        engine_used: "publish package",
+      });
+
+      addDeliverable({ kind: "package", title: `Published package (${r.shorts.length} shorts)`, url: r.master_url, r2_key: r.master.r2_key, meta: { thumbnail_url: r.thumbnail_url, short_urls: r.short_urls, feed_urls: r.feed_urls, duration_seconds: r.duration_seconds, export_quality: exportQuality, export_resolution: exportResolution, export_fps: exportFps, crop_position: cropPosition, hook_position: hookPosition } });
 
       r.shorts.forEach((s) => addDeliverable({ kind: "package", title: `Reel / Short part ${s.part}`, url: s.url, r2_key: s.r2_key, meta: { start_sec: s.start_sec, length_sec: s.length_sec } }));
+      (r.feed_variants || []).forEach((f) => addDeliverable({ kind: "package", title: `Feed ${f.aspect_ratio}`, url: f.url, r2_key: f.r2_key, meta: { aspect_ratio: f.aspect_ratio } }));
 
     } catch (e: any) {
 
@@ -545,7 +571,8 @@ function PublishPackagePageInner() {
 
   const hookArray = hookWords.trim().split(/\s+/).filter(Boolean).slice(0, 3);
 
-  const fileCount = (result?.shorts.length ?? 3) + 2;
+  const plannedFeedCount = (feedPortrait ? 1 : 0) + (feedSquare ? 1 : 0);
+  const fileCount = (result ? (2 + result.shorts.length + (result.feed_variants?.length || 0)) : (2 + 3 + plannedFeedCount));
 
   const segColor = ["bg-blue-200", "bg-purple-200", "bg-amber-200"];
 
@@ -639,7 +666,7 @@ function PublishPackagePageInner() {
 
           <div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">📦 Ready to Post</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Ready to Post</h1>
 
             <p className="mt-2 flex items-center gap-1.5 text-sm sm:text-base text-gray-600 max-w-3xl">
 
@@ -651,7 +678,7 @@ function PublishPackagePageInner() {
 
             <a href="/quality-guide" className="mt-2 inline-flex text-sm font-medium text-blue-600 hover:underline">
 
-              Quality Guide →
+              Quality Guide &rarr;
 
             </a>
 
@@ -679,11 +706,11 @@ function PublishPackagePageInner() {
 
             { label: "Files out", value: fileCount },
 
-            { label: "Thumbnail", value: "1280×720" },
+            { label: "Thumbnail", value: "1280720" },
 
-            { label: "Reels / Shorts", value: "3 × 9:16" },
+            { label: "Reels / Shorts", value: "3  9:16" },
 
-            { label: "Master T", value: knownDuration ? `${knownDuration.toFixed(0)}s` : "—" },
+            { label: "Master", value: knownDuration ? `${knownDuration.toFixed(0)}s` : "--" },
 
           ].map((m) => (
 
@@ -731,13 +758,13 @@ function PublishPackagePageInner() {
 
                 <select value={selectedVideoUrl} onChange={(e) => chooseHistory(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm">
 
-                  <option value="">Select a master video…</option>
+                  <option value="">Select a master video...</option>
 
                   {videoHistory.map((v) => (
 
                     <option key={v.video_url} value={v.video_url}>
 
-                      {(v.engine_used || "video")} — {v.video_r2_key?.split("/").pop()?.slice(0, 14)}{v.duration_seconds ? ` (${v.duration_seconds.toFixed(0)}s)` : ""}
+                      {(v.engine_used || "video")}  {v.video_r2_key?.split("/").pop()?.slice(0, 14)}{v.duration_seconds ? ` (${v.duration_seconds.toFixed(0)}s)` : ""}
 
                     </option>
 
@@ -828,6 +855,23 @@ function PublishPackagePageInner() {
 
             </div>
 
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="space-y-1">
+                <span className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Thumbnail frame (sec) <InfoTip text="0 = auto-pick sharpest frame. Set a time to choose the exact cover frame." label="Thumbnail frame" /></span>
+                <input type="number" min={0} step={0.5} value={thumbnailFrameSec} onChange={(e)=>{ setThumbnailFrameSec(Math.max(0, Number(e.target.value)||0)); setThumb(null); }} className="w-full rounded-md border border-gray-300 px-2 py-2 text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Crop focal point <InfoTip text="Used for 9:16 Reels/Shorts and 1:1/4:5 feed crops. Pick where the subject is." label="Crop focal point" /></span>
+                <select value={cropPosition} onChange={(e)=>setCropPosition(e.target.value as any)} className="w-full rounded-md border border-gray-300 px-2 py-2 text-sm">
+                  <option value="center">Center</option>
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                </select>
+              </label>
+            </div>
+
             <div className="space-y-2">
 
               <label className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Hook (3 words) <InfoTip text="The main text drawn on the thumbnail." label="Hook" /></label>
@@ -842,11 +886,11 @@ function PublishPackagePageInner() {
 
               <div className="flex flex-wrap gap-1.5">
 
-                <button type="button" onClick={() => setHookWords("AFRICA'S HIGHEST PEAK")} className="rounded border px-2 py-1 text-[11px] hover:bg-gray-50">🇹🇿 Highest peak</button>
+                <button type="button" onClick={() => setHookWords("AFRICA'S HIGHEST PEAK")} className="rounded border px-2 py-1 text-[11px] hover:bg-gray-50">Highest peak</button>
 
-                <button type="button" onClick={() => setHookWords("SIRI YA KILIMANJARO")} className="rounded border px-2 py-1 text-[11px] hover:bg-gray-50">🇹🇿 Siri ya Kilimanjaro</button>
+                <button type="button" onClick={() => setHookWords("SIRI YA KILIMANJARO")} className="rounded border px-2 py-1 text-[11px] hover:bg-gray-50">Siri ya Kilimanjaro</button>
 
-                <button type="button" onClick={() => setHookWords("YOU WON'T BELIEVE")} className="rounded border px-2 py-1 text-[11px] hover:bg-gray-50">🇬🇧 Viral hook</button>
+                <button type="button" onClick={() => setHookWords("YOU WON'T BELIEVE")} className="rounded border px-2 py-1 text-[11px] hover:bg-gray-50">Viral hook</button>
 
               </div>
 
@@ -898,6 +942,34 @@ function PublishPackagePageInner() {
 
             </div>
 
+            <div className="rounded-lg border p-3 space-y-2">
+              <div className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Shorts / feed options</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="block text-[10px] uppercase tracking-wide text-gray-400">Hook banner position</span>
+                  <select value={hookPosition} onChange={(e)=>setHookPosition(e.target.value as any)} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs">
+                    <option value="top">Top (safe)</option>
+                    <option value="middle">Middle</option>
+                    <option value="bottom">Bottom (avoid captions)</option>
+                  </select>
+                </label>
+                <div className="space-y-1">
+                  <span className="block text-[10px] uppercase tracking-wide text-gray-400">Feed exports (post)</span>
+                  <div className="flex flex-wrap gap-3 text-xs text-gray-700">
+                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedPortrait} onChange={(e)=>setFeedPortrait(e.target.checked)} />4:5 portrait</label>
+                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedSquare} onChange={(e)=>setFeedSquare(e.target.checked)} />1:1 square</label>
+                  </div>
+                </div>
+              </div>
+              <label className="flex items-start gap-2 text-xs text-gray-700">
+                <input type="checkbox" checked={burnShortCaptions} onChange={(e)=>setBurnShortCaptions(e.target.checked)} className="mt-0.5" />
+                <span><span className="font-medium">Burn captions into Reels/Shorts</span> (uses script below; recommended for Reels/Shorts/TikTok).</span>
+              </label>
+              {burnShortCaptions && (
+                <textarea value={captionScript} onChange={(e)=>setCaptionScript(e.target.value)} rows={3} className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs" placeholder="Paste the spoken script for these clips (captions will be timed across each clip)..." />
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
 
               <div className="space-y-1.5">
@@ -938,11 +1010,11 @@ function PublishPackagePageInner() {
 
               <button type="button" onClick={doThumbPreview} disabled={thumbLoading || !sourceReady} className="rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
 
-                {thumbLoading ? "Designing…" : "🖼️ Preview thumbnail"}
+                {thumbLoading ? "Designing..." : "Preview thumbnail"}
 
               </button>
 
-              <span className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">1280×720 <InfoTip text="Contrast +25%; OpenCV picks the sharpest frame." label="Thumbnail specs" /></span>
+              <span className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">1280x720 <InfoTip text="Contrast +25%; picks sharpest frame (or use frame time below)." label="Thumbnail specs" /></span>
 
             </div>
 
@@ -986,13 +1058,22 @@ function PublishPackagePageInner() {
 
             <div className="flex items-center justify-between gap-2 border-b pb-2">
 
-              <h2 className="text-base sm:text-lg font-semibold">Reels / Shorts <InfoTip text="Cuts 9:16 vertical clips at 1080×1920 for Facebook Reels, Instagram Reels, TikTok and YouTube Shorts." label="Reels / Shorts" /></h2>
+              <h2 className="text-base sm:text-lg font-semibold">Reels / Shorts <InfoTip text="Cuts 9:16 vertical clips at 10801920 for Facebook Reels, Instagram Reels, TikTok and YouTube Shorts." label="Reels / Shorts" /></h2>
 
+            </div>
+
+            <div className="rounded-lg border border-purple-100 bg-purple-50/40 p-3 space-y-1.5">
+              <div className="text-[11px] uppercase tracking-wide text-purple-700 font-semibold">Platform targets (best results)</div>
+              <ul className="text-[11px] text-gray-700 space-y-0.5">
+                <li><span className="font-medium">Reels/Shorts/TikTok:</span> 9:16 (1080x1920), hook in first 1-2s, 15-45s per clip, loudness normalized.</li>
+                <li><span className="font-medium">Feed post:</span> use the master (16:9/1:1/4:5 source). Keep key subject centered (vertical crops are center-crop).</li>
+                <li><span className="font-medium">YouTube:</span> 16:9 master + 1280x720 thumbnail, strong 3-word hook, readable at small size.</li>
+              </ul>
             </div>
 
             <div className="space-y-2">
 
-              <label className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Series title <InfoTip text="Banner shown on each Reel / Short." label="Series title" /></label>
+              <label className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Series title <InfoTip text="Banner shown on each Reel / Short (first 5 seconds)." label="Series title" /></label>
 
               <input value={shortsTitle} onChange={(e) => setShortsTitle(e.target.value)} className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" placeholder="MOUNT KILIMANJARO" />
 
@@ -1040,19 +1121,25 @@ function PublishPackagePageInner() {
 
               <div className="flex items-center justify-between">
 
-                <span className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Clip length Δ</span>
+                <span className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Clip length</span>
 
                 <span className="text-xs font-mono text-gray-600">{clipLength}s</span>
 
               </div>
 
               <input type="range" min={5} max={180} step={1} value={clipLength} onChange={(e) => setClipLength(parseInt(e.target.value))} className="w-full accent-purple-600" />
+              <div className="flex flex-wrap gap-1.5">
+                {[15, 30, 45, 60].map((n) => (
+                  <button key={n} type="button" onClick={() => setClipLength(n)} className={`rounded border px-2 py-1 text-[11px] ${clipLength===n?"border-purple-400 bg-purple-50 text-purple-700":"text-gray-600 hover:bg-gray-50"}`}>{n}s</button>
+                ))}
+                <span className="self-center text-[11px] text-gray-400">Recommended: 15-30s Reels, 60s max for YouTube Shorts.</span>
+              </div>
 
-              <button type="button" onClick={() => fitShorts(knownDuration)} className="rounded border px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50">⤢ Auto-fit to master ({knownDuration.toFixed(0)}s)</button>
+              <button type="button" onClick={() => fitShorts(knownDuration)} className="rounded border px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50">Auto-fit to master ({knownDuration.toFixed(0)}s)</button>
 
               {sourceMode === "history" && selectedVideo?.video_r2_key && (
 
-                <button type="button" onClick={fitToBeats} className="rounded border px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50">🎵 Beat-sync starts</button>
+                <button type="button" onClick={fitToBeats} className="rounded border px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50"> Beat-sync starts</button>
 
               )}
 
@@ -1070,7 +1157,7 @@ function PublishPackagePageInner() {
 
                 <thead className="bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500">
 
-                  <tr><th className="px-2 py-2 text-left">Part</th><th className="px-2 py-2 text-left">Phase</th><th className="px-2 py-2 text-right">Start tᵢ (s)</th></tr>
+                  <tr><th className="px-2 py-2 text-left">Part</th><th className="px-2 py-2 text-left">Phase</th><th className="px-2 py-2 text-right">Start t (s)</th></tr>
 
                 </thead>
 
@@ -1132,7 +1219,8 @@ function PublishPackagePageInner() {
 
               </div>
 
-              <p className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">Hook in first 5s <InfoTip text={<>A vertical hook runs up the right edge of each 9:16 Reel / Short for the first 5s, sized and wrapped into two columns to fit. Master: 0s — {knownDuration.toFixed(0)}s.</>} label="Hook banner" /></p>
+              <p className="flex items-center gap-1.5 text-[11px] text-gray-400 font-mono">Hook in first 5s <InfoTip text={<>A vertical hook runs up the right edge of each 9:16 Reel/Short for the first 5s (sized to fit). Master: 0s - {knownDuration.toFixed(0)}s.</>} label="Hook banner" /></p>
+              <p className="text-[11px] text-amber-700">Note: vertical/feed crops use the selected focal point. Keep faces/subject near that area and leave safe room for platform UI (bottom captions/buttons, right-side icons).</p>
 
             </div>
 
@@ -1144,7 +1232,7 @@ function PublishPackagePageInner() {
 
             <div className="flex items-center justify-between gap-2 border-b pb-2">
 
-              <h2 className="text-base sm:text-lg font-semibold">Files <InfoTip text={`${fileCount} files → R2. Lists every file in the package.`} label="Package files" /></h2>
+              <h2 className="text-base sm:text-lg font-semibold">Files <InfoTip text={`${fileCount} files uploaded to storage. Lists every file in the package.`} label="Package files" /></h2>
 
             </div>
 
@@ -1199,7 +1287,7 @@ function PublishPackagePageInner() {
 
               {sourceMeta && Math.min(sourceMeta.width, sourceMeta.height) < 1080 && (
                 <p className="rounded-md bg-amber-50 border border-amber-200 p-2 text-xs text-amber-800">
-                  Source is {sourceMeta.width}×{sourceMeta.height}. Upscaling will not create real detail — start with 1080p or better footage for sharp uploads.
+                  Source is {sourceMeta.width}{sourceMeta.height}. Upscaling will not create real detail  start with 1080p or better footage for sharp uploads.
                 </p>
               )}
               {sourceMeta && exportResolution === "4k" && Math.max(sourceMeta.width, sourceMeta.height) < 3840 && (
@@ -1212,15 +1300,16 @@ function PublishPackagePageInner() {
 
                 <input type="checkbox" checked={loudnorm} onChange={(e) => setLoudnorm(e.target.checked)} className="mt-0.5" />
 
-                <span className="font-medium">Normalize loudness <InfoTip text="Balances audio for social playback before packaging (recommended)." label="Normalize loudness" focusable={false} /></span>
+                <span className="font-medium">Normalize loudness <InfoTip text="Balances audio for social playback (-16 LUFS). Recommended for Reels/Shorts/feed." label="Normalize loudness" focusable={false} /></span>
 
               </label>
+              <p className="text-[11px] text-gray-500">For Reels/Shorts: 1080x1920, 30fps, High/Social quality, loudness on, 15-45s clips with a hook in the first seconds. For feed/YouTube: keep the master (16:9) and use the 1280x720 thumbnail.</p>
 
               <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer select-none">
 
                 <input type="checkbox" checked={upscale2k} onChange={(e) => setUpscale2k(e.target.checked)} className="mt-0.5" />
 
-                <span className="font-medium">Master 2K upscale <InfoTip text="Exports the master at a 2K resolution matched to its aspect ratio (e.g. 2560×1440 for 16:9). Slower to process." label="2K upscale" focusable={false} /></span>
+                <span className="font-medium">Master 2K upscale <InfoTip text="Exports the master at a 2K resolution matched to its aspect ratio (e.g. 25601440 for 16:9). Slower to process." label="2K upscale" focusable={false} /></span>
 
               </label>
 
@@ -1240,7 +1329,7 @@ function PublishPackagePageInner() {
 
                   <tr className="bg-white"><td className="px-2 py-2 font-mono text-gray-400">1</td><td className="px-2 py-2 font-medium">master_video.mp4</td><td className="px-2 py-2 font-mono text-gray-500 hidden sm:table-cell">Master export <InfoTip text="Optional 2K upscale and loudness normalization." label="Master export" /></td><td className="px-2 py-2 text-right font-mono">{upscale2k ? "2K (aspect-matched)" : "Source resolution"}</td></tr>
 
-                  <tr className="bg-gray-50/40"><td className="px-2 py-2 font-mono text-gray-400">2</td><td className="px-2 py-2 font-medium">youtube_thumbnail.jpg</td><td className="px-2 py-2 font-mono text-gray-500 hidden sm:table-cell">Sharpest frame + hook <InfoTip text="Sharpest frame + readability gradient + hook." label="Thumbnail formula" /></td><td className="px-2 py-2 text-right font-mono">1280×720</td></tr>
+                  <tr className="bg-gray-50/40"><td className="px-2 py-2 font-mono text-gray-400">2</td><td className="px-2 py-2 font-medium">youtube_thumbnail.jpg</td><td className="px-2 py-2 font-mono text-gray-500 hidden sm:table-cell">Sharpest frame + hook <InfoTip text="Sharpest frame + readability gradient + hook." label="Thumbnail formula" /></td><td className="px-2 py-2 text-right font-mono">1280720</td></tr>
 
                   {[0, 1, 2].map((i) => (
 
@@ -1252,7 +1341,7 @@ function PublishPackagePageInner() {
 
                       <td className="px-2 py-2 font-mono text-gray-500 hidden sm:table-cell">Crop at start <InfoTip text={`From ${starts[i]}s for ${clipLength}s.`} label="Crop" /></td>
 
-                      <td className="px-2 py-2 text-right font-mono">1080×1920</td>
+                      <td className="px-2 py-2 text-right font-mono">10801920</td>
 
                     </tr>
 
@@ -1278,7 +1367,7 @@ function PublishPackagePageInner() {
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b pb-2">
 
-          <h2 className="text-base sm:text-lg font-semibold">Ready <InfoTip text={`Master, hook and Reels / Shorts are set. Master: ${sourceReady ? "set" : "missing"} · Hook: ${hookWords.trim() ? "set" : "missing"} · Vertical clips: 3.`} label="Package readiness" /></h2>
+          <h2 className="text-base sm:text-lg font-semibold">Ready <InfoTip text={`Master, hook and Reels / Shorts are set. Master: ${sourceReady ? "set" : "missing"}  Hook: ${hookWords.trim() ? "set" : "missing"}  Vertical clips: 3.`} label="Package readiness" /></h2>
 
         </div>
 
@@ -1288,15 +1377,15 @@ function PublishPackagePageInner() {
 
           <button onClick={publish} disabled={processing || !sourceReady || !hookWords.trim()} className="inline-flex items-center gap-1.5 rounded-md bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed">
 
-            {processing ? <>Packaging… <InfoTip text={`Rendering ${fileCount} files with FFmpeg + Pillow.`} label="Packaging" focusable={false} /></> : "🚀 Publish Package"}
+            {processing ? <>Packaging... <InfoTip text={`Rendering ${fileCount} files with FFmpeg + Pillow.`} label="Packaging" focusable={false} /></> : " Publish Package"}
 
           </button>
 
-          <InfoTip text="Thumbnail → 3 center-crop Reels / Shorts → upload all to R2." label="Packaging steps" />
+          <InfoTip text="Thumbnail  3 center-crop Reels / Shorts  upload all to R2." label="Packaging steps" />
 
         </div>
 
-        {processing && <p className="flex items-center gap-1.5 text-xs text-amber-600 font-mono">Rendering… <InfoTip text="Runs on Railway CPU (ultrafast); long masters take proportionally longer." label="Rendering" /></p>}
+        {processing && <p className="flex items-center gap-1.5 text-xs text-amber-600 font-mono">Rendering... <InfoTip text="Long masters take proportionally longer." label="Rendering" /></p>}
         {processing && (
           <div className="mt-3 rounded-lg border bg-white p-3">
             <PartProgress
@@ -1315,9 +1404,9 @@ function PublishPackagePageInner() {
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
 
-              <p className="text-sm font-semibold text-green-800">✅ {fileCount} files ready to post</p>
+              <p className="text-sm font-semibold text-green-800">{fileCount} files ready to post</p>
 
-              <span className="text-xs font-mono text-green-700 bg-green-100 px-2 py-0.5 rounded">pkg={result.package_id.slice(0, 8)} · T={result.duration_seconds ? `${result.duration_seconds.toFixed(0)}s` : "—"}</span>
+              <span className="text-xs font-mono text-green-700 bg-green-100 px-2 py-0.5 rounded">pkg={result.package_id.slice(0, 8)}  T={result.duration_seconds ? `${result.duration_seconds.toFixed(0)}s` : ""}</span>
 
             </div>
 
@@ -1342,11 +1431,11 @@ function PublishPackagePageInner() {
 
                 <p className="text-[11px] font-mono text-gray-500">
 
-                  {result.thumbnail.width}×{result.thumbnail.height} · hook: {result.thumbnail.hook_words.join(" / ")}
+                  {result.thumbnail.width}{result.thumbnail.height}  hook: {result.thumbnail.hook_words.join(" / ")}
 
                 </p>
 
-                <a href={result.thumbnail_url} download="youtube_thumbnail.jpg" className="inline-block rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">⬇ Thumbnail JPG</a>
+                <a href={result.thumbnail_url} download="youtube_thumbnail.jpg" className="inline-block rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">Download thumbnail JPG</a>
 
               </div>
 
@@ -1360,17 +1449,19 @@ function PublishPackagePageInner() {
 
                   {result.master?.width && result.master?.height
 
-                    ? `${result.master.width}×${result.master.height}`
+                    ? `${result.master.width}${result.master.height}`
 
                     : upscale2k ? "2K (aspect-matched)" : "Source resolution"}
 
                 </p>
 
-                <a href={result.master_url} download={result.master?.r2_key?.split("/").pop() || "master_video.mp4"} className="inline-block rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">⬇ Master MP4</a>
-
-                {result.master?.r2_key && (
-                  <Link href={`/cut?tab=video&key=${encodeURIComponent(result.master.r2_key)}`} className="ml-2 inline-block rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50">Cut segment →</Link>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <a href={result.master_url} download={result.master?.r2_key?.split("/").pop() || "master_video.mp4"} className="inline-block rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">Download master MP4</a>
+                  <Link href={`/animated-captions?video_url=${encodeURIComponent(result.master_url)}`} className="inline-block rounded-md border border-purple-300 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-50">Add captions / subtitles</Link>
+                  {result.master?.r2_key && (
+                    <Link href={`/cut?tab=video&key=${encodeURIComponent(result.master.r2_key)}`} className="inline-block rounded-md border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50">Cut segment</Link>
+                  )}
+                </div>
 
               </div>
 
@@ -1390,15 +1481,18 @@ function PublishPackagePageInner() {
 
                     <div className="flex items-center justify-between text-[11px] font-mono text-gray-500">
 
-                      <span>PART {s.part} · {phases[s.part - 1]}</span>
+                      <span>PART {s.part}  {phases[s.part - 1]}</span>
 
-                      <span>t={s.start_sec}s +{s.length_sec}s · {s.aspect_ratio}</span>
+                      <span>t={s.start_sec}s +{s.length_sec}s  {s.aspect_ratio}</span>
 
                     </div>
 
                     <video controls preload="metadata" src={s.url} style={{ aspectRatio: "9 / 16" }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
 
-                    <a href={s.url} download={`short_part_${s.part}_9x16.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">⬇ Reel {s.part}</a>
+                    <div className="flex flex-wrap gap-2">
+                      <a href={s.url} download={`short_part_${s.part}_9x16.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">Download Reel {s.part}</a>
+                      <Link href={`/animated-captions?video_url=${encodeURIComponent(s.url)}`} className="inline-block rounded-md border border-purple-300 px-2.5 py-1 text-[11px] text-purple-700 hover:bg-purple-50">Add captions</Link>
+                    </div>
 
                   </div>
 
@@ -1407,6 +1501,27 @@ function PublishPackagePageInner() {
               </div>
 
             </div>
+
+            {result.feed_variants && result.feed_variants.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Feed posts (cropped)</div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {result.feed_variants.map((f) => (
+                    <div key={f.kind} className="rounded-lg border bg-white p-2 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-gray-500">
+                        <span>{f.kind === "feed_4x5" ? "Feed 4:5 (portrait)" : "Feed 1:1 (square)"}</span>
+                        <span>{f.width}x{f.height} | {f.aspect_ratio}</span>
+                      </div>
+                      <video controls preload="metadata" src={f.url} style={{ aspectRatio: f.aspect_ratio === "4:5" ? "4 / 5" : "1 / 1" }} className="mx-auto block max-h-[60vh] max-w-full rounded-lg bg-black" />
+                      <div className="flex flex-wrap gap-2">
+                        <a href={f.url} download={`feed_${f.kind}.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">Download</a>
+                        <Link href={`/animated-captions?video_url=${encodeURIComponent(f.url)}`} className="inline-block rounded-md border border-purple-300 px-2.5 py-1 text-[11px] text-purple-700 hover:bg-purple-50">Add captions</Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
           </div>
 
@@ -1421,5 +1536,5 @@ function PublishPackagePageInner() {
 }
 
 export default function PublishPackagePage() {
-  return <RequireAuth><Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading…</div>}><PublishPackagePageInner /></Suspense></RequireAuth>;
+  return <RequireAuth><Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading</div>}><PublishPackagePageInner /></Suspense></RequireAuth>;
 }

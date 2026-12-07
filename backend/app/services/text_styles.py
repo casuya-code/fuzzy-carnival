@@ -196,7 +196,7 @@ def normalize_text_style(raw: Any = None) -> dict[str, Any]:
         "font_family": font_family,
         "font_scale": int(
             _number(
-                data.get("font_scale", base["font_scale"]), base["font_scale"], 70, 140
+                data.get("font_scale", base["font_scale"]), base["font_scale"], 50, 180
             )
         ),
         "bold": _bool(data.get("bold", base["bold"]), base["bold"]),
@@ -216,7 +216,7 @@ def normalize_text_style(raw: Any = None) -> dict[str, Any]:
                 data.get("outline_width", base["outline_width"]),
                 base["outline_width"],
                 0,
-                12,
+                16,
             )
         ),
         "background_color": _color(
@@ -324,14 +324,28 @@ def style_to_ass_style(
     )
     render_style = {**style, "background_opacity": opacity}
     border_style = 3 if opacity > 0 else 1
+    # BorderStyle=1: normal outline + shadow.
+    # BorderStyle=3: opaque box. In ASS/libass the box color comes from OutlineColour
+    # and Outline is box padding, so map background_* to the box and keep shadow off.
+    outline_w = int(style["outline_width"])
+    if border_style == 3:
+        outline_colour = ass_color(style["background_color"], background_alpha(render_style))
+        back_colour = ass_color(style["background_color"], 255)  # shadow off/transparent
+        box_pad = max(4, min(12, outline_w if outline_w > 0 else 6))
+        outline_w = box_pad
+        shadow = 0
+    else:
+        outline_colour = ass_color(style["outline_color"], 0)
+        back_colour = ass_color(style["background_color"], background_alpha(render_style))
+        shadow = 2
     fields = [
         name,
         style["font_family"],
         str(computed_font_size(style, zone, font_multiplier)),
         ass_color(style["base_color"], 0),
         ass_color(style["highlight_color"], 0),
-        ass_color(style["outline_color"], 0),
-        ass_color(style["background_color"], background_alpha(render_style)),
+        outline_colour,
+        back_colour,
         "-1" if style["bold"] else "0",
         "-1" if style["italic"] else "0",
         "0",  # underline
@@ -341,8 +355,8 @@ def style_to_ass_style(
         str(style["letter_spacing"]),
         str(style["rotation"]),
         str(border_style),
-        str(style["outline_width"]),
-        "2",  # shadow
+        str(max(0, outline_w)),
+        str(shadow),
         str(_alignment_code(pos, align)),
         str(zone["ml"]),
         str(zone["mr"]),

@@ -10,9 +10,9 @@ export const MOTION_OPTIONS: { id: MotionMode; label: string; tip: string }[] = 
   { id: "none", label: "Still", tip: "Keep each picture perfectly still." },
 ];
 
-export const DEFAULT_IMAGE_DURATION_SEC = 3;
+export const DEFAULT_IMAGE_DURATION_SEC = 30;
 export const MIN_IMAGE_DURATION_SEC = 0.5;
-export const MAX_IMAGE_DURATION_SEC = 20;
+export const MAX_IMAGE_DURATION_SEC = 30;
 export const MAX_PHOTOS = 500;
 export const PHOTO_ACCEPT = "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp";
 

@@ -159,7 +159,7 @@ def test_invalid_style_fields_fall_back_and_bad_json_is_rejected():
         }
     )
     assert style["font_family"] == "DejaVu Sans"
-    assert style["font_scale"] == 140
+    assert style["font_scale"] == 180
     assert style["outline_width"] == 0
     assert style["highlight_color"] == "#FFFF00"
     assert style["alignment"] == "center"

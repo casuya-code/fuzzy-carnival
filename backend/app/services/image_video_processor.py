@@ -19,9 +19,9 @@ from app.services.job_context import check_cancelled, run_ffmpeg
 from app.services.media_math import DEFAULT_ASPECT_RATIO, SAFE_ZONES
 from app.services.video_processor import preview_dims
 
-DEFAULT_IMAGE_DURATION_SEC = 3.0
+DEFAULT_IMAGE_DURATION_SEC = 30.0
 MIN_IMAGE_DURATION_SEC = 0.5
-MAX_IMAGE_DURATION_SEC = 20.0
+MAX_IMAGE_DURATION_SEC = 30.0
 
 DEFAULT_MOTION = "zoom-in"
 MOTION_MODES = ("none", "zoom-in", "zoom-out", "pan-left", "pan-right")

@@ -184,6 +184,7 @@ async def packaging_thumbnail(
     topic: str = Form("Untitled"),
     language: str = Form("en"),
     text_style: Optional[str] = Form(None),
+    frame_time_sec: Optional[float] = Form(None),
 ):
     """Generate just the designed thumbnail (fast preview, no Shorts render)."""
     _validate(bool(master_video), bool(master_r2_key), hook_words, accent, gradient)
@@ -191,6 +192,12 @@ async def packaging_thumbnail(
         raise HTTPException(status_code=400, detail="Invalid frame")
     if shape not in ("none", "circle", "rect"):
         raise HTTPException(status_code=400, detail="Invalid shape")
+    crop_position = (crop_position or "center").lower().strip()
+    if crop_position not in ("center", "top", "bottom", "left", "right"):
+        raise HTTPException(status_code=400, detail="Invalid crop_position")
+    hook_position = (hook_position or "top").lower().strip()
+    if hook_position not in ("top", "middle", "bottom"):
+        raise HTTPException(status_code=400, detail="Invalid hook_position")
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "packaging_jobs" / job_id
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -210,6 +217,7 @@ async def packaging_thumbnail(
             text_style=style,
             frame=frame,
             shape=shape,
+            frame_time_sec=frame_time_sec,
         )
         date_str, time_str = get_eat_parts()
         key = build_video_r2_key(
@@ -272,6 +280,13 @@ async def packaging_publish(
     export_quality: str = Form("social"),
     export_resolution: str = Form("source"),
     export_fps: str = Form("source"),
+    crop_position: str = Form("center"),
+    hook_position: str = Form("top"),
+    thumbnail_frame_sec: Optional[float] = Form(None),
+    feed_square: bool = Form(True),
+    feed_portrait: bool = Form(True),
+    burn_short_captions: bool = Form(False),
+    caption_script: Optional[str] = Form(None),
 ):
     """Publish the full package: 16:9 master + designed thumbnail + 3 vertical Shorts."""
     _validate(
@@ -286,6 +301,12 @@ async def packaging_publish(
         raise HTTPException(status_code=400, detail="Invalid frame")
     if shape not in ("none", "circle", "rect"):
         raise HTTPException(status_code=400, detail="Invalid shape")
+    crop_position = (crop_position or "center").lower().strip()
+    if crop_position not in ("center", "top", "bottom", "left", "right"):
+        raise HTTPException(status_code=400, detail="Invalid crop_position")
+    hook_position = (hook_position or "top").lower().strip()
+    if hook_position not in ("top", "middle", "bottom"):
+        raise HTTPException(status_code=400, detail="Invalid hook_position")
     job_id = uuid.uuid4().hex
     work_dir = TEMP_AUDIO_DIR / "packaging_jobs" / job_id
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -332,6 +353,7 @@ async def packaging_publish(
             text_style=style,
             frame=frame,
             shape=shape,
+            frame_time_sec=thumbnail_frame_sec,
         )
 
         # 2) Three hook-driven vertical Shorts
@@ -373,9 +395,40 @@ async def packaging_publish(
             lower_third=lower,
             export_preset=export_quality,
             export_fps=export_fps,
+            crop_position=crop_position,
+            hook_position=hook_position,
         )
 
-        # 3) Upload all 5 deliverables to R2 (or /static in local dev)
+        # Optional: burn captions into each short (uses script text + captions timing model).
+        captions_burned = False
+        if burn_short_captions and (caption_script or "").strip():
+            from app.services.captions_processor import burn_captions_onto_video, generate_word_by_word_ass
+            for idx, spath in enumerate(short_paths, start=1):
+                ass_path = str(shorts_dir / f"short_{idx}.ass")
+                # generate_word_by_word_ass(script_text, voice_duration, ass_output_path, ...)
+                generate_word_by_word_ass(
+                    caption_script.strip(),
+                    float(clip_length_sec),
+                    ass_path,
+                    intro_delay_sec=0.0,
+                    aspect_ratio="9:16",
+                    words_per_chunk=2,
+                    caption_style=style,
+                    font_path=font_path,
+                    hook_text=None,
+                )
+                burned = str(shorts_dir / f"short_part_{idx}_captioned.mp4")
+                burn_captions_onto_video(
+                    spath, ass_path, burned,
+                    aspect_ratio="9:16",
+                    upscale_2k=False,
+                    loudnorm=loudnorm,
+                    font_path=font_path,
+                )
+                short_paths[idx-1] = burned
+            captions_burned = True
+
+        # 3) Upload deliverables to R2 (or /static in local dev)
         date_str, time_str = get_eat_parts()
         master_dims = _probe_video_dims(export_master)
         master_label = _master_label(master_dims)
@@ -390,6 +443,29 @@ async def packaging_publish(
         )
         thumb_url = upload_output(thumb, thumb_key)
         uploaded_keys.append(thumb_key)
+
+        # Feed variants (post-friendly). Re-encode from master with safe crop.
+        feed_variants = []
+        feed_specs = []
+        if feed_square:
+            feed_specs.append(("1:1", 1080, 1080, "Feed_1x1"))
+        if feed_portrait:
+            feed_specs.append(("4:5", 1080, 1350, "Feed_4x5"))
+        for aspect, tw, th, label in feed_specs:
+            outp = str(work_dir / f"feed_{label.lower()}.mp4")
+            reexport_master_video(
+                export_master, outp,
+                upscale_2k=False, loudnorm=loudnorm,
+                export_preset=export_quality,
+                export_resolution=export_resolution,
+                export_fps=export_fps,
+                target_aspect=aspect,
+                crop_position=crop_position,
+            )
+            fkey = build_video_r2_key(f"Video_{label}", language, topic, "mp4", date_str, time_str)
+            furl = upload_output(outp, fkey)
+            uploaded_keys.append(fkey)
+            feed_variants.append({"kind": label.lower(), "aspect_ratio": aspect, "width": tw, "height": th, "r2_key": fkey, "url": furl})
 
         uploaded_shorts = []
         for i, (path, start) in enumerate(
@@ -429,15 +505,20 @@ async def packaging_publish(
                 "hook_words": hook_words.upper().split()[:3],
             },
             "shorts": uploaded_shorts,
+            "feed_variants": feed_variants,
             # flat conveniences for simple clients
             "master_url": master_url,
             "thumbnail_url": thumb_url,
             "short_urls": [s["url"] for s in uploaded_shorts],
+            "feed_urls": [f["url"] for f in feed_variants],
             "text_style": style,
             "lower_third": lower,
             "export_quality": export_quality,
             "export_resolution": export_resolution,
             "export_fps": export_fps,
+            "crop_position": crop_position,
+            "hook_position": hook_position,
+            "captions_burned": captions_burned,
             # Report the uploaded deliverable, not the pre-export master.
             "duration_seconds": get_duration(export_master),
         }

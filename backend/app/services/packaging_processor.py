@@ -228,10 +228,27 @@ def generate_viral_thumbnail(
     text_style: dict | None = None,
     frame: str | None = None,
     shape: str | None = None,
+    frame_time_sec: float | None = None,
 ) -> str:
-    """Design a 1280x720 thumbnail: sharp frame + contrast boost + gradient + 3-word hook."""
+    """Design a 1280x720 thumbnail: sharp/selected frame + contrast boost + gradient + 3-word hook."""
     raw = str(Path(output_thumb_path).with_name("raw_best_frame.jpg"))
-    extract_best_frame(video_path, raw, width=width, height=height)
+    if frame_time_sec is not None and frame_time_sec >= 0:
+        # Manual frame pick: extract exact frame, then fall back to sharpest if it fails.
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg", "-nostdin", "-y",
+                    "-ss", str(float(frame_time_sec)),
+                    "-i", video_path,
+                    "-vf", f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}",
+                    "-frames:v", "1", raw,
+                ],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=_FFMPEG_TIMEOUT_SEC,
+            )
+        except Exception:
+            extract_best_frame(video_path, raw, width=width, height=height)
+    else:
+        extract_best_frame(video_path, raw, width=width, height=height)
 
     img = Image.open(raw).convert("RGBA")
     img = ImageEnhance.Contrast(img).enhance(1.22)
@@ -415,6 +432,19 @@ def _has_audio(path: str) -> bool:
 
 HOOK_BANNER_W = 300
 HOOK_BANNER_H = 1920
+HOOK_BANNER_MARGIN = 36
+SAFE_TOP = 120
+SAFE_BOTTOM = 260  # keep clear of captions/buttons
+SAFE_RIGHT = 120   # keep clear of like/share UI
+
+CROP_POSITIONS = {
+    "center": ("(iw-ow)/2", "(ih-oh)/2"),
+    "top": ("(iw-ow)/2", "0"),
+    "bottom": ("(iw-ow)/2", "(ih-oh)"),
+    "left": ("0", "(ih-oh)/2"),
+    "right": ("(iw-ow)", "(ih-oh)/2"),
+}
+HOOK_POSITIONS = ("top", "middle", "bottom")
 
 
 def _vertical_column(
@@ -464,12 +494,9 @@ def _make_banner(
     font_path: str | None,
     style: dict | None = None,
     lower_third: dict | None = None,
+    hook_position: str = "top",
 ) -> None:
-    """Vertical 9:16 hook banner: right edge, text reads bottom → top.
-
-    Uses at most two columns (hook + labels) and shrinks the type until it fits
-    the full-height safe area, so long hooks never spill off the short clip.
-    """
+    """Vertical 9:16 hook banner: left side, safe-area aware (keeps right/bottom UI clear)."""
     w, h = HOOK_BANNER_W, HOOK_BANNER_H
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -487,8 +514,6 @@ def _make_banner(
     outline = hex_rgb(style["outline_color"]) if styled else (0, 0, 0)
     base_rgb = hex_rgb(style["base_color"]) if styled else (255, 255, 255)
     active_rgb = hex_rgb(style["highlight_color"]) if styled else accent_rgb
-    # A default/absent style should keep the legacy bold hook look; passing the
-    # default style dict here would silently switch the banner to a regular font.
     render_style = style if styled else None
 
     lower = normalize_lower_third(lower_third)
@@ -499,47 +524,57 @@ def _make_banner(
     if title:
         sub_parts.append(label.upper())
     if labels:
-        sub_parts.append("  •  ".join(labels))
+        sub_parts.append("  |  ".join(labels))
     sub_text = "  /  ".join(sub_parts)
 
-    max_height = h - 140
+    max_height = h - (SAFE_TOP + SAFE_BOTTOM)
     hook_col = _vertical_column(
-        d, hook_text, max_height, int(76 * scale), 18,
+        d, hook_text, max_height, int(72 * scale), 18,
         font_path, render_style, active_rgb, outline, stroke,
     )
     columns = [hook_col]
 
-    # If the hook itself is too long, split it into two columns and drop the
-    # label column so the banner stays at two columns.
     if hook_col.height > max_height and " " in hook_text:
         words = hook_text.split()
         middle = len(words) // 2
         columns = [
-            _vertical_column(
-                d, " ".join(words[:middle]), max_height, int(70 * scale), 18,
-                font_path, render_style, active_rgb, outline, stroke,
-            ),
-            _vertical_column(
-                d, " ".join(words[middle:]), max_height, int(70 * scale), 18,
-                font_path, render_style, active_rgb, outline, stroke,
-            ),
+            _vertical_column(d, " ".join(words[:middle]), max_height, int(66 * scale), 18,
+                font_path, render_style, active_rgb, outline, stroke),
+            _vertical_column(d, " ".join(words[middle:]), max_height, int(66 * scale), 18,
+                font_path, render_style, active_rgb, outline, stroke),
         ]
     elif sub_text:
-        columns.append(
-            _vertical_column(
-                d, sub_text, max_height, int(42 * scale), 16,
-                font_path, render_style, base_rgb, outline, stroke,
-            )
-        )
+        columns.append(_vertical_column(
+            d, sub_text, max_height, int(40 * scale), 16,
+            font_path, render_style, base_rgb, outline, stroke,
+        ))
+
+    total_h = max(c.height for c in columns)
+    pos = (hook_position or "top").lower().strip()
+    if pos == "bottom":
+        y0 = max(SAFE_TOP, h - SAFE_BOTTOM - total_h)
+    elif pos == "middle":
+        y0 = max(SAFE_TOP, (h - total_h) // 2)
+    else:
+        y0 = SAFE_TOP
 
     x = w - 22
     for col in columns:
         x -= col.width
-        img.alpha_composite(col, (max(0, x), (h - col.height) // 2))
+        img.alpha_composite(col, (max(0, x), y0 + (total_h - col.height) // 2))
         x -= 14
 
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     img.save(path)
+
+
+def _crop_filter(target_w: int, target_h: int, crop_position: str = "center") -> str:
+    pos = (crop_position or "center").lower().strip()
+    cx, cy = CROP_POSITIONS.get(pos, CROP_POSITIONS["center"])
+    return (
+        f"crop='min(iw,ih*{target_w}/{target_h})':'min(ih,iw*{target_h}/{target_w})':{cx}:{cy},"
+        f"scale={target_w}:{target_h},setsar=1"
+    )
 
 
 def export_three_vertical_shorts(
@@ -556,8 +591,10 @@ def export_three_vertical_shorts(
     lower_third: dict | None = None,
     export_preset: Any = None,
     export_fps: Any = None,
+    crop_position: str = "center",
+    hook_position: str = "top",
 ) -> list[str]:
-    """Slice a 16:9 master into 3 center-cropped 9:16 Shorts with a vertical right-edge hook."""
+    """Slice a master into 3 safe-cropped 9:16 Shorts with a safe-area hook banner."""
     preset = normalize_export_preset(export_preset)
     fps = normalize_export_fps(export_fps)
     out_dir = Path(output_dir)
@@ -569,72 +606,42 @@ def export_three_vertical_shorts(
     lower = normalize_lower_third(lower_third)
     short_paths: list[str] = []
 
-    vf = "crop=ih*9/16:ih,scale=1080:1920,setsar=1"
+    vf = _crop_filter(1080, 1920, crop_position)
     if fps:
         vf += f",fps={fps}"
     for idx, start in enumerate(starts[:3], start=1):
         phase = phases[idx - 1] if idx - 1 < len(phases) else f"PART {idx}"
         label = f"PART {idx}: {phase}"
         banner = str(out_dir / f"banner_{idx}.png")
-        _make_banner(banner, label, title, accent, font_path, style, lower)
+        _make_banner(banner, label, title, accent, font_path, style, lower, hook_position=hook_position)
         out_path = str(out_dir / f"short_part_{idx}_9x16.mp4")
 
+        # Banner is a full-height transparent PNG with content positioned inside safe areas.
+        overlay_x = HOOK_BANNER_MARGIN
         filter_complex = (
             f"[0:v]{vf}[v];"
-            f"[v][1:v]overlay={1080 - HOOK_BANNER_W}:0:"
+            f"[v][1:v]overlay={overlay_x}:0:"
             f"enable='between(t,0,{banner_sec})':"
             "eof_action=pass,format=yuv420p[out]"
         )
         cmd = [
-            "ffmpeg",
-            "-nostdin",
-            "-y",
-            "-ss",
-            str(start),
-            "-i",
-            master_16_9_video,
-            # Finite banner input: the overlay stays visible for banner_sec via
-            # `enable`, and the output is capped by -t below.
-            "-loop",
-            "1",
-            "-t",
-            str(banner_sec),
-            "-i",
-            banner,
-            "-t",
-            str(clip_length_sec),
-            "-filter_complex",
-            filter_complex,
-            "-map",
-            "[out]",
+            "ffmpeg", "-nostdin", "-y",
+            "-ss", str(start), "-i", master_16_9_video,
+            "-loop", "1", "-t", str(banner_sec), "-i", banner,
+            "-t", str(clip_length_sec),
+            "-filter_complex", filter_complex,
+            "-map", "[out]",
         ]
         if audio:
             cmd += ["-map", "0:a:0"] + audio_encode_args(preset)
         else:
             cmd += ["-an"]
         cmd += [
-            "-c:v",
-            "libx264",
-            *video_encode_args(preset),
-            "-colorspace",
-            "bt709",
-            "-color_primaries",
-            "bt709",
-            "-color_trc",
-            "bt709",
-            "-movflags",
-            "+faststart",
-            "-threads",
-            "0",
-            out_path,
+            "-c:v", "libx264", *video_encode_args(preset),
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+            "-movflags", "+faststart", "-threads", "0", out_path,
         ]
-        subprocess.run(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            check=True,
-            timeout=_FFMPEG_TIMEOUT_SEC,
-        )
+        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True, timeout=_FFMPEG_TIMEOUT_SEC)
         short_paths.append(out_path)
         try:
             Path(banner).unlink(missing_ok=True)
@@ -642,7 +649,6 @@ def export_three_vertical_shorts(
             pass
 
     return short_paths
-
 
 def _video_dims(path: str) -> tuple[int, int] | None:
     try:
@@ -695,6 +701,8 @@ def reexport_master_video(
     export_preset: Any = None,
     export_resolution: Any = "source",
     export_fps: Any = None,
+    target_aspect: str = "source",
+    crop_position: str = "center",
 ) -> str:
     """Re-export a master video with social-ready encoding and optional geometry changes."""
     preset = normalize_export_preset(export_preset)
@@ -705,9 +713,46 @@ def reexport_master_video(
     tw, th = target_dims(*dims, resolution) or (0, 0)
     if not tw and upscale_2k:
         tw, th = _target_2k_dims(*dims)
-    if tw and th:
-        vf_parts.append(f"scale={tw}:{th}:force_original_aspect_ratio=decrease")
-        vf_parts.append(f"pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2:black")
+    if not tw:
+        tw, th = dims
+    # ensure even
+    tw = max(2, int(tw) - (int(tw) % 2))
+    th = max(2, int(th) - (int(th) % 2))
+    aspect = (target_aspect or "source").lower().strip()
+    if aspect in ("1:1", "4:5", "9:16", "16:9"):
+        # Social-native sizes by aspect; respect explicit resolution when selected.
+        if resolution == "4k":
+            targets = {"16:9": (3840,2160), "9:16": (2160,3840), "1:1": (2160,2160), "4:5": (2160,2700)}
+            tw, th = targets[aspect]
+        elif resolution == "2k":
+            targets = {"16:9": (2560,1440), "9:16": (1440,2560), "1:1": (1440,1440), "4:5": (1440,1800)}
+            tw, th = targets[aspect]
+        elif resolution == "1080p":
+            targets = {"16:9": (1920,1080), "9:16": (1080,1920), "1:1": (1080,1080), "4:5": (1080,1350)}
+            tw, th = targets[aspect]
+        else:
+            # source: keep source scale but enforce aspect (no upscale beyond source long side)
+            sw, sh = dims
+            long_side = max(sw, sh)
+            if aspect == "16:9":
+                tw, th = long_side, int(round(long_side * 9/16))
+            elif aspect == "9:16":
+                th2 = long_side
+                tw, th = int(round(th2 * 9/16)), th2
+            elif aspect == "1:1":
+                tw = th = min(sw, sh)
+            else: # 4:5
+                tw = min(sw, sh)
+                th = int(round(tw * 5/4))
+                if th > max(sw,sh):
+                    th = max(sw,sh); tw = int(round(th*4/5))
+        tw = max(2, int(tw) - (int(tw) % 2))
+        th = max(2, int(th) - (int(th) % 2))
+        vf_parts.append(_crop_filter(tw, th, crop_position))
+    else:
+        if (tw, th) != dims:
+            vf_parts.append(f"scale={tw}:{th}:force_original_aspect_ratio=decrease")
+            vf_parts.append(f"pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2:black")
     if fps:
         vf_parts.append(f"fps={fps}")
     vf_parts.append("format=yuv420p")

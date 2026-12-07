@@ -74,7 +74,10 @@ _PAREN_TOKENS = (
 _DIRECTIVE_RE = re.compile(
     r"\[[^\[\]]*\]"
     r"|<\s*/?\s*(?:" + "|".join(_SCOPED_TAGS) + r")\s*>"
-    r"|\(\s*(?:" + "|".join(_PAREN_TOKENS) + r")\s*\)",
+    r"|\(\s*(?:" + "|".join(_PAREN_TOKENS) + r")\s*\)"
+    # Also capture generic parenthesised notes so direction-like prompts such as
+    # "(warm, slow)" can be stripped; non-direction parens are restored by parser.
+    r"|\([^()\n]{1,80}\)",
     re.IGNORECASE,
 )
 _OPEN_TAG_RE = re.compile(
@@ -105,6 +108,9 @@ _SLOW_WORDS = frozenset(
         "reluctant",
         "sad",
         "sympathetic",
+        "careful",
+        "steady",
+        "reassuring",
     }
 )
 _FAST_WORDS = frozenset(
@@ -125,6 +131,22 @@ _FAST_WORDS = frozenset(
         "shouting",
         "stress",
         "forceful",
+        "celebrating",
+        "proud",
+        "confident",
+        "upbeat",
+        "cheerful",
+    }
+)
+# Delivery/style words that indicate a parenthesised/bracketed note is a
+# performance direction (never spoken) even when not an exact _PAREN_TOKENS hit.
+_DIRECTION_WORDS = _SLOW_WORDS | _FAST_WORDS | frozenset(
+    {
+        "friendly", "pointing", "clear", "helpful", "neutral", "natural",
+        "conversational", "encouraging", "dramatic", "playful", "smiling",
+        "narrator", "teacher", "announcer", "host", "voice", "tone", "style",
+        "delivery", "angry", "anxious", "curious", "mysterious", "tired",
+        "happy", "content", "joyful", "laughing", "chuckling", "sighing",
     }
 )
 
@@ -217,6 +239,31 @@ def _pause_ms(content: str) -> int | None:
     return None
 
 
+def _looks_like_direction(content: str) -> bool:
+    """True when a parenthesised/bracketed note reads like a delivery/stage direction.
+
+    We only auto-strip notes that contain clear direction vocabulary (e.g.
+    "warm, slow", "celebrating, proud", "friendly narrator"). Plain
+    parentheticals like "(2024)" or "(optional)" are left alone.
+    """
+    value = content.strip().lower()
+    if not value:
+        return False
+    words = set(re.findall(r"[a-z]+", value))
+    if words & _DIRECTION_WORDS:
+        return True
+    # Short comma/slash-separated adjective lists are usually delivery notes,
+    # e.g. "(warm, slow)" where "warm"/"slow" already matched above; this also
+    # catches compact forms like "(softly, calmly)".
+    if "," in value or "/" in value:
+        parts = [p.strip() for p in re.split(r"[,/]+", value) if p.strip()]
+        if parts and len(parts) <= 5 and all(len(p.split()) <= 3 for p in parts):
+            # Require at least one alphabetic token and no digits/URLs.
+            if words and not re.search(r"\d", value):
+                return True
+    return False
+
+
 def _clean_piece(piece: str) -> str:
     return re.sub(r"\s+", " ", piece).strip()
 
@@ -274,8 +321,13 @@ def parse_stage_directions(text: str) -> StageScript:
                 pause_count += 1
             elif content.strip():
                 # Tone / performance note: perform it, never pronounce it.
-                tones.append(content.strip())
-                buffer.append(joiner(following))
+                # Parenthesised notes are only stripped when they look like
+                # delivery directions (avoid eating "(2024)" / "(optional)").
+                if token.startswith("(") and not _looks_like_direction(content):
+                    buffer.append(token)
+                else:
+                    tones.append(content.strip())
+                    buffer.append(joiner(following))
             continue
 
         # Scoped performance tag: keep the words, drop the markup, and remember

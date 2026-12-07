@@ -1214,13 +1214,18 @@ export interface PackageResult {
     length_sec: number;
     aspect_ratio: string;
   }[];
+  feed_variants?: { kind: string; aspect_ratio: string; width: number; height: number; r2_key: string; url: string }[];
   master_url: string;
   thumbnail_url: string;
   short_urls: string[];
+  feed_urls?: string[];
   duration_seconds?: number;
   export_quality?: string;
   export_resolution?: string;
   export_fps?: string;
+  crop_position?: string;
+  hook_position?: string;
+  captions_burned?: boolean;
 }
 
 export async function previewThumbnail(payload: {
@@ -1236,6 +1241,7 @@ export async function previewThumbnail(payload: {
   language?: string;
   text_style?: TextStyle;
   font_path?: string | null;
+  frame_time_sec?: number | null;
 }): Promise<{ thumbnail_url: string; thumbnail_r2_key: string; width: number; height: number; hook_words: string[] }> {
   const fd = new FormData();
   if (payload.master_video) fd.append("master_video", payload.master_video, payload.master_video.name);
@@ -1250,6 +1256,7 @@ export async function previewThumbnail(payload: {
   if (payload.language) fd.append("language", payload.language);
   if (payload.text_style) fd.append("text_style", JSON.stringify(payload.text_style));
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.frame_time_sec != null) fd.append("frame_time_sec", String(payload.frame_time_sec));
   const res = await fetch(`${API_BASE}/api/v1/packaging/thumbnail`, { method: "POST", body: fd, headers: backendAuthHeaders() });
   if (!res.ok) {
     const detail = extractDetail(await res.text());
@@ -1286,6 +1293,13 @@ export async function publishPackage(payload: {
   text_style?: TextStyle;
   lower_third?: LowerThird;
   font_path?: string | null;
+  crop_position?: "center" | "left" | "right" | "top" | "bottom";
+  hook_position?: "top" | "middle" | "bottom";
+  thumbnail_frame_sec?: number | null;
+  feed_square?: boolean;
+  feed_portrait?: boolean;
+  burn_short_captions?: boolean;
+  caption_script?: string | null;
 }): Promise<PackageResult> {
   const fd = new FormData();
   if (payload.master_video) fd.append("master_video", payload.master_video, payload.master_video.name);
@@ -1310,6 +1324,13 @@ export async function publishPackage(payload: {
   if (payload.text_style) fd.append("text_style", JSON.stringify(payload.text_style));
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.crop_position) fd.append("crop_position", payload.crop_position);
+  if (payload.hook_position) fd.append("hook_position", payload.hook_position);
+  if (payload.thumbnail_frame_sec != null) fd.append("thumbnail_frame_sec", String(payload.thumbnail_frame_sec));
+  if (payload.feed_square != null) fd.append("feed_square", String(payload.feed_square));
+  if (payload.feed_portrait != null) fd.append("feed_portrait", String(payload.feed_portrait));
+  if (payload.burn_short_captions != null) fd.append("burn_short_captions", String(payload.burn_short_captions));
+  if (payload.caption_script) fd.append("caption_script", payload.caption_script);
   const res = await fetch(`${API_BASE}/api/v1/packaging/publish`, { method: "POST", body: fd, headers: backendAuthHeaders() });
   if (!res.ok) {
     const detail = extractDetail(await res.text());

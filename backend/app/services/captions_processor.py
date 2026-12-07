@@ -231,6 +231,14 @@ def generate_word_by_word_ass(
 
     style_lines = [caption_line]
     if hook_shown:
+        # Use a position-appropriate vertical margin so top hooks don't land in the
+        # middle/bottom caption area (ASS MarginV is from top for top-aligned text).
+        if hook_pos == "top":
+            hook_mv = 120
+        elif hook_pos == "middle":
+            hook_mv = 0
+        else:
+            hook_mv = zone["mv"]
         style_lines.append(
             style_to_ass_style(
                 "Hook",
@@ -239,6 +247,7 @@ def generate_word_by_word_ass(
                 font_multiplier=1.28,
                 position=hook_pos,
                 background_opacity=max(60, int(style["background_opacity"])),
+                margin_v=hook_mv,
             )
         )
     if show_lower:
@@ -255,6 +264,8 @@ def generate_word_by_word_ass(
             )
         )
 
+    # WrapStyle 2 keeps short caption chunks on one line by default; caption/hook
+    # dialogue lines also carry \q1 so very long text still wraps inside safe margins.
     header = (
         "[Script Info]\n"
         "ScriptType: v4.00+\n"
@@ -293,7 +304,7 @@ def generate_word_by_word_ass(
             text = " ".join(styled)
             lines.append(
                 f"Dialogue: 0,{format_ass_time(tw['start'])},{format_ass_time(tw['end'])},"
-                f"ViralCap,,0,0,0,,{text}"
+                "ViralCap,,0,0,0,,{\\q1}" + text
             )
 
     if show_lower:
@@ -307,7 +318,7 @@ def generate_word_by_word_ass(
         shown_for = max(1.0, min(15.0, float(lower_third_duration_sec)))
         lines.append(
             f"Dialogue: 0,0:00:00.00,{format_ass_time(shown_for)},"
-            f"LowerThird,,0,0,0,,{'  •  '.join(styled)}"
+            "LowerThird,,0,0,0,,{\\q1}" + '  |  '.join(styled)
         )
 
     if hook_shown:
