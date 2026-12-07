@@ -21,7 +21,7 @@ from app.services.video_processor import preview_dims
 
 DEFAULT_IMAGE_DURATION_SEC = 30.0
 MIN_IMAGE_DURATION_SEC = 0.5
-MAX_IMAGE_DURATION_SEC = 30.0
+MAX_IMAGE_DURATION_SEC = 55.0
 
 DEFAULT_MOTION = "zoom-in"
 MOTION_MODES = ("none", "zoom-in", "zoom-out", "pan-left", "pan-right")

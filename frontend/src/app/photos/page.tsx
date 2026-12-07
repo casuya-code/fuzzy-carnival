@@ -572,7 +572,7 @@ function PhotosPageInner() {
                 <input
                   type="number"
                   min={0.5}
-                  max={30}
+                  max={55}
                   step={0.5}
                   value={defaultDuration}
                   aria-label="Default seconds per picture"
