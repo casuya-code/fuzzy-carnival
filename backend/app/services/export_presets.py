@@ -148,6 +148,16 @@ PLATFORM_EXPORT_PRESETS: dict[str, ExportPreset] = {
         audio_bitrate="320k",
         audio_rate=48000,
     ),
+    "tiktok": ExportPreset(
+        id="tiktok",
+        label="TikTok",
+        crf=20,
+        x264_preset="fast",
+        maxrate="16M",
+        bufsize="32M",
+        audio_bitrate="192k",
+        audio_rate=44100,
+    ),
 }
 
 

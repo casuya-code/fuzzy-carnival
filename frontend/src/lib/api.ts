@@ -1322,6 +1322,7 @@ export async function publishPackage(payload: {
   thumbnail_frame_sec?: number | null;
   feed_square?: boolean;
   feed_portrait?: boolean;
+  feed_landscape?: boolean;
   burn_short_captions?: boolean;
   caption_script?: string | null;
 }): Promise<PackageResult> {
@@ -1353,6 +1354,7 @@ export async function publishPackage(payload: {
   if (payload.thumbnail_frame_sec != null) fd.append("thumbnail_frame_sec", String(payload.thumbnail_frame_sec));
   if (payload.feed_square != null) fd.append("feed_square", String(payload.feed_square));
   if (payload.feed_portrait != null) fd.append("feed_portrait", String(payload.feed_portrait));
+  if (payload.feed_landscape != null) fd.append("feed_landscape", String(payload.feed_landscape));
   if (payload.burn_short_captions != null) fd.append("burn_short_captions", String(payload.burn_short_captions));
   if (payload.caption_script) fd.append("caption_script", payload.caption_script);
   const res = await fetch(`${API_BASE}/api/v1/packaging/publish`, { method: "POST", body: fd, headers: backendAuthHeaders() });

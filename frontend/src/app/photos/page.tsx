@@ -519,7 +519,7 @@ function PhotosPageInner() {
           <div className="space-y-4">
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                Output format <InfoTip text="3 options only. Feed = 1080x1350. Reel/Story = 1080x1920 video (image centered as 1080x1350 on blurred background). Landscape = 1920x1080. No stretch." label="Output format" />
+                Output format <InfoTip text="3 options only. Feed 4:5 = 1080x1350 (Instagram/Facebook photo post). Reel/Story/Short 9:16 = 1080x1920 video (Instagram/Facebook Reels & Stories, TikTok, YouTube Shorts; image centered on blurred background). Landscape 16:9 = 1920x1080 (YouTube/Facebook). No stretch." label="Output format" />
               </div>
               <PlatformAspectPicker value={aspectRatio} onChange={setAspectRatio} />
               <p className="mt-2 text-[11px] text-gray-500">

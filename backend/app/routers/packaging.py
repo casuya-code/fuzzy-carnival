@@ -285,6 +285,7 @@ async def packaging_publish(
     thumbnail_frame_sec: Optional[float] = Form(None),
     feed_square: bool = Form(True),
     feed_portrait: bool = Form(True),
+    feed_landscape: bool = Form(False),
     burn_short_captions: bool = Form(False),
     caption_script: Optional[str] = Form(None),
 ):
@@ -451,6 +452,8 @@ async def packaging_publish(
             feed_specs.append(("1:1", 1080, 1080, "Feed_1x1"))
         if feed_portrait:
             feed_specs.append(("4:5", 1080, 1350, "Feed_4x5"))
+        if feed_landscape:
+            feed_specs.append(("16:9", 1920, 1080, "Feed_16x9"))
         for aspect, tw, th, label in feed_specs:
             outp = str(work_dir / f"feed_{label.lower()}.mp4")
             reexport_master_video(

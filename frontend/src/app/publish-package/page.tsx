@@ -125,6 +125,7 @@ function PublishPackagePageInner() {
   const [thumbnailFrameSec, setThumbnailFrameSec] = useState<number>(0);
   const [feedSquare, setFeedSquare] = useState(true);
   const [feedPortrait, setFeedPortrait] = useState(true);
+  const [feedLandscape, setFeedLandscape] = useState(false);
   const [burnShortCaptions, setBurnShortCaptions] = useState(false);
   const [captionScript, setCaptionScript] = useState("");
 
@@ -356,9 +357,9 @@ function PublishPackagePageInner() {
 
     if (!duration || duration < 15) return;
 
-    // Backend allows 5180s (MAX_CLIP_LENGTH_SEC); match the slider's 180s cap.
+    // YouTube Shorts max 60s; keep clips short-form friendly by default.
 
-    const len = Math.max(5, Math.min(180, Math.floor(duration / 3), Math.floor(duration)));
+    const len = Math.max(5, Math.min(60, Math.floor(duration / 3), Math.floor(duration)));
 
     const maxStart = Math.max(0, Math.floor(duration - len));
 
@@ -533,6 +534,7 @@ function PublishPackagePageInner() {
         thumbnail_frame_sec: thumbnailFrameSec > 0 ? thumbnailFrameSec : null,
         feed_square: feedSquare,
         feed_portrait: feedPortrait,
+        feed_landscape: feedLandscape,
         burn_short_captions: burnShortCaptions,
         caption_script: burnShortCaptions ? (captionScript.trim() || undefined) : undefined,
 
@@ -571,7 +573,7 @@ function PublishPackagePageInner() {
 
   const hookArray = hookWords.trim().split(/\s+/).filter(Boolean).slice(0, 3);
 
-  const plannedFeedCount = (feedPortrait ? 1 : 0) + (feedSquare ? 1 : 0);
+  const plannedFeedCount = (feedPortrait ? 1 : 0) + (feedSquare ? 1 : 0) + (feedLandscape ? 1 : 0);
   const fileCount = (result ? (2 + result.shorts.length + (result.feed_variants?.length || 0)) : (2 + 3 + plannedFeedCount));
 
   const segColor = ["bg-blue-200", "bg-purple-200", "bg-amber-200"];
@@ -643,6 +645,9 @@ function PublishPackagePageInner() {
           upscale_2k: upscale2k,
 
           loudnorm,
+          feed_square: feedSquare,
+          feed_portrait: feedPortrait,
+          feed_landscape: feedLandscape,
 
         },
 
@@ -670,7 +675,7 @@ function PublishPackagePageInner() {
 
             <p className="mt-2 flex items-center gap-1.5 text-sm sm:text-base text-gray-600 max-w-3xl">
 
-              Thumbnail and Reels / Shorts for your video.
+              Platform-ready exports for Instagram, Facebook, YouTube, and TikTok (thumbnail, 9:16 Reels/Shorts/Stories, feed posts).
 
               <InfoTip text="Prepare share-ready files from the finished video." label="About this package" />
 
@@ -708,7 +713,7 @@ function PublishPackagePageInner() {
 
             { label: "Thumbnail", value: "1280720" },
 
-            { label: "Reels / Shorts", value: "3  9:16" },
+            { label: "Vertical (9:16)", value: "3 clips" },
 
             { label: "Master", value: knownDuration ? `${knownDuration.toFixed(0)}s` : "--" },
 
@@ -956,8 +961,9 @@ function PublishPackagePageInner() {
                 <div className="space-y-1">
                   <span className="block text-[10px] uppercase tracking-wide text-gray-400">Feed exports (post)</span>
                   <div className="flex flex-wrap gap-3 text-xs text-gray-700">
-                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedPortrait} onChange={(e)=>setFeedPortrait(e.target.checked)} />4:5 portrait</label>
-                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedSquare} onChange={(e)=>setFeedSquare(e.target.checked)} />1:1 square</label>
+                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedPortrait} onChange={(e)=>setFeedPortrait(e.target.checked)} />4:5 portrait (IG/FB)</label>
+                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedSquare} onChange={(e)=>setFeedSquare(e.target.checked)} />1:1 square (IG/FB)</label>
+                    <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={feedLandscape} onChange={(e)=>setFeedLandscape(e.target.checked)} />16:9 landscape (FB/YouTube)</label>
                   </div>
                 </div>
               </div>
@@ -1065,9 +1071,9 @@ function PublishPackagePageInner() {
             <div className="rounded-lg border border-purple-100 bg-purple-50/40 p-3 space-y-1.5">
               <div className="text-[11px] uppercase tracking-wide text-purple-700 font-semibold">Platform targets (best results)</div>
               <ul className="text-[11px] text-gray-700 space-y-0.5">
-                <li><span className="font-medium">Reels/Shorts/TikTok:</span> 9:16 (1080x1920), hook in first 1-2s, 15-45s per clip, loudness normalized.</li>
-                <li><span className="font-medium">Feed post:</span> use the master (16:9/1:1/4:5 source). Keep key subject centered (vertical crops are center-crop).</li>
-                <li><span className="font-medium">YouTube:</span> 16:9 master + 1280x720 thumbnail, strong 3-word hook, readable at small size.</li>
+                <li><span className="font-medium">Instagram/Facebook Reels, TikTok, YouTube Shorts:</span> 9:16 (1080x1920), hook in first 1-2s, 15-45s recommended. <span className="font-medium">YouTube Shorts max 60s.</span></li>
+                <li><span className="font-medium">Instagram/Facebook feed:</span> 4:5 portrait (1080x1350) or 1:1 square (1080x1080). Facebook also supports 16:9 landscape (1920x1080).</li>
+                <li><span className="font-medium">YouTube video:</span> 16:9 master + 1280x720 thumbnail, strong 3-word hook, readable at small size.</li>
               </ul>
             </div>
 
@@ -1132,10 +1138,11 @@ function PublishPackagePageInner() {
                 {[15, 30, 45, 60].map((n) => (
                   <button key={n} type="button" onClick={() => setClipLength(n)} className={`rounded border px-2 py-1 text-[11px] ${clipLength===n?"border-purple-400 bg-purple-50 text-purple-700":"text-gray-600 hover:bg-gray-50"}`}>{n}s</button>
                 ))}
-                <span className="self-center text-[11px] text-gray-400">Recommended: 15-30s Reels, 60s max for YouTube Shorts.</span>
+                <span className="self-center text-[11px] text-gray-400">Recommended: 15-30s Reels/TikTok. YouTube Shorts must be 60s or less.</span>
               </div>
 
               <button type="button" onClick={() => fitShorts(knownDuration)} className="rounded border px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50">Auto-fit to master ({knownDuration.toFixed(0)}s)</button>
+              {clipLength > 60 && <p className="text-[11px] text-amber-700">Clip length is over 60s: not eligible for YouTube Shorts (Instagram/Facebook Reels and TikTok may allow longer, but shorter performs better).</p>}
 
               {sourceMode === "history" && selectedVideo?.video_r2_key && (
 
@@ -1232,7 +1239,7 @@ function PublishPackagePageInner() {
 
             <div className="flex items-center justify-between gap-2 border-b pb-2">
 
-              <h2 className="text-base sm:text-lg font-semibold">Files <InfoTip text={`${fileCount} files uploaded to storage. Lists every file in the package.`} label="Package files" /></h2>
+              <h2 className="text-base sm:text-lg font-semibold">Files <InfoTip text={`${fileCount}+ files uploaded to storage (master, thumbnail, 3 vertical shorts, selected feed exports).`} label="Package files" /></h2>
 
             </div>
 
@@ -1300,10 +1307,10 @@ function PublishPackagePageInner() {
 
                 <input type="checkbox" checked={loudnorm} onChange={(e) => setLoudnorm(e.target.checked)} className="mt-0.5" />
 
-                <span className="font-medium">Normalize loudness <InfoTip text="Balances audio for social playback (-16 LUFS). Recommended for Reels/Shorts/feed." label="Normalize loudness" focusable={false} /></span>
+                <span className="font-medium">Normalize loudness <InfoTip text="Balances audio for social playback (-16 LUFS). Recommended for Reels/Shorts/TikTok/feed." label="Normalize loudness" focusable={false} /></span>
 
               </label>
-              <p className="text-[11px] text-gray-500">For Reels/Shorts: 1080x1920, 30fps, High/Social quality, loudness on, 15-45s clips with a hook in the first seconds. For feed/YouTube: keep the master (16:9) and use the 1280x720 thumbnail.</p>
+              <p className="text-[11px] text-gray-500">For Reels/Shorts/TikTok: 1080x1920 (9:16), 30fps, High/Social quality, loudness on, 15-45s (60s max for YouTube Shorts). For IG/FB feed: 4:5 or 1:1. For Facebook/YouTube landscape: 16:9 + 1280x720 thumbnail.</p>
 
               <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer select-none">
 
@@ -1381,7 +1388,7 @@ function PublishPackagePageInner() {
 
           </button>
 
-          <InfoTip text="Thumbnail  3 center-crop Reels / Shorts  upload all to R2." label="Packaging steps" />
+          <InfoTip text="Thumbnail + 3 vertical 9:16 clips (Reels/Shorts/Stories/TikTok) + selected feed exports, uploaded to R2." label="Packaging steps" />
 
         </div>
 
@@ -1404,7 +1411,7 @@ function PublishPackagePageInner() {
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
 
-              <p className="text-sm font-semibold text-green-800">{fileCount} files ready to post</p>
+              <p className="text-sm font-semibold text-green-800">Package ready to post (IG / Facebook / YouTube / TikTok)</p>
 
               <span className="text-xs font-mono text-green-700 bg-green-100 px-2 py-0.5 rounded">pkg={result.package_id.slice(0, 8)}  T={result.duration_seconds ? `${result.duration_seconds.toFixed(0)}s` : ""}</span>
 
@@ -1471,7 +1478,7 @@ function PublishPackagePageInner() {
 
             <div className="space-y-2">
 
-              <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Reels / Shorts (9:16)</div>
+              <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Vertical 9:16 (Reels / Stories / Shorts / TikTok)</div>
 
               <div className="grid gap-4 sm:grid-cols-3">
 
@@ -1504,12 +1511,12 @@ function PublishPackagePageInner() {
 
             {result.feed_variants && result.feed_variants.length > 0 && (
               <div className="space-y-2">
-                <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Feed posts (cropped)</div>
+                <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Feed / landscape posts (cropped)</div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {result.feed_variants.map((f) => (
                     <div key={f.kind} className="rounded-lg border bg-white p-2 space-y-2">
                       <div className="flex items-center justify-between text-[11px] font-mono text-gray-500">
-                        <span>{f.kind === "feed_4x5" ? "Feed 4:5 (portrait)" : "Feed 1:1 (square)"}</span>
+                        <span>{f.kind === "feed_4x5" ? "Feed 4:5 portrait (IG/FB)" : f.kind === "feed_1x1" ? "Feed 1:1 square (IG/FB)" : "Feed 16:9 landscape (FB/YouTube)"}</span>
                         <span>{f.width}x{f.height} | {f.aspect_ratio}</span>
                       </div>
                       <video controls preload="metadata" src={f.url} style={{ aspectRatio: f.aspect_ratio === "4:5" ? "4 / 5" : "1 / 1" }} className="mx-auto block max-h-[60vh] max-w-full rounded-lg bg-transparent" />
