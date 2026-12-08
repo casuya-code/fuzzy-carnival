@@ -252,7 +252,7 @@ export default function HistoryPage() {
                   ) : (
                     <video
                       src={item.url}
-                      className="mx-auto mt-3 block max-h-[70vh] max-w-full rounded bg-black object-contain"
+                      className="mx-auto mt-3 block max-h-[70vh] max-w-full rounded bg-transparent object-contain"
                       controls
                       preload="none"
                       playsInline

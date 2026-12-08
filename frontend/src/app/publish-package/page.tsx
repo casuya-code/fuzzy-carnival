@@ -774,7 +774,7 @@ function PublishPackagePageInner() {
 
                 {videoHistory.length === 0 && <p className="flex items-center gap-1.5 text-[11px] text-gray-400">No videos yet. <InfoTip text="Create one in Edit Video or Add Captions, or upload." label="No videos" /></p>}
 
-                {selectedVideo && <video controls preload="metadata" src={selectedVideo.video_url} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />}
+                {selectedVideo && <video controls preload="metadata" src={selectedVideo.video_url} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-transparent" />}
 
               </div>
 
@@ -795,7 +795,7 @@ function PublishPackagePageInner() {
                   </label>
                 </DropZone>
 
-                {devicePreviewUrl && <video controls preload="metadata" src={devicePreviewUrl} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />}
+                {devicePreviewUrl && <video controls preload="metadata" src={devicePreviewUrl} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-transparent" />}
 
               </div>
 
@@ -1443,7 +1443,7 @@ function PublishPackagePageInner() {
 
                 <div className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold">Master film</div>
 
-                <video controls preload="metadata" src={result.master_url} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
+                <video controls preload="metadata" src={result.master_url} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-transparent" />
 
                 <p className="text-[11px] font-mono text-gray-500">
 
@@ -1487,7 +1487,7 @@ function PublishPackagePageInner() {
 
                     </div>
 
-                    <video controls preload="metadata" src={s.url} style={{ aspectRatio: "9 / 16" }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
+                    <video controls preload="metadata" src={s.url} style={{ aspectRatio: "9 / 16" }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-transparent" />
 
                     <div className="flex flex-wrap gap-2">
                       <a href={s.url} download={`short_part_${s.part}_9x16.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">Download Reel {s.part}</a>
@@ -1512,7 +1512,7 @@ function PublishPackagePageInner() {
                         <span>{f.kind === "feed_4x5" ? "Feed 4:5 (portrait)" : "Feed 1:1 (square)"}</span>
                         <span>{f.width}x{f.height} | {f.aspect_ratio}</span>
                       </div>
-                      <video controls preload="metadata" src={f.url} style={{ aspectRatio: f.aspect_ratio === "4:5" ? "4 / 5" : "1 / 1" }} className="mx-auto block max-h-[60vh] max-w-full rounded-lg bg-black" />
+                      <video controls preload="metadata" src={f.url} style={{ aspectRatio: f.aspect_ratio === "4:5" ? "4 / 5" : "1 / 1" }} className="mx-auto block max-h-[60vh] max-w-full rounded-lg bg-transparent" />
                       <div className="flex flex-wrap gap-2">
                         <a href={f.url} download={`feed_${f.kind}.mp4`} className="inline-block rounded-md border border-gray-300 px-2.5 py-1 text-[11px] text-gray-700 hover:bg-gray-100">Download</a>
                         <Link href={`/animated-captions?video_url=${encodeURIComponent(f.url)}`} className="inline-block rounded-md border border-purple-300 px-2.5 py-1 text-[11px] text-purple-700 hover:bg-purple-50">Add captions</Link>

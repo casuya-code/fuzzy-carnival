@@ -1663,7 +1663,7 @@ function TrimmingAndZoomingPageInner() {
 
             </div>
 
-            <video controls preload="metadata" src={result.video_url} style={{ aspectRatio: aspectRatio.replace(":", " / ") }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-black" />
+            <video controls preload="metadata" src={result.video_url} style={{ aspectRatio: aspectRatio.replace(":", " / ") }} className="mx-auto block max-h-[70vh] max-w-full rounded-lg bg-transparent" />
 
             <div className="flex items-center gap-3 flex-wrap">
 
