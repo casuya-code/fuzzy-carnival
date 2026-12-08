@@ -125,10 +125,10 @@ def trim_and_zoom_clip(
         (target_w, target_h) if preview else (target_w * 2, target_h * 2)
     )
 
-    # 75 frames = 2.5 seconds at 30fps (default). When a beat-synced
-    # expression is supplied it overrides this static cycle.
+    # Gentle default motion: slow ease-in zoom (no jump/reset) for readability.
+    # When a beat-synced expression is supplied it overrides this default.
     if zoom_expr is None:
-        zoom_expr = "1.0+0.12*(mod(on,75)/75)"
+        zoom_expr = "1.0+0.03*min(1,on/(fps*4))"
 
     overlay_fx = effect_overlay_filter(overlay)
     vf_parts = [

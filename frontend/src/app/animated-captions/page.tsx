@@ -403,7 +403,8 @@ function AnimatedCaptionsPageInner() {
 
     appliedPresetId.current = presetId;
 
-    if (s.aspect_ratio === "9:16" || s.aspect_ratio === "1:1" || s.aspect_ratio === "16:9") setAspectRatio(s.aspect_ratio);
+    const ar = s.aspect_ratio === "1:1" ? "4:5" : s.aspect_ratio;
+    if (ar === "9:16" || ar === "4:5" || ar === "16:9") setAspectRatio(ar);
 
     if (typeof s.words_per_chunk === "number") setWordsPerChunk(Math.max(1, Math.min(8, Math.round(s.words_per_chunk))));
 
