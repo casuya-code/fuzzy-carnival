@@ -524,10 +524,10 @@ function PhotosPageInner() {
               <PlatformAspectPicker value={aspectRatio} onChange={setAspectRatio} />
               <p className="mt-2 text-[11px] text-gray-500">
                 {aspectRatio === "4:5"
-                  ? "Feed: any image -> 1080x1350 (4:5). Center-crop/resize with Lanczos, no stretch."
+                  ? "Feed: any image -> 1080x1350 (4:5). Full image fits inside safe margins (no crop, no stretch) on a blurred background."
                   : aspectRatio === "9:16"
-                  ? "Reel/Story: any image -> 1080x1920 MP4 (30fps). Image centered as 1080x1350 on blurred 1080x1920 background."
-                  : "Landscape: any image -> 1920x1080 (16:9). Center-crop/resize with Lanczos, no stretch."}
+                  ? "Reel/Story: any image -> 1080x1920 MP4 (30fps). Full image fits centered (safe margins, no crop) on a blurred 1080x1920 background."
+                  : "Landscape: any image -> 1920x1080 (16:9). Full image fits inside safe margins (no crop, no stretch) on a blurred background."}
               </p>
               <p className="mt-1 text-[11px] text-amber-700">Cover/Profile/Thumbnail are special: upload the right image (don&apos;t auto-crop a face).</p>
             </div>

@@ -104,7 +104,7 @@ def test_image_clip_command_uses_motion_duration_and_silence(monkeypatch, tmp_pa
 
 def test_normalize_motion_and_duration():
     assert ivp.normalize_motion("ZOOM-IN") == "zoom-in"
-    assert ivp.normalize_motion(None) == "zoom-in"
+    assert ivp.normalize_motion(None) == "none"
     with pytest.raises(ValueError):
         ivp.normalize_motion("spin")
     assert ivp.normalize_image_duration(0.1) == ivp.MIN_IMAGE_DURATION_SEC

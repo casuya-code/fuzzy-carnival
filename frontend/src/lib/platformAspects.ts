@@ -7,7 +7,7 @@ export interface PlatformAspect {
 }
 
 export const PLATFORM_ASPECTS: PlatformAspect[] = [
-  { ratio: "4:5", label: "Feed", tip: "Feed post portrait. Input any image -> output 1080x1350 (4:5). No stretch." },
-  { ratio: "9:16", label: "Reel / Story", tip: "Reels, Stories, TikTok, Shorts. Output 1080x1920 video with image centered as 1080x1350 + blurred background." },
-  { ratio: "16:9", label: "Landscape", tip: "Landscape video/post. Input any image -> output 1920x1080 (16:9). No stretch." },
+  { ratio: "4:5", label: "Feed", tip: "Feed post portrait. Input any image -> output 1080x1350 (4:5). Full image visible, safe margins, no stretch." },
+  { ratio: "9:16", label: "Reel / Story", tip: "Reels, Stories, TikTok, Shorts. Output 1080x1920 video. Full image centered with safe margins + blurred background." },
+  { ratio: "16:9", label: "Landscape", tip: "Landscape video/post. Input any image -> output 1920x1080 (16:9). Full image visible, safe margins, no stretch." },
 ];

@@ -23,7 +23,7 @@ DEFAULT_IMAGE_DURATION_SEC = 30.0
 MIN_IMAGE_DURATION_SEC = 0.5
 MAX_IMAGE_DURATION_SEC = 55.0
 
-DEFAULT_MOTION = "zoom-in"
+DEFAULT_MOTION = "none"
 MOTION_MODES = ("none", "zoom-in", "zoom-out", "pan-left", "pan-right")
 
 __all__ = [
@@ -61,7 +61,7 @@ def normalize_image_duration(value: object) -> float:
 def _motion_expr(mode: str, frames: int) -> tuple[str, str, str]:
     """Return zoom/x/y expressions for a Ken Burns motion."""
     progress = f"on/{max(1, frames - 1)}"
-    # Keep motion subtle for readability (text/tutorial slides). "none" is safest.
+    # Keep motion subtle for readability (text/tutorial slides). "none" is default/safest.
     if mode == "zoom-in":
         return f"1+0.03*{progress}", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
     if mode == "zoom-out":
@@ -78,47 +78,46 @@ def _motion_filter(
 ) -> str:
     """Build the zoompan filter for one still image.
 
-    Renders on a blurred same-image background and places the content at 90%
-    (5% margin each side) so text near edges is not cut off on phones.
+    Renders on a blurred same-image background (cover) and fits the full image
+    inside a 90% safe area (contain, no crop, no stretch) so text/edges are never
+    cut off on phones.
     """
     z, x, y = _motion_expr(mode, frames)
     inner_w = max(2, int(round(target_w * 0.9)))
     inner_h = max(2, int(round(target_h * 0.9)))
-    # keep even dimensions for yuv420p
     if inner_w % 2:
         inner_w -= 1
     if inner_h % 2:
         inner_h -= 1
     return (
         f"split=2[bgsrc][fgsrc];"
-        f"[bgsrc]scale={target_w}:{target_h}:flags=lanczos,"
-        f"gblur=sigma=20:steps=2,setsar=1,format=rgba[bg];"
-        f"[fgsrc]scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
-        f"crop={target_w}:{target_h},setsar=1,"
-        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={target_w}x{target_h}:fps={fps},"
-        f"scale={inner_w}:{inner_h}:flags=lanczos,setsar=1,format=rgba[fg];"
+        f"[bgsrc]scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={target_w}:{target_h},gblur=sigma=20:steps=2,setsar=1,format=rgba[bg];"
+        f"[fgsrc]scale={inner_w}:{inner_h}:force_original_aspect_ratio=decrease:flags=lanczos,"
+        f"pad={inner_w}:{inner_h}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={inner_w}x{inner_h}:fps={fps},"
+        f"format=rgba[fg];"
         f"[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
 
 
 def _portrait_card_canvas_filter(mode: str, frames: int, fps: int) -> str:
-    """Build a 1080x1920 canvas: blurred/stretched bg + centered 1080x1350 fg.
+    """Build a 1080x1920 canvas: blurred/stretched bg + centered foreground.
 
-    Foreground is normalized to exactly 1080x1350 (4:5) with Lanczos and no
-    stretch (center-crop to 4:5 when needed), then centered on a blurred
-    1080x1920 background made from the same image.
-
-    A small safe inset (default 5% zoom-out) keeps slide text away from edges.
+    Foreground is fit (contain, no crop, no stretch) inside a 1080x1350 (4:5)
+    safe card area, then inset to 90% (972x1215 max) so text is never cut off.
+    The same source image fills the background (cover) and is blurred.
     """
     z, x, y = _motion_expr(mode, frames)
+    # Fit whole image inside 972x1215 safe area (90% of 1080x1350), preserve aspect.
     return (
         "[0:v]split=2[bgsrc][fgsrc];"
-        "[bgsrc]scale=1080:1920:flags=lanczos,"
-        "gblur=sigma=24:steps=2,setsar=1,format=rgba[bg];"
-        "[fgsrc]scale=1080:1350:force_original_aspect_ratio=increase:flags=lanczos,"
-        "crop=1080:1350,setsar=1,"
-        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=1080x1350:fps={fps},"
-        "scale=972:1215:flags=lanczos,setsar=1,format=rgba[fg];"
+        "[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
+        "crop=1080:1920,gblur=sigma=24:steps=2,setsar=1,format=rgba[bg];"
+        "[fgsrc]scale=972:1215:force_original_aspect_ratio=decrease:flags=lanczos,"
+        "pad=972:1215:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=972x1215:fps={fps},"
+        "format=rgba[fg];"
         "[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
 
