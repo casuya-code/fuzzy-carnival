@@ -886,6 +886,7 @@ export async function finalizeVideo(payload: {
   hook_text?: string;
   hook_duration_sec?: number;
   hook_position?: "top" | "middle" | "bottom";
+  subtitle_cues?: { start: number; end: number; text: string }[];
 }): Promise<VideoProcessResult> {
   const fd = new FormData();
   fd.append("video_r2_keys", JSON.stringify(payload.video_r2_keys));
@@ -916,6 +917,7 @@ export async function finalizeVideo(payload: {
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
   if (payload.lower_third_duration_sec != null) fd.append("lower_third_duration_sec", String(payload.lower_third_duration_sec));
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.subtitle_cues && payload.subtitle_cues.length) fd.append("subtitle_cues_json", JSON.stringify(payload.subtitle_cues));
   if (payload.hook_text?.trim()) {
     fd.append("hook_text", payload.hook_text.trim());
     if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));
@@ -969,6 +971,7 @@ export async function processVideo(payload: {
   hook_text?: string;
   hook_duration_sec?: number;
   hook_position?: "top" | "middle" | "bottom";
+  subtitle_cues?: { start: number; end: number; text: string }[];
 }): Promise<VideoProcessResult> {
   const fd = new FormData();
   payload.clips.forEach((c) => fd.append("clips", c, c.name));
@@ -1006,6 +1009,7 @@ export async function processVideo(payload: {
   if (payload.lower_third) fd.append("lower_third", JSON.stringify(payload.lower_third));
   if (payload.lower_third_duration_sec != null) fd.append("lower_third_duration_sec", String(payload.lower_third_duration_sec));
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.subtitle_cues && payload.subtitle_cues.length) fd.append("subtitle_cues_json", JSON.stringify(payload.subtitle_cues));
   if (payload.hook_text?.trim()) {
     fd.append("hook_text", payload.hook_text.trim());
     if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));

@@ -824,6 +824,7 @@ function AnimatedCaptionsPageInner() {
           hook_position: hookPosition,
 
           font_path: loadBrandFont()?.font_path,
+          subtitle_cues: subtitleCues.filter((c) => c.text.trim() && c.end > c.start),
 
         });
 
@@ -861,8 +862,6 @@ function AnimatedCaptionsPageInner() {
 
           lower_third_duration_sec: lowerThirdDuration,
 
-          subtitle_cues: subtitleCues.filter((c) => c.text.trim() && c.end > c.start),
-
           hook_text: hookText.trim(),
 
           hook_duration_sec: hookDuration,
@@ -870,6 +869,7 @@ function AnimatedCaptionsPageInner() {
           hook_position: hookPosition,
 
           font_path: loadBrandFont()?.font_path,
+          subtitle_cues: subtitleCues.filter((c) => c.text.trim() && c.end > c.start),
 
         });
 
@@ -1964,7 +1964,7 @@ function AnimatedCaptionsPageInner() {
 
             onClick={generate}
 
-            disabled={processing || !sourceReady || (!scriptText.trim() && !hasLowerThird(lowerThird))}
+            disabled={processing || !sourceReady || (!scriptText.trim() && !subtitleCues.some((c) => c.text.trim()) && !hasLowerThird(lowerThird) && !hookText.trim())}
 
             className="rounded-md bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
 

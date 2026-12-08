@@ -39,6 +39,8 @@ from app.services.captions_processor import (
     normalize_hook_duration,
     normalize_hook_position,
     normalize_hook_text,
+    subtitle_cues_to_script,
+    subtitle_cues_to_word_timings,
     time_words,
 )
 from app.services.r2_storage import download_reference, upload_output
@@ -272,6 +274,7 @@ async def process_video(
     hook_text: Optional[str] = Form(None),
     hook_duration_sec: float = Form(3.0),
     hook_position: str = Form("top"),
+    subtitle_cues_json: Optional[str] = Form(None),
 ):
     """Trim tail warp, apply 2.5s retention zoom to each clip, stitch, and attach unified audio.
 
@@ -364,8 +367,24 @@ async def process_video(
         hook, hook_duration, hook_pos = _hook_settings(
             hook_text, hook_duration_sec, hook_position
         )
-        script = script_text or ""
-        if script.strip() or has_lower_third(lower) or hook:
+        subtitle_cues = []
+        if subtitle_cues_json:
+            try:
+                raw = json.loads(subtitle_cues_json)
+                if isinstance(raw, list):
+                    for item in raw:
+                        if not isinstance(item, dict):
+                            continue
+                        start = float(item.get('start', 0))
+                        end = float(item.get('end', 0))
+                        text = str(item.get('text', '')).strip()
+                        if text and end > start:
+                            subtitle_cues.append({'start': start, 'end': end, 'text': text})
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail='Invalid subtitle_cues_json') from exc
+        cue_timings = subtitle_cues_to_word_timings(subtitle_cues) if subtitle_cues else None
+        script = subtitle_cues_to_script(subtitle_cues) if subtitle_cues else (script_text or "")
+        if script.strip() or has_lower_third(lower) or hook or cue_timings:
             intro = (
                 max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
                 if intro_delay_sec is not None
@@ -389,6 +408,8 @@ async def process_video(
                     0.5, sum(clip_durations) - sum(e[2] for e in events)
                 )
             intro, voice_duration = _caption_window(audio_duration, intro, outro)
+            if cue_timings:
+                voice_duration = max(voice_duration, max((t['end'] for t in cue_timings), default=voice_duration))
             ass_path = str(work_dir / "captions.ass")
             generate_word_by_word_ass(
                 script_text=script,
@@ -404,8 +425,9 @@ async def process_video(
                 hook_text=hook,
                 hook_duration_sec=hook_duration,
                 hook_position=hook_pos,
+                timings=cue_timings,
             )
-            timings = time_words(script, voice_duration, intro)
+            timings = cue_timings if cue_timings else time_words(script, voice_duration, intro)
             caption_meta = {
                 "word_count": len(timings),
                 "chunk_count": chunk_count(len(timings), words_per_chunk),
@@ -675,6 +697,7 @@ async def finalize_video(
     hook_text: Optional[str] = Form(None),
     hook_duration_sec: float = Form(3.0),
     hook_position: str = Form("top"),
+    subtitle_cues_json: Optional[str] = Form(None),
 ):
     """Finalize one or more processed/intermediate video segments with unified audio (and optional captions).
 
@@ -756,8 +779,24 @@ async def finalize_video(
         hook, hook_duration, hook_pos = _hook_settings(
             hook_text, hook_duration_sec, hook_position
         )
-        script = script_text or ""
-        if script.strip() or has_lower_third(lower) or hook:
+        subtitle_cues = []
+        if subtitle_cues_json:
+            try:
+                raw = json.loads(subtitle_cues_json)
+                if isinstance(raw, list):
+                    for item in raw:
+                        if not isinstance(item, dict):
+                            continue
+                        start = float(item.get('start', 0))
+                        end = float(item.get('end', 0))
+                        text = str(item.get('text', '')).strip()
+                        if text and end > start:
+                            subtitle_cues.append({'start': start, 'end': end, 'text': text})
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail='Invalid subtitle_cues_json') from exc
+        cue_timings = subtitle_cues_to_word_timings(subtitle_cues) if subtitle_cues else None
+        script = subtitle_cues_to_script(subtitle_cues) if subtitle_cues else (script_text or "")
+        if script.strip() or has_lower_third(lower) or hook or cue_timings:
             intro = (
                 max(0.0, min(float(intro_delay_sec), MAX_INTRO_SEC))
                 if intro_delay_sec is not None
@@ -781,6 +820,8 @@ async def finalize_video(
                     0.5, sum(clip_durations) - sum(e[2] for e in events)
                 )
             intro, voice_duration = _caption_window(audio_duration, intro, outro)
+            if cue_timings:
+                voice_duration = max(voice_duration, max((t['end'] for t in cue_timings), default=voice_duration))
             ass_path = str(work_dir / "captions.ass")
             generate_word_by_word_ass(
                 script_text=script,
@@ -796,8 +837,9 @@ async def finalize_video(
                 hook_text=hook,
                 hook_duration_sec=hook_duration,
                 hook_position=hook_pos,
+                timings=cue_timings,
             )
-            timings = time_words(script, voice_duration, intro)
+            timings = cue_timings if cue_timings else time_words(script, voice_duration, intro)
             caption_meta = {
                 "word_count": len(timings),
                 "chunk_count": chunk_count(len(timings), words_per_chunk),
