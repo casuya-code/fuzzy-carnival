@@ -89,13 +89,17 @@ def _motion_filter(
         inner_w -= 1
     if inner_h % 2:
         inner_h -= 1
+    if mode == "none":
+        motion_fg = f"fps={fps}"
+    else:
+        motion_fg = f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={inner_w}x{inner_h}:fps={fps}"
     return (
         f"split=2[bgsrc][fgsrc];"
         f"[bgsrc]scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
         f"crop={target_w}:{target_h},gblur=sigma=20:steps=2,setsar=1,format=rgba[bg];"
         f"[fgsrc]scale={inner_w}:{inner_h}:force_original_aspect_ratio=decrease:flags=lanczos,"
         f"pad={inner_w}:{inner_h}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,"
-        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={inner_w}x{inner_h}:fps={fps},"
+        f"{motion_fg},"
         f"format=rgba[fg];"
         f"[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
@@ -110,13 +114,17 @@ def _portrait_card_canvas_filter(mode: str, frames: int, fps: int) -> str:
     """
     z, x, y = _motion_expr(mode, frames)
     # Fit whole image inside 972x1215 safe area (90% of 1080x1350), preserve aspect.
+    if mode == "none":
+        motion_fg = f"fps={fps}"
+    else:
+        motion_fg = f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=972x1215:fps={fps}"
     return (
         "[0:v]split=2[bgsrc][fgsrc];"
         "[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
         "crop=1080:1920,gblur=sigma=24:steps=2,setsar=1,format=rgba[bg];"
         "[fgsrc]scale=972:1215:force_original_aspect_ratio=decrease:flags=lanczos,"
         "pad=972:1215:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,"
-        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=972x1215:fps={fps},"
+        f"{motion_fg},"
         "format=rgba[fg];"
         "[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
