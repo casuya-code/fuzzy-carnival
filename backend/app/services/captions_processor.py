@@ -255,6 +255,94 @@ def generate_vtt_from_timings(timings: list[dict], words_per_chunk: int, output_
     return str(dest)
 
 
+def _parse_timecode(raw: str) -> float:
+    text = (raw or "").strip().replace(',', '.')
+    m = re.match(r'^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{1,3})$', text)
+    if not m:
+        raise ValueError(f"Invalid subtitle timestamp: {raw!r}")
+    hrs = int(m.group(1) or 0)
+    mins = int(m.group(2))
+    secs = int(m.group(3))
+    frac = (m.group(4) + '000')[:3]
+    if mins >= 60 or secs >= 60:
+        raise ValueError(f"Invalid subtitle timestamp: {raw!r}")
+    return hrs * 3600 + mins * 60 + secs + int(frac) / 1000.0
+
+
+def parse_subtitle_cues(text: str) -> list[dict]:
+    """Parse simple SRT/VTT cues into {start,end,text} items."""
+    src = (text or "").replace('\ufeff', '').replace('\r\n', '\n').replace('\r', '\n').strip()
+    if not src:
+        return []
+    blocks = re.split(r'\n\s*\n', src)
+    cues: list[dict] = []
+    ts_re = re.compile(r'^(?P<start>[^\n]+?)\s+-->\s+(?P<end>[^\n]+?)(?:\s+.*)?$')
+    for block in blocks:
+        lines = [ln.rstrip() for ln in block.split('\n') if ln.strip()]
+        if not lines:
+            continue
+        if lines[0].strip().upper() == 'WEBVTT':
+            lines = lines[1:]
+        if not lines:
+            continue
+        if len(lines) >= 2 and lines[0].strip().isdigit() and '-->' in lines[1]:
+            lines = lines[1:]
+        if not lines or '-->' not in lines[0]:
+            continue
+        m = ts_re.match(lines[0].strip())
+        if not m:
+            continue
+        start = _parse_timecode(m.group('start').strip())
+        end = _parse_timecode(m.group('end').strip())
+        if end <= start:
+            continue
+        body = [ln.strip() for ln in lines[1:] if ln.strip() and not ln.strip().startswith('NOTE')]
+        if not body:
+            continue
+        cue_text = ' '.join(body)
+        cue_text = re.sub(r'<[^>]+>', '', cue_text)
+        cue_text = re.sub(r'\s+', ' ', cue_text).strip()
+        if cue_text:
+            cues.append({'start': start, 'end': end, 'text': cue_text})
+    return cues
+
+
+def subtitle_cues_to_script(cues: list[dict]) -> str:
+    return ' '.join(str(c.get('text', '')).strip() for c in cues if str(c.get('text', '')).strip()).strip()
+
+
+def subtitle_cues_to_word_timings(cues: list[dict]) -> list[dict]:
+    """Approximate per-word timings from cue timings (keeps editable transcript usable)."""
+    out: list[dict] = []
+    for cue in cues:
+        text = str(cue.get('text', '')).strip()
+        if not text:
+            continue
+        words = text.split()
+        if not words:
+            continue
+        start = float(cue['start'])
+        end = float(cue['end'])
+        if end <= start:
+            continue
+        weights = [_weight(w) for w in words]
+        total = float(sum(weights)) or 1.0
+        cursor = start
+        span = end - start
+        for idx, (w, weight) in enumerate(zip(words, weights)):
+            dur = span * (weight / total)
+            w_end = end if idx == len(words) - 1 else min(end, cursor + dur)
+            out.append({
+                'word': w,
+                'start': cursor,
+                'end': w_end,
+                'duration': max(0.0, w_end - cursor),
+                'weight': weight,
+            })
+            cursor = w_end
+    return out
+
+
 def generate_word_by_word_ass(
     script_text: str,
     voice_duration: float,
@@ -273,6 +361,7 @@ def generate_word_by_word_ass(
     hook_text: str | None = None,
     hook_duration_sec: float = 3.0,
     hook_position: str = "top",
+    timings: list[dict] | None = None,
 ) -> str:
     """Generate a timed .ass file with karaoke captions, lower third and hook."""
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
@@ -345,7 +434,10 @@ def generate_word_by_word_ass(
 
     active_color = ass_color(style["highlight_color"])
     inactive_color = ass_color(style["base_color"])
-    timings = time_words(script_text, voice_duration, intro_delay_sec)
+    if timings is None:
+        timings = time_words(script_text, voice_duration, intro_delay_sec)
+    else:
+        timings = [dict(t) for t in timings if str(t.get("word", "")).strip()]
     lines = []
     for i in range(0, len(timings), words_per_chunk):
         chunk = timings[i : i + words_per_chunk]

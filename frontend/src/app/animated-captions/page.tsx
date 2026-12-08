@@ -35,6 +35,8 @@ import {
 
   CaptionPreview,
 
+  importCaptionSubtitles,
+
   previewCaptions,
 
   processVideo,
@@ -171,6 +173,7 @@ function AnimatedCaptionsPageInner() {
   };
 
   const handoffUrl = searchParams.get("video_url");
+  const subNameLabel = (name: string) => name ? ` (${name})` : "";
 
   const [sourceMode, setSourceMode] = useState<SourceMode>("history");
 
@@ -245,6 +248,10 @@ function AnimatedCaptionsPageInner() {
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const [activeWord, setActiveWord] = useState(0);
+  const [subtitleCues, setSubtitleCues] = useState<{ start: number; end: number; text: string }[]>([]);
+  const [subtitleName, setSubtitleName] = useState("");
+  const subtitleInputRef = useRef<HTMLInputElement | null>(null);
+  const subtitleDuration = useMemo(() => subtitleCues.reduce((m, c) => Math.max(m, Number(c.end) || 0), 0), [subtitleCues]);
 
   const [upscale2k, setUpscale2k] = useState(false);
 
@@ -532,13 +539,18 @@ function AnimatedCaptionsPageInner() {
 
   const effectiveVoiceDuration = useMemo(() => {
 
+    if (subtitleCues.length > 0) {
+      const end = subtitleCues.reduce((m, c) => Math.max(m, Number(c.end) || 0), 0);
+      if (end > 0) return Math.max(1, end);
+    }
+
     if (!autoVoiceDuration && voiceDuration) return voiceDuration;
 
     if (knownDuration <= introDelay) return 0;
 
     return Math.max(1, knownDuration - introDelay - outroSec);
 
-  }, [autoVoiceDuration, voiceDuration, knownDuration, introDelay, outroSec]);
+  }, [autoVoiceDuration, voiceDuration, knownDuration, introDelay, outroSec, subtitleCues]);
 
 
 
@@ -668,13 +680,40 @@ function AnimatedCaptionsPageInner() {
 
 
 
+  const onImportSubtitles = async (file: File | null) => {
+    if (!file) return;
+    setPreviewError(null);
+    setError(null);
+    try {
+      const imported = await importCaptionSubtitles(file);
+      setSubtitleCues(imported.cues || []);
+      setSubtitleName(file.name);
+      if (imported.script_text) setScriptText(imported.script_text);
+      setPreview(null);
+    } catch (e: any) {
+      setPreviewError(e?.message || "Subtitle import failed");
+    } finally {
+      if (subtitleInputRef.current) subtitleInputRef.current.value = "";
+    }
+  };
+
+  const updateCue = (index: number, patch: Partial<{ start: number; end: number; text: string }>) => {
+    setSubtitleCues((prev) => prev.map((c, i) => i === index ? { ...c, ...patch } : c));
+  };
+  const removeCue = (index: number) => setSubtitleCues((prev) => prev.filter((_, i) => i !== index));
+  const addCue = () => {
+    const lastEnd = subtitleCues.length ? subtitleCues[subtitleCues.length - 1].end : 0;
+    setSubtitleCues((prev) => [...prev, { start: Number(lastEnd.toFixed(2)), end: Number((lastEnd + 2).toFixed(2)), text: "" }]);
+  };
+
   const doPreview = async () => {
 
     setPreviewError(null);
 
     setPreview(null);
 
-    if (!scriptText.trim() && !hasLowerThird(lowerThird) && !hookText.trim()) { setPreviewError("Write a script, fill a lower third, or add a hook first."); return; }
+    const hasCueText = subtitleCues.some((c) => c.text.trim());
+    if (!scriptText.trim() && !hasCueText && !hasLowerThird(lowerThird) && !hookText.trim()) { setPreviewError("Write a script, import subtitles, fill a lower third, or add a hook first."); return; }
 
     if (effectiveVoiceDuration <= 0) { setPreviewError("Select a video/audio with a known duration (or set voice duration manually)."); return; }
 
@@ -704,9 +743,12 @@ function AnimatedCaptionsPageInner() {
 
         hook_position: hookPosition,
 
+        subtitle_cues: subtitleCues.filter((c) => c.text.trim() && c.end > c.start),
+
       });
 
       setPreview(p);
+      if (p.script_text && !scriptText.trim()) setScriptText(p.script_text);
 
       setActiveWord(0);
 
@@ -728,7 +770,8 @@ function AnimatedCaptionsPageInner() {
 
     if (!sourceReady) { setError("Choose a video source (device / history / fresh clips)."); return; }
 
-    if (!scriptText.trim() && !hasLowerThird(lowerThird) && !hookText.trim()) { setError("Write a script, fill a lower third, or add a hook first."); return; }
+    const hasCueText = subtitleCues.some((c) => c.text.trim());
+    if (!scriptText.trim() && !hasCueText && !hasLowerThird(lowerThird) && !hookText.trim()) { setError("Write a script, import subtitles, fill a lower third, or add a hook first."); return; }
 
 
 
@@ -817,6 +860,8 @@ function AnimatedCaptionsPageInner() {
           lower_third: lowerThird,
 
           lower_third_duration_sec: lowerThirdDuration,
+
+          subtitle_cues: subtitleCues.filter((c) => c.text.trim() && c.end > c.start),
 
           hook_text: hookText.trim(),
 
@@ -1387,10 +1432,39 @@ function AnimatedCaptionsPageInner() {
 
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <input ref={subtitleInputRef} type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" className="hidden" onChange={(e) => { const f = e.target.files?.[0] || null; void onImportSubtitles(f); }} />
+              <button type="button" onClick={() => subtitleInputRef.current?.click()} className="rounded border px-2 py-1 text-[11px] text-gray-600 hover:bg-gray-50">Import SRT/VTT</button>
+              {subtitleCues.length > 0 && (
+                <>
+                  <span className="text-[11px] text-gray-500">{subtitleCues.length} cues loaded{subNameLabel(subtitleName)}</span>
+                  <button type="button" onClick={() => { setSubtitleCues([]); setSubtitleName(""); setPreview(null); }} className="rounded border px-2 py-1 text-[11px] text-gray-500 hover:bg-gray-50">Clear cues</button>
+                </>
+              )}
+            </div>
+
+            {subtitleCues.length > 0 && (
+              <div className="rounded-md border border-gray-200 bg-gray-50 p-2 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-medium text-gray-700">Subtitle cues (timing source)</p>
+                  <button type="button" onClick={addCue} className="rounded border px-2 py-0.5 text-[10px] text-gray-600 hover:bg-white">+ Add cue</button>
+                </div>
+                <div className="max-h-44 overflow-auto space-y-1.5 pr-1">
+                  {subtitleCues.map((cue, idx) => (
+                    <div key={idx} className="grid grid-cols-[52px_52px_1fr_auto] gap-1.5 items-center">
+                      <input type="number" min={0} step={0.1} value={cue.start} onChange={(e) => updateCue(idx, { start: Number(e.target.value) })} className="rounded border border-gray-300 px-1.5 py-1 text-[11px]" title="Start (s)" />
+                      <input type="number" min={0} step={0.1} value={cue.end} onChange={(e) => updateCue(idx, { end: Number(e.target.value) })} className="rounded border border-gray-300 px-1.5 py-1 text-[11px]" title="End (s)" />
+                      <input value={cue.text} onChange={(e) => updateCue(idx, { text: e.target.value })} className="rounded border border-gray-300 px-2 py-1 text-[11px]" placeholder="Caption text" />
+                      <button type="button" onClick={() => removeCue(idx)} className="rounded border border-gray-300 px-1.5 py-1 text-[10px] text-gray-500 hover:bg-white">?</button>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-gray-500">Imported/edited cues are used for timing when present. Script text is still used as fallback/context.</p>
+              </div>
+            )}
+
             <p className="text-[11px] text-gray-400">
-
-              Captions use this script. <InfoTip text="No transcription; timings are re-estimated from script and duration." label="Caption source" placement="bottom" />
-
+              Captions use this script. <InfoTip text="No auto transcription yet. Use script timing estimation, or import SRT/VTT cues for exact timing." label="Caption source" placement="bottom" />
             </p>
 
           </section>

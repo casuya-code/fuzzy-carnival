@@ -31,6 +31,9 @@ from app.services.captions_processor import (
     normalize_hook_duration,
     normalize_hook_position,
     normalize_hook_text,
+    parse_subtitle_cues,
+    subtitle_cues_to_script,
+    subtitle_cues_to_word_timings,
     time_words,
 )
 from app.services.r2_storage import download_reference, upload_output
@@ -60,9 +63,15 @@ def _validate_aspect(aspect_ratio: str) -> None:
         )
 
 
+class CaptionCue(BaseModel):
+    start: float = Field(..., ge=0, le=100000)
+    end: float = Field(..., gt=0, le=100000)
+    text: str = Field(..., min_length=1, max_length=500)
+
+
 class CaptionPreviewRequest(BaseModel):
     script_text: str = Field("", max_length=4000)
-    voice_duration: float = Field(..., gt=0, le=10000)
+    voice_duration: Optional[float] = Field(None, gt=0, le=10000)
     intro_delay_sec: float = Field(DEFAULT_INTRO_SEC, ge=0, le=MAX_INTRO_SEC)
     aspect_ratio: str = Field(DEFAULT_ASPECT_RATIO)
     words_per_chunk: int = Field(DEFAULT_WORDS_PER_CHUNK, ge=1, le=MAX_WORDS_PER_CHUNK)
@@ -72,6 +81,7 @@ class CaptionPreviewRequest(BaseModel):
     hook_text: str = Field("", max_length=120)
     hook_duration_sec: float = Field(3.0, ge=1, le=15)
     hook_position: str = Field("top")
+    subtitle_cues: Optional[list[CaptionCue]] = None
 
 
 def _text_style_or_400(raw):
@@ -116,15 +126,23 @@ def captions_preview(payload: CaptionPreviewRequest):
         payload.hook_text, payload.hook_duration_sec, payload.hook_position
     )
     zone = SAFE_ZONES[payload.aspect_ratio]
-    timings = time_words(
-        payload.script_text, payload.voice_duration, payload.intro_delay_sec
-    )
+    cues = [c.model_dump() for c in (payload.subtitle_cues or [])]
+    if cues:
+        script = subtitle_cues_to_script(cues) or payload.script_text
+        timings = subtitle_cues_to_word_timings(cues)
+        vd = max(0.0, float(payload.voice_duration or (max((t["end"] for t in timings), default=0.0))))
+    else:
+        if payload.voice_duration is None:
+            raise HTTPException(status_code=400, detail="voice_duration is required when subtitle_cues are not provided")
+        script = payload.script_text
+        vd = max(0.0, float(payload.voice_duration))
+        timings = time_words(script, vd, payload.intro_delay_sec)
     sample_lines = []
     if hook:
-        sample_lines.append(f"HOOK 0.00 → {hook_duration:.2f}  {hook}")
+        sample_lines.append(f"HOOK 0.00 -> {hook_duration:.2f}  {hook}")
     for tw in timings[: 3 * payload.words_per_chunk]:
         sample_lines.append(
-            f"{format_ass_time(tw['start'])} → {format_ass_time(tw['end'])}  {tw['word'].upper()}"
+            f"{format_ass_time(tw['start'])} -> {format_ass_time(tw['end'])}  {tw['word'].upper()}"
         )
     return {
         "word_count": len(timings),
@@ -138,7 +156,30 @@ def captions_preview(payload: CaptionPreviewRequest):
         "hook_duration_sec": hook_duration,
         "hook_position": hook_pos,
         "intro_delay_sec": payload.intro_delay_sec,
-        "voice_duration": payload.voice_duration,
+        "voice_duration": vd,
+        "script_text": script,
+        "subtitle_cues": cues,
+    }
+
+
+@router.post("/captions/import-subtitles")
+async def captions_import_subtitles(file: UploadFile = File(...)):
+    name = (file.filename or "subtitles").lower()
+    if not (name.endswith('.srt') or name.endswith('.vtt') or name.endswith('.txt')):
+        raise HTTPException(status_code=400, detail='Upload an .srt or .vtt file')
+    raw = await file.read()
+    if len(raw) > 2_000_000:
+        raise HTTPException(status_code=400, detail='Subtitle file is too large')
+    text = raw.decode('utf-8-sig', errors='replace')
+    cues = parse_subtitle_cues(text)
+    if not cues:
+        raise HTTPException(status_code=400, detail='No subtitle cues were found in that file')
+    script = subtitle_cues_to_script(cues)
+    return {
+        'cues': cues,
+        'script_text': script,
+        'cue_count': len(cues),
+        'word_count': len(script.split()),
     }
 
 
@@ -163,6 +204,7 @@ async def captions_burn(
     hook_text: Optional[str] = Form(None),
     hook_duration_sec: float = Form(3.0),
     hook_position: str = Form("top"),
+    subtitle_cues_json: Optional[str] = Form(None),
 ):
     """Generate a word-by-word ASS file and burn it onto an existing video.
 
@@ -183,11 +225,28 @@ async def captions_burn(
     hook, hook_duration, hook_pos = _hook_or_400(
         hook_text, hook_duration_sec, hook_position
     )
-    script = script_text or ""
+    subtitle_cues = []
+    if subtitle_cues_json:
+        try:
+            import json as _json
+            raw = _json.loads(subtitle_cues_json)
+            if isinstance(raw, list):
+                for item in raw:
+                    if not isinstance(item, dict):
+                        continue
+                    start = float(item.get('start', 0))
+                    end = float(item.get('end', 0))
+                    text = str(item.get('text', '')).strip()
+                    if text and end > start:
+                        subtitle_cues.append({'start': start, 'end': end, 'text': text})
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail='Invalid subtitle_cues_json') from exc
+
+    script = subtitle_cues_to_script(subtitle_cues) if subtitle_cues else (script_text or "")
     if not script.strip() and not has_lower_third(lower) and not hook:
         raise HTTPException(
             status_code=400,
-            detail="script_text, a lower third or hook_text is required",
+            detail="script_text, subtitle cues, a lower third or hook_text is required",
         )
     _validate_aspect(aspect_ratio)
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
@@ -217,11 +276,15 @@ async def captions_burn(
             )
 
         duration = get_duration(video_path)
-        vd = (
-            max(1.0, float(voice_duration))
-            if voice_duration is not None
-            else max(1.0, duration - intro - outro)
-        )
+        cue_timings = subtitle_cues_to_word_timings(subtitle_cues) if subtitle_cues else None
+        if cue_timings:
+            vd = max(0.1, float(voice_duration)) if voice_duration is not None else max(0.1, max((t["end"] for t in cue_timings), default=0.0))
+        else:
+            vd = (
+                max(1.0, float(voice_duration))
+                if voice_duration is not None
+                else max(1.0, duration - intro - outro)
+            )
 
         generate_word_by_word_ass(
             script_text=script,
@@ -237,6 +300,7 @@ async def captions_burn(
             hook_text=hook,
             hook_duration_sec=hook_duration,
             hook_position=hook_pos,
+            timings=cue_timings,
         )
         burn_captions_onto_video(
             video_path,
@@ -265,7 +329,7 @@ async def captions_burn(
             ass_key = ""
             warnings.append("ASS captions file could not be uploaded.")
 
-        timings = time_words(script, vd, intro)
+        timings = cue_timings if cue_timings else time_words(script, vd, intro)
         try:
             srt_path = str(work_dir / "captions.srt")
             generate_srt_from_timings(timings, words_per_chunk, srt_path)

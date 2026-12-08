@@ -592,11 +592,24 @@ export interface CaptionPreview {
   hook_position?: "top" | "middle" | "bottom";
   intro_delay_sec: number;
   voice_duration: number;
+  script_text?: string;
+  subtitle_cues?: { start: number; end: number; text: string }[];
 }
 
+
+export async function importCaptionSubtitles(file: File): Promise<{ cues: { start: number; end: number; text: string }[]; script_text: string; cue_count: number; word_count: number; }> {
+  const fd = new FormData();
+  fd.append('file', file, file.name);
+  const res = await fetch(`${API_BASE}/api/v1/captions/import-subtitles`, { method: 'POST', body: fd, headers: backendAuthHeaders() });
+  if (!res.ok) {
+    const detail = extractDetail(await res.text());
+    throw new Error(detail || `Subtitle import failed (${res.status})`);
+  }
+  return res.json();
+}
 export async function previewCaptions(payload: {
   script_text: string;
-  voice_duration: number;
+  voice_duration?: number;
   intro_delay_sec: number;
   aspect_ratio: string;
   words_per_chunk: number;
@@ -606,7 +619,8 @@ export async function previewCaptions(payload: {
   hook_text?: string;
   hook_duration_sec?: number;
   hook_position?: "top" | "middle" | "bottom";
-}): Promise<CaptionPreview> {
+  subtitle_cues?: { start: number; end: number; text: string }[];
+}): Promise<CaptionPreview & { script_text?: string; subtitle_cues?: { start: number; end: number; text: string }[] }> {
   const res = await fetch(`${API_BASE}/api/v1/captions/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...backendAuthHeaders() },
@@ -641,6 +655,7 @@ export async function burnCaptions(payload: {
   hook_duration_sec?: number;
   hook_position?: "top" | "middle" | "bottom";
   font_path?: string | null;
+  subtitle_cues?: { start: number; end: number; text: string }[];
 }): Promise<{
   video_r2_key?: string;
   video_url: string;
@@ -679,6 +694,7 @@ export async function burnCaptions(payload: {
     if (payload.hook_position) fd.append("hook_position", payload.hook_position);
   }
   if (payload.font_path) fd.append("font_path", payload.font_path);
+  if (payload.subtitle_cues && payload.subtitle_cues.length) fd.append("subtitle_cues_json", JSON.stringify(payload.subtitle_cues));
   const res = await fetch(`${API_BASE}/api/v1/captions/burn`, { method: "POST", body: fd, headers: backendAuthHeaders() });
   if (!res.ok) {
     const detail = extractDetail(await res.text());
