@@ -115,6 +115,10 @@ interface CaptionResult {
   ass_r2_key?: string;
 
   ass_url?: string;
+  srt_r2_key?: string;
+  srt_url?: string;
+  vtt_r2_key?: string;
+  vtt_url?: string;
 
   warning?: string;
 
@@ -867,6 +871,8 @@ function AnimatedCaptionsPageInner() {
           aspect_ratio: aspectRatio,
 
           ass_url: data.ass_url,
+          srt_url: data.srt_url,
+          vtt_url: data.vtt_url,
 
           voice_duration_seconds: data.voice_duration_seconds,
 
@@ -1942,6 +1948,10 @@ function AnimatedCaptionsPageInner() {
             <div className="flex items-center gap-3 flex-wrap">
 
               <a href={result.video_url} download={`captioned-${result.video_r2_key?.split("/").pop() || "output.mp4"}`} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">⬇ Download MP4</a>
+
+              {result.srt_url && <a href={result.srt_url} download className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100">? Subtitles (.srt)</a>}
+
+              {result.vtt_url && <a href={result.vtt_url} download className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100">? Subtitles (.vtt)</a>}
 
               {result.ass_url && <a href={result.ass_url} download className="rounded-md border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-100">⬇ Soft subtitles (.ass)</a>}
 

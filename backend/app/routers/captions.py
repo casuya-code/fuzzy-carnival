@@ -25,6 +25,8 @@ from app.services.captions_processor import (
     burn_captions_onto_video,
     chunk_count,
     format_ass_time,
+    generate_srt_from_timings,
+    generate_vtt_from_timings,
     generate_word_by_word_ass,
     normalize_hook_duration,
     normalize_hook_position,
@@ -250,25 +252,53 @@ async def captions_burn(
         url = upload_output(final_path, r2_key)
         ass_key = build_video_r2_key("Captions", language, topic, "ass")
         ass_url = ""
+        srt_key = ""
+        srt_url = ""
+        vtt_key = ""
+        vtt_url = ""
         warning = None
+        warnings: list[str] = []
         try:
             ass_url = upload_output(ass_path, ass_key)
         except Exception:
-            # Keep the successfully uploaded video; report the missing sidecar explicitly.
-            logger.warning(
-                "ASS sidecar upload failed; continuing with video-only response",
-                exc_info=True,
-            )
+            logger.warning("ASS sidecar upload failed; continuing with video-only response", exc_info=True)
             ass_key = ""
-            warning = "Captions file could not be uploaded; the video was generated successfully."
+            warnings.append("ASS captions file could not be uploaded.")
 
         timings = time_words(script, vd, intro)
+        try:
+            srt_path = str(work_dir / "captions.srt")
+            generate_srt_from_timings(timings, words_per_chunk, srt_path)
+            srt_key = build_video_r2_key("Captions", language, topic, "srt")
+            srt_url = upload_output(srt_path, srt_key)
+        except Exception:
+            logger.warning("SRT sidecar generation/upload failed", exc_info=True)
+            srt_key = ""
+            srt_url = ""
+            warnings.append("SRT captions file could not be uploaded.")
+        try:
+            vtt_path = str(work_dir / "captions.vtt")
+            generate_vtt_from_timings(timings, words_per_chunk, vtt_path)
+            vtt_key = build_video_r2_key("Captions", language, topic, "vtt")
+            vtt_url = upload_output(vtt_path, vtt_key)
+        except Exception:
+            logger.warning("VTT sidecar generation/upload failed", exc_info=True)
+            vtt_key = ""
+            vtt_url = ""
+            warnings.append("VTT captions file could not be uploaded.")
+        if warnings:
+            warning = " ".join(warnings) + " The video was generated successfully."
+
         return {
             "video_r2_key": r2_key,
             "video_url": url,
             "duration_seconds": get_duration(final_path),
             "ass_r2_key": ass_key,
             "ass_url": ass_url,
+            "srt_r2_key": srt_key,
+            "srt_url": srt_url,
+            "vtt_r2_key": vtt_key,
+            "vtt_url": vtt_url,
             "warning": warning,
             "word_count": len(timings),
             "chunk_count": chunk_count(len(timings), words_per_chunk),

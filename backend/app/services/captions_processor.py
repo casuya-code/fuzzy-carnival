@@ -112,6 +112,20 @@ def format_ass_time(seconds: float) -> str:
     return f"{hrs}:{mins:02d}:{secs:02d}.{cs:02d}"
 
 
+def format_srt_time(seconds: float) -> str:
+    """Seconds -> SRT timestamp HH:MM:SS,mmm."""
+    total_ms = max(0, int(round(float(seconds) * 1000)))
+    hrs, rem = divmod(total_ms, 3600000)
+    mins, rem = divmod(rem, 60000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d},{ms:03d}"
+
+
+def format_vtt_time(seconds: float) -> str:
+    """Seconds -> WebVTT timestamp HH:MM:SS.mmm."""
+    return format_srt_time(seconds).replace(',', '.', 1)
+
+
 def _weight(word: str) -> int:
     """Character-weighted duration with small pauses for punctuation."""
     core = re.sub(r"[^\w]", "", word, flags=re.UNICODE)
@@ -195,6 +209,50 @@ def chunk_count(word_count: int, words_per_chunk: int) -> int:
     """Number of caption chunks for a given word count."""
     n = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
     return (max(0, int(word_count)) + n - 1) // n
+
+
+def _caption_chunks(timings: list[dict], words_per_chunk: int) -> list[dict]:
+    n = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
+    chunks = []
+    for i in range(0, len(timings), n):
+        chunk = timings[i:i + n]
+        if not chunk:
+            continue
+        chunks.append({
+            "start": float(chunk[0]["start"]),
+            "end": float(chunk[-1]["end"]),
+            "text": " ".join(str(item.get("word", "")).strip() for item in chunk).strip(),
+        })
+    return [c for c in chunks if c["text"] and c["end"] > c["start"]]
+
+
+def generate_srt_from_timings(timings: list[dict], words_per_chunk: int, output_path: str) -> str:
+    """Generate a simple SRT subtitle file from timed words."""
+    cues = _caption_chunks(timings, words_per_chunk)
+    lines: list[str] = []
+    for idx, cue in enumerate(cues, 1):
+        lines.append(str(idx))
+        lines.append(f"{format_srt_time(cue['start'])} --> {format_srt_time(cue['end'])}")
+        lines.append(cue["text"])
+        lines.append("")
+    dest = Path(output_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("\n".join(lines).rstrip() + ("\n" if lines else ""), encoding="utf-8")
+    return str(dest)
+
+
+def generate_vtt_from_timings(timings: list[dict], words_per_chunk: int, output_path: str) -> str:
+    """Generate a simple WebVTT subtitle file from timed words."""
+    cues = _caption_chunks(timings, words_per_chunk)
+    lines: list[str] = ["WEBVTT", ""]
+    for cue in cues:
+        lines.append(f"{format_vtt_time(cue['start'])} --> {format_vtt_time(cue['end'])}")
+        lines.append(cue["text"])
+        lines.append("")
+    dest = Path(output_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("\n".join(lines).rstrip() + ("\n" if lines else ""), encoding="utf-8")
+    return str(dest)
 
 
 def generate_word_by_word_ass(

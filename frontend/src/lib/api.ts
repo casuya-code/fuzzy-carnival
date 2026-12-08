@@ -647,6 +647,10 @@ export async function burnCaptions(payload: {
   duration_seconds?: number;
   ass_r2_key?: string;
   ass_url?: string;
+  srt_r2_key?: string;
+  srt_url?: string;
+  vtt_r2_key?: string;
+  vtt_url?: string;
   warning?: string;
   word_count?: number;
   chunk_count?: number;
