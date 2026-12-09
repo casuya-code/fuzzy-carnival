@@ -390,7 +390,6 @@ async def detect_bpm_endpoint(
         shutil.rmtree(work_dir, ignore_errors=True)
 @router.post("/frame")
 async def extract_video_frame(
-    request: Request,
     clip: UploadFile = File(...),
     timestamp_sec: float = Form(0.0),
 ):
