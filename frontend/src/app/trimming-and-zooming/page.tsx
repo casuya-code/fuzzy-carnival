@@ -1662,7 +1662,7 @@ function TrimmingAndZoomingPageInner() {
             {audioMode === "none" ? (
 
               <p className="text-xs text-gray-500 rounded-md bg-gray-50 border border-gray-100 p-3">
-                No extra audio will be added. The clips' original audio will be joined with the video. <InfoTip text="Use this when your clips already have the audio you want. Add an audio track only if you want to replace or overlay it with one unified track." label="Clip audio" placement="bottom" />
+                No extra audio will be added. The clips&apos; original audio will be joined with the video. <InfoTip text="Use this when your clips already have the audio you want. Add an audio track only if you want to replace or overlay it with one unified track." label="Clip audio" placement="bottom" />
               </p>
 
             ) : audioMode === "upload" ? (
@@ -1729,7 +1729,7 @@ function TrimmingAndZoomingPageInner() {
 
             <p className="text-[11px] text-gray-400">
               {audioMode === "none"
-                ? <>Output length follows the joined clips. <InfoTip text="Because no unified audio track is attached, the final video keeps the clips' joined length and audio." label="Video length" placement="bottom" /></>
+                ? <>Output length follows the joined clips. <InfoTip text="Because no unified audio track is attached, the final video keeps the clips&apos; joined length and audio." label="Video length" placement="bottom" /></>
                 : <>Video loops to match audio. <InfoTip text="Output ends with the audio track (-shortest)." label="Video length" placement="bottom" /></>}
             </p>
 
@@ -1826,7 +1826,10 @@ function TrimmingAndZoomingPageInner() {
           }} className="rounded-md border px-3 py-2 text-xs font-medium hover:bg-gray-50 disabled:opacity-40">{coverBusy ? "Extracting..." : "Extract frame"}</button>
           {coverUrl && <a href={coverUrl} download={`cover_${coverTimeSec.toFixed(2)}s.jpg`} className="rounded-md border border-blue-300 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50">Download cover JPG</a>}
         </div>
-        {coverUrl && <img src={coverUrl} alt="Cover preview" className="max-h-48 rounded border object-contain bg-black/5" />}
+        {coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- blob URL preview; next/image optimization not applicable
+          <img src={coverUrl} alt="Cover preview" className="max-h-48 rounded border object-contain bg-black/5" />
+        )}
       </section>
       {/* Process & output */}
 
@@ -1838,7 +1841,7 @@ function TrimmingAndZoomingPageInner() {
 
           <span className="text-[11px] font-mono text-gray-400">
 
-            {clips.length > 0 && (audioMode === "none" || (audioMode === "upload" && audioFile) || (audioMode === "history" && selectedAudioUrl)) ? "Ready" : "Not ready"} <InfoTip text="Clips are selected. Audio is optional - add a track or keep the clips' original audio." label="Readiness" placement="bottom" />
+            {clips.length > 0 && (audioMode === "none" || (audioMode === "upload" && audioFile) || (audioMode === "history" && selectedAudioUrl)) ? "Ready" : "Not ready"} <InfoTip text="Clips are selected. Audio is optional - add a track or keep the clips&apos; original audio." label="Readiness" placement="bottom" />
 
           </span>
 
