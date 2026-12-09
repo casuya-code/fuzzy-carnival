@@ -35,6 +35,8 @@ import {
 
   type Language,
 
+  extractVideoFrame,
+
   finalizeVideo,
 
   processVideo,
@@ -128,6 +130,7 @@ function TrimmingAndZoomingPageInner() {
   const [hookPosition, setHookPosition] = useState<HookPosition>("top");
 
   const [trimEndSec, setTrimEndSec] = useState(0.5);
+  const [trimStartSec, setTrimStartSec] = useState(0);
   const [motionKeyframes, setMotionKeyframes] = useState<MotionKeyframe[]>([]);
   const [perClipKeyframes, setPerClipKeyframes] = useState<Record<string, MotionKeyframe[]>>({});
   const [keyframeClipId, setKeyframeClipId] = useState<string>("");
@@ -166,6 +169,28 @@ function TrimmingAndZoomingPageInner() {
   const [upscale2k, setUpscale2k] = useState(false);
 
   const [quickPreview, setQuickPreview] = useState(false);
+
+  const [coverTimeSec, setCoverTimeSec] = useState(0);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [fadeInSec, setFadeInSec] = useState(0);
+  const [fadeOutSec, setFadeOutSec] = useState(0);
+  const [brightness, setBrightness] = useState(0);
+  const [contrast, setContrast] = useState(1);
+  const [saturation, setSaturation] = useState(1);
+  const [vignette, setVignette] = useState(false);
+  const [textOverlay, setTextOverlay] = useState("");
+  const [textOverlayStart, setTextOverlayStart] = useState(0);
+  const [textOverlayDuration, setTextOverlayDuration] = useState(0);
+  const [textOverlayPosition, setTextOverlayPosition] = useState<'top'|'center'|'bottom'>('bottom');
+  const [textOverlayFontSize, setTextOverlayFontSize] = useState(42);
+  const [textOverlayColor, setTextOverlayColor] = useState('#FFFFFF');
+  const [chromaKey, setChromaKey] = useState(false);
+  const [showSafeZones, setShowSafeZones] = useState(true);
+  const [beatMarkers, setBeatMarkers] = useState<number[]>([]);
+  const [recording, setRecording] = useState(false);
+  const mediaRecorderRef = useState<any>(null)[0];
+
 
   const [backgroundRender, setBackgroundRender] = useState(false);
 
@@ -391,6 +416,20 @@ function TrimmingAndZoomingPageInner() {
           aspect_ratio: aspectRatio,
 
           trim_end_sec: trimEndSec,
+          trim_start_sec: trimStartSec,
+          fade_in_sec: fadeInSec,
+          fade_out_sec: fadeOutSec,
+          brightness,
+          contrast,
+          saturation,
+          vignette,
+          text_overlay: textOverlay,
+          text_overlay_start: textOverlayStart,
+          text_overlay_duration: textOverlayDuration,
+          text_overlay_position: textOverlayPosition,
+          text_overlay_font_size: textOverlayFontSize,
+          text_overlay_color: textOverlayColor,
+          chroma_key: chromaKey,
 
           motion_keyframes: motionKeyframes,
           per_clip_keyframes: perClipKeyframes,
@@ -532,6 +571,7 @@ function TrimmingAndZoomingPageInner() {
               aspect_ratio: aspectRatio,
 
               trim_end_sec: trimEndSec,
+          trim_start_sec: trimStartSec,
 
               topic,
 
@@ -701,6 +741,7 @@ function TrimmingAndZoomingPageInner() {
           aspect_ratio: aspectRatio,
 
           trim_end_sec: trimEndSec,
+          trim_start_sec: trimStartSec,
 
           topic,
 
@@ -1081,7 +1122,28 @@ function TrimmingAndZoomingPageInner() {
 
                       <td className="px-3 py-2">
 
-                        <div className="flex justify-end gap-1.5 flex-wrap">
+                        <div className="flex justify-end gap-1.5 flex-wrap items-center">
+                          <label className="flex items-center gap-1 text-[11px] text-gray-600"><span>Speed</span>
+                            <select value={(c as any).speed ?? 1} onChange={(e)=>setClips(prev=>prev.map(x=>x.id===c.id?({...x, speed:Number(e.target.value)} as any):x))} className="rounded border px-1 py-1 text-[11px]">
+                              {[0.5,0.75,1,1.25,1.5,2].map(v=><option key={v} value={v}>{v}x</option>)}
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1 text-[11px] text-gray-600"><span>Vol</span>
+                            <input type="number" min={0} max={3} step={0.1} value={(c as any).volume ?? 1} onChange={(e)=>setClips(prev=>prev.map(x=>x.id===c.id?({...x, volume:Math.max(0,Math.min(3,Number(e.target.value)||0))} as any):x))} className="w-14 rounded border px-1 py-1 text-[11px]" />
+                          </label>
+                          <label className="flex items-center gap-1 text-[11px] text-gray-600"><input type="checkbox" checked={!!(c as any).reverse} onChange={(e)=>setClips(prev=>prev.map(x=>x.id===c.id?({...x, reverse:e.target.checked} as any):x))} /><span>Reverse</span></label>
+                          <button onClick={() => setClips(prev=>{ const idx=prev.findIndex(x=>x.id===c.id); if(idx<0) return prev; const copy=[...prev]; copy.splice(idx+1,0,{...c, id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`}); return copy; })} className="rounded-md border px-2 py-1 text-xs text-gray-700 hover:bg-gray-50">Duplicate</button>
+                          <button onClick={() => {
+                            const t = Math.max(0, Math.min((c as any).durationSec || 0, motionPlayheadSec));
+                            const firstEnd = t;
+                            const secondStart = t;
+                            setClips(prev => {
+                              const idx = prev.findIndex(x=>x.id===c.id); if (idx < 0) return prev;
+                              const a = { ...c, trimEndSec: Math.max(0, ((c as any).durationSec || 0) - firstEnd) };
+                              const b = { ...c, id: `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, trimStartSec: secondStart };
+                              const copy=[...prev]; copy.splice(idx,1,a,b); return copy;
+                            });
+                          }} className="rounded-md border px-2 py-1 text-xs text-gray-700 hover:bg-gray-50" title="Split at current playhead (uses clip duration when available)">Split@playhead</button>
 
                           <button onClick={() => removeClip(c.id)} aria-label={`Remove ${c.file.name}`} className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50">Remove</button>
 
@@ -1679,6 +1741,93 @@ function TrimmingAndZoomingPageInner() {
 
 
 
+
+      <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 className="text-base sm:text-lg font-semibold">Text layer / Color / Safe zones / Beats (quick)</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-2">
+            <div className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Text overlay layer (MVP)</div>
+            <input value={textOverlay} onChange={(e)=>setTextOverlay(e.target.value)} placeholder="Text overlay (optional)" className="w-full rounded border px-2 py-2 text-sm" />
+            <div className="grid grid-cols-3 gap-2">
+              <label className="text-xs text-gray-600">Start (s)<input type="number" min={0} step={0.1} value={textOverlayStart} onChange={e=>setTextOverlayStart(Number(e.target.value)||0)} className="mt-1 w-full rounded border px-2 py-1 text-xs" /></label>
+              <label className="text-xs text-gray-600">Duration (s)<input type="number" min={0} step={0.1} value={textOverlayDuration} onChange={e=>setTextOverlayDuration(Number(e.target.value)||0)} className="mt-1 w-full rounded border px-2 py-1 text-xs" /></label>
+              <label className="text-xs text-gray-600">Size<input type="number" min={16} max={120} step={1} value={textOverlayFontSize} onChange={e=>setTextOverlayFontSize(Number(e.target.value)||42)} className="mt-1 w-full rounded border px-2 py-1 text-xs" /></label>
+            </div>
+            <div className="flex flex-wrap gap-2 items-end">
+              <label className="text-xs text-gray-600">Position
+                <select value={textOverlayPosition} onChange={e=>setTextOverlayPosition(e.target.value as any)} className="mt-1 rounded border px-2 py-1 text-xs">
+                  <option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option>
+                </select>
+              </label>
+              <label className="text-xs text-gray-600">Color<input type="color" value={textOverlayColor} onChange={e=>setTextOverlayColor(e.target.value)} className="mt-1 block h-8 w-12 rounded border" /></label>
+              <label className="flex items-center gap-2 text-xs text-gray-700"><input type="checkbox" checked={chromaKey} onChange={e=>setChromaKey(e.target.checked)} />Green-screen key (basic)</label>
+            </div>
+          </div>
+          <div className="space-y-2">
+            <div className="text-[11px] uppercase tracking-wide text-gray-400 font-semibold">Color / fades</div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs text-gray-600">Fade in (s)<input type="number" min={0} max={5} step={0.1} value={fadeInSec} onChange={e=>setFadeInSec(Number(e.target.value)||0)} className="mt-1 w-full rounded border px-2 py-1 text-xs" /></label>
+              <label className="text-xs text-gray-600">Fade out (s)<input type="number" min={0} max={5} step={0.1} value={fadeOutSec} onChange={e=>setFadeOutSec(Number(e.target.value)||0)} className="mt-1 w-full rounded border px-2 py-1 text-xs" /></label>
+              <label className="text-xs text-gray-600">Brightness<input type="range" min={-0.5} max={0.5} step={0.01} value={brightness} onChange={e=>setBrightness(Number(e.target.value))} className="w-full" /></label>
+              <label className="text-xs text-gray-600">Contrast<input type="range" min={0.5} max={2} step={0.01} value={contrast} onChange={e=>setContrast(Number(e.target.value))} className="w-full" /></label>
+              <label className="text-xs text-gray-600">Saturation<input type="range" min={0} max={2} step={0.01} value={saturation} onChange={e=>setSaturation(Number(e.target.value))} className="w-full" /></label>
+              <label className="flex items-center gap-2 text-xs text-gray-700 mt-5"><input type="checkbox" checked={vignette} onChange={e=>setVignette(e.target.checked)} />Vignette</label>
+            </div>
+            <div className="flex flex-wrap gap-2 items-center">
+              <label className="flex items-center gap-2 text-xs text-gray-700"><input type="checkbox" checked={showSafeZones} onChange={e=>setShowSafeZones(e.target.checked)} />Show safe-zone guide</label>
+              <button type="button" className="rounded border px-2 py-1 text-xs hover:bg-gray-50" onClick={()=>{
+                const bpm=120; const dur=Math.max(8, clips.reduce((a,c)=>a+Math.max(1,(c as any).durationSec||6),0)); const step=60/bpm; const m:number[]=[]; for(let t=0;t<=dur;t+=step){m.push(Number(t.toFixed(2))); if(m.length>64) break;} setBeatMarkers(m);
+              }}>Beat markers (120 BPM)</button>
+              <button type="button" className="rounded border px-2 py-1 text-xs hover:bg-gray-50" onClick={async()=>{
+                try {
+                  const key = audioMode === 'history' ? audioHistory.find(a=>a.audio_url===selectedAudioUrl)?.audio_r2_key : undefined;
+                  if (!key) { setError('Select a saved/history audio track to detect BPM (upload-only files need to be saved first).'); return; }
+                  setProgress('Detecting BPM...');
+                  const { detectBpm } = await import('@/lib/api');
+                  const r = await detectBpm(key);
+                  const bpm = r.bpm || 120;
+                  const step = 60 / Math.max(1, bpm);
+                  const m:number[]=[]; for(let t=0;t<=120;t+=step){ m.push(Number(t.toFixed(2))); if(m.length>256) break; }
+                  setBeatMarkers(m);
+                  setProgress(`Detected ${Math.round(bpm)} BPM`);
+                } catch(e:any) { setError(e?.message || 'BPM detect failed'); setProgress(null); }
+              }}>Detect BPM (history audio)</button>
+              {beatMarkers.length>0 && <span className="text-[11px] text-gray-500">{beatMarkers.length} markers</span>}
+            </div>
+            {showSafeZones && (
+              <div className="relative mt-2 h-28 w-20 rounded border bg-gray-100 overflow-hidden">
+                <div className="absolute inset-[8%] border border-dashed border-blue-500/70 pointer-events-none" title="Safe text area"></div>
+                <div className="absolute inset-x-[10%] top-[10%] h-[12%] border border-dashed border-emerald-500/70 pointer-events-none" title="Top safe area"></div>
+                <div className="absolute inset-x-[10%] bottom-[12%] h-[14%] border border-dashed border-amber-500/70 pointer-events-none" title="Bottom/caption safe area"></div>
+                <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-500">Safe zones</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 className="text-base sm:text-lg font-semibold">Cover / Thumbnail (quick)</h2>
+        <p className="text-xs text-gray-500">Pick a frame from the first clip to download as a cover image.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs text-gray-600">Time (sec)
+            <input type="number" min={0} step={0.1} value={coverTimeSec} onChange={(e)=>setCoverTimeSec(Number(e.target.value)||0)} className="mt-1 w-28 rounded border px-2 py-1 text-xs" />
+          </label>
+          <button type="button" disabled={coverBusy || clips.length===0} onClick={async()=>{
+            if(!clips[0]) return;
+            setCoverBusy(true); setError(null);
+            try {
+              const blob = await extractVideoFrame({ clip: clips[0].file, timestamp_sec: coverTimeSec });
+              const url = URL.createObjectURL(blob);
+              if (coverUrl) URL.revokeObjectURL(coverUrl);
+              setCoverUrl(url);
+            } catch(e:any) { setError(e?.message || "Failed to extract cover frame"); }
+            finally { setCoverBusy(false); }
+          }} className="rounded-md border px-3 py-2 text-xs font-medium hover:bg-gray-50 disabled:opacity-40">{coverBusy ? "Extracting..." : "Extract frame"}</button>
+          {coverUrl && <a href={coverUrl} download={`cover_${coverTimeSec.toFixed(2)}s.jpg`} className="rounded-md border border-blue-300 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50">Download cover JPG</a>}
+        </div>
+        {coverUrl && <img src={coverUrl} alt="Cover preview" className="max-h-48 rounded border object-contain bg-black/5" />}
+      </section>
       {/* Process & output */}
 
       <section className="rounded-xl border bg-white p-4 sm:p-5 shadow-sm space-y-4">

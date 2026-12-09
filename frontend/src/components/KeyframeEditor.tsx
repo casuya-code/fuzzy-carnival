@@ -64,7 +64,7 @@ export default function KeyframeEditor({ value, onChange, durationSec, playheadS
       <div className="rounded border border-gray-200 bg-white px-2 py-2">
         <div className="mb-1 flex justify-between text-[10px] text-gray-400"><span>0s</span><span>Timeline (click to move playhead)</span><span>{Math.max(0, durationSec).toFixed(1)}s</span></div>
         <div
-          className="relative h-8 rounded bg-gray-100 cursor-pointer"
+          className="relative h-8 rounded bg-gray-100 cursor-pointer select-none"
           onClick={(e) => {
             if (!onPlayheadChange || durationSec <= 0) return;
             const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
@@ -74,7 +74,38 @@ export default function KeyframeEditor({ value, onChange, durationSec, playheadS
         >
           {rows.map((k, i) => {
             const pct = durationSec > 0 ? Math.max(0, Math.min(100, (k.time / durationSec) * 100)) : 0;
-            return <button type="button" key={`m-${i}-${k.time}`} title={`t=${k.time}s`} onClick={(ev)=>{ev.stopPropagation(); onPlayheadChange?.(k.time);}} className="absolute top-1 h-6 w-2 -translate-x-1/2 rounded bg-purple-600 hover:bg-purple-700" style={{ left: `${pct}%` }} />;
+            return (
+              <button
+                type="button"
+                key={`m-${i}-${k.time}`}
+                title={`t=${k.time}s (drag to move)`}
+                onClick={(ev)=>{ev.stopPropagation(); onPlayheadChange?.(k.time);}}
+                onPointerDown={(ev) => {
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  const bar = (ev.currentTarget.parentElement as HTMLDivElement);
+                  const startX = ev.clientX;
+                  const rect = bar.getBoundingClientRect();
+                  const startTime = k.time;
+                  const onMove = (mv: PointerEvent) => {
+                    if (durationSec <= 0) return;
+                    const dx = mv.clientX - startX;
+                    const dt = (dx / Math.max(1, rect.width)) * durationSec;
+                    const nt = Math.max(0, Math.min(durationSec, Number((startTime + dt).toFixed(2))));
+                    update(i, { time: nt });
+                    onPlayheadChange?.(nt);
+                  };
+                  const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                  };
+                  window.addEventListener('pointermove', onMove);
+                  window.addEventListener('pointerup', onUp);
+                }}
+                className="absolute top-1 h-6 w-2.5 -translate-x-1/2 rounded bg-purple-600 hover:bg-purple-700 cursor-ew-resize"
+                style={{ left: `${pct}%` }}
+              />
+            );
           })}
           {typeof playheadSec === "number" && durationSec > 0 && (
             <div className="absolute top-0 h-8 w-0.5 -translate-x-1/2 bg-red-500" style={{ left: `${Math.max(0, Math.min(100, (playheadSec / durationSec) * 100))}%` }} />

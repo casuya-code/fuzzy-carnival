@@ -244,6 +244,70 @@ def _motion_keyframes_or_400(raw: object, default_duration: float = 30.0):
         raise HTTPException(status_code=400, detail=f"Invalid motion_keyframes: {exc}") from exc
 
 
+
+
+def _float_list_or_400(raw: Optional[str], n: int, name: str, default: float, lo: float, hi: float):
+    if raw is None or not str(raw).strip():
+        return [default] * n
+    try:
+        val = json.loads(raw)
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"{name} must be valid JSON")
+    if isinstance(val, (int, float)):
+        return [max(lo, min(hi, float(val)))] * n
+    if not isinstance(val, list):
+        raise HTTPException(status_code=400, detail=f"{name} must be a number or JSON array")
+    out = []
+    for i in range(n):
+        v = val[i] if i < len(val) else default
+        try:
+            f = float(v)
+        except Exception:
+            f = default
+        out.append(max(lo, min(hi, f)))
+    return out
+
+def _bool_list_or_400(raw: Optional[str], n: int, name: str, default: bool = False):
+    if raw is None or not str(raw).strip():
+        return [default] * n
+    try:
+        val = json.loads(raw)
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"{name} must be valid JSON")
+    if isinstance(val, bool):
+        return [val] * n
+    if not isinstance(val, list):
+        raise HTTPException(status_code=400, detail=f"{name} must be a boolean or JSON array")
+    out = []
+    for i in range(n):
+        v = val[i] if i < len(val) else default
+        out.append(bool(v))
+    return out
+
+def _opt_float_list_or_400(raw: Optional[str], n: int, name: str, lo: float, hi: float):
+    if raw is None or not str(raw).strip():
+        return [None] * n
+    try:
+        val = json.loads(raw)
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"{name} must be valid JSON")
+    if isinstance(val, (int, float)):
+        v = max(lo, min(hi, float(val)))
+        return [v] * n
+    if not isinstance(val, list):
+        raise HTTPException(status_code=400, detail=f"{name} must be a number or JSON array")
+    out = []
+    for i in range(n):
+        v = val[i] if i < len(val) else None
+        if v is None or v == "":
+            out.append(None)
+            continue
+        try:
+            out.append(max(lo, min(hi, float(v))))
+        except Exception:
+            out.append(None)
+    return out
+
 def _motion_kfs_for_clip(parsed, clip_index: int, clip_count: int, default_duration: float):
     from app.services.keyframes import normalize_keyframes
     mode, value = parsed
@@ -283,6 +347,88 @@ def _beat_sync_zoom(
         return None, None
 
 
+
+
+
+
+@router.post("/detect-bpm")
+async def detect_bpm_endpoint(
+    audio: Optional[UploadFile] = File(None),
+    audio_r2_key: Optional[str] = Form(None),
+):
+    """Detect BPM from an uploaded or stored audio track (best-effort)."""
+    if not _media_tools_available():
+        raise HTTPException(status_code=503, detail="FFmpeg required for BPM detection")
+    if audio is None and not audio_r2_key:
+        raise HTTPException(status_code=400, detail="Provide audio file or audio_r2_key")
+    job_id = uuid.uuid4().hex
+    work_dir = TEMP_AUDIO_DIR / "video_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        if audio is not None:
+            suffix = Path(audio.filename or "audio.mp3").suffix or ".mp3"
+            audio_path = work_dir / f"audio{suffix}"
+            copy_upload_capped(audio, audio_path)
+        else:
+            audio_path = Path(download_reference(audio_r2_key, dest=work_dir / f"audio{Path(str(audio_r2_key)).suffix or '.mp3'}"))  # type: ignore[arg-type]
+        from app.services.beat_sync_processor import detect_bpm_lightweight
+        bpm = float(detect_bpm_lightweight(str(audio_path)))
+        # build simple markers for first 120s
+        step = 60.0 / max(1.0, bpm)
+        markers = []
+        t = 0.0
+        while t <= 120.0 and len(markers) < 256:
+            markers.append(round(t, 3))
+            t += step
+        return {"bpm": bpm, "markers": markers}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.warning("BPM detection failed: %s", e)
+        raise HTTPException(status_code=500, detail=f"BPM detection failed: {e}")
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
+@router.post("/frame")
+async def extract_video_frame(
+    request: Request,
+    clip: UploadFile = File(...),
+    timestamp_sec: float = Form(0.0),
+):
+    """Extract a single frame (JPG) from an uploaded video for cover/thumbnail picking."""
+    if not _media_tools_available():
+        raise HTTPException(status_code=503, detail="FFmpeg/ffprobe required for frame extraction")
+    if not clip.filename:
+        raise HTTPException(status_code=400, detail="A video clip is required")
+    job_id = uuid.uuid4().hex
+    work_dir = TEMP_AUDIO_DIR / "video_jobs" / job_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(clip.filename).suffix or ".mp4"
+    raw_path = work_dir / f"frame_src{suffix}"
+    out_path = work_dir / f"frame_{job_id}.jpg"
+    try:
+        copy_upload_capped(clip, raw_path)
+        dur = get_duration(str(raw_path))
+        ts = max(0.0, min(float(timestamp_sec or 0.0), max(0.0, dur - 0.05)))
+        cmd = [
+            "ffmpeg", "-nostdin", "-y",
+            "-ss", f"{ts:.3f}",
+            "-i", str(raw_path),
+            "-frames:v", "1",
+            "-q:v", "2",
+            str(out_path),
+        ]
+        from app.utils import run_ffmpeg
+        run_ffmpeg(cmd, timeout_sec=120)
+        if not out_path.exists() or out_path.stat().st_size == 0:
+            raise HTTPException(status_code=500, detail="Frame extraction failed")
+        return FileResponse(str(out_path), media_type="image/jpeg", filename=f"cover_{ts:.2f}s.jpg")
+    finally:
+        # keep output only until response is sent? FileResponse needs file; let temp cleanup handle dir later.
+        try:
+            if raw_path.exists():
+                raw_path.unlink()
+        except Exception:
+            pass
 @router.post("/process")
 async def process_video(
     clips: List[UploadFile] = File(...),
@@ -290,6 +436,7 @@ async def process_video(
     audio_r2_key: Optional[str] = Form(None),
     aspect_ratio: str = Form(DEFAULT_ASPECT_RATIO),
     trim_end_sec: float = Form(DEFAULT_TRIM_END_SEC),
+    trim_start_sec: float = Form(0.0),
     topic: str = Form("Untitled"),
     language: str = Form("en"),
     script_text: Optional[str] = Form(None),
@@ -318,6 +465,24 @@ async def process_video(
     hook_position: str = Form("top"),
     subtitle_cues_json: Optional[str] = Form(None),
     motion_keyframes: Optional[str] = Form(None),
+    clip_speeds: Optional[str] = Form(None),
+    clip_reverses: Optional[str] = Form(None),
+    clip_volumes: Optional[str] = Form(None),
+    clip_trim_starts: Optional[str] = Form(None),
+    clip_trim_ends: Optional[str] = Form(None),
+    fade_in_sec: float = Form(0.0),
+    fade_out_sec: float = Form(0.0),
+    brightness: float = Form(0.0),
+    contrast: float = Form(1.0),
+    saturation: float = Form(1.0),
+    vignette: bool = Form(False),
+    text_overlay: Optional[str] = Form(None),
+    text_overlay_start: float = Form(0.0),
+    text_overlay_duration: float = Form(0.0),
+    text_overlay_position: str = Form("bottom"),
+    text_overlay_font_size: int = Form(42),
+    text_overlay_color: str = Form("white"),
+    chroma_key: bool = Form(False),
 ):
     """Trim tail warp, apply 2.5s retention zoom to each clip, stitch, and attach unified audio.
 
@@ -339,6 +504,7 @@ async def process_video(
             status_code=400, detail=f"aspect_ratio must be one of {allowed}"
         )
     trim_end_sec = max(0.0, min(float(trim_end_sec), MAX_TRIM_END_SEC))
+    trim_start_sec = max(0.0, float(trim_start_sec or 0.0))
     words_per_chunk = max(1, min(int(words_per_chunk), MAX_WORDS_PER_CHUNK))
     transition, transition_duration_sec, gaps = _transition_settings(
         transition, transition_duration_sec, transitions, len(clips) - 1
@@ -377,6 +543,9 @@ async def process_video(
         # Best-effort BPM detection for beat-synced zoompan (falls back to static).
         # If explicit motion keyframes are provided, they take precedence.
         motion_kfs_parsed = _motion_keyframes_or_400(motion_keyframes, default_duration=max(1.0, 30.0 - trim_end_sec))
+        speeds = _float_list_or_400(clip_speeds, len(clips), "clip_speeds", 1.0, 0.25, 4.0)
+        reverses = _bool_list_or_400(clip_reverses, len(clips), "clip_reverses", False)
+        volumes = _float_list_or_400(clip_volumes, len(clips), "clip_volumes", 1.0, 0.0, 3.0)
         zoom_expr, _ = _beat_sync_zoom(audio_path=audio_path)
 
         # Save and process clips in received order
@@ -392,13 +561,30 @@ async def process_video(
                 trim_and_zoom_clip(
                     input_path=raw_path,
                     output_path=proc_path,
-                    trim_end_sec=trim_end_sec,
+                    trim_end_sec=(trim_ends[i] if i < len(trim_ends) and trim_ends[i] is not None else trim_end_sec),
+                    trim_start_sec=(trim_starts[i] if i < len(trim_starts) and trim_starts[i] is not None else trim_start_sec),
                     aspect_ratio=aspect_ratio,
                     zoom_expr=zoom_expr,
                     overlay="none",  # applied once at stitch time (H26)
                     preview=preview,
                     keep_audio=keep_clip_audio,
                     motion_keyframes=clip_motion_kfs,
+                    speed=speeds[i] if i < len(speeds) else 1.0,
+                    reverse_clip=bool(reverses[i]) if i < len(reverses) else False,
+                    clip_volume=volumes[i] if i < len(volumes) else 1.0,
+                    fade_in_sec=fade_in_sec,
+                    fade_out_sec=fade_out_sec,
+                    brightness=brightness,
+                    contrast=contrast,
+                    saturation=saturation,
+                    vignette=vignette,
+                    text_overlay=text_overlay,
+                    text_overlay_start=text_overlay_start,
+                    text_overlay_duration=text_overlay_duration,
+                    text_overlay_position=text_overlay_position,
+                    text_overlay_font_size=text_overlay_font_size,
+                    text_overlay_color=text_overlay_color,
+                    chroma_key=chroma_key,
                 )
             finally:
                 Path(raw_path).unlink(missing_ok=True)
@@ -565,6 +751,7 @@ async def process_video_batch(
     clips: List[UploadFile] = File(...),
     aspect_ratio: str = Form(DEFAULT_ASPECT_RATIO),
     trim_end_sec: float = Form(DEFAULT_TRIM_END_SEC),
+    trim_start_sec: float = Form(0.0),
     topic: str = Form("Untitled"),
     language: str = Form("en"),
     audio: Optional[UploadFile] = File(None),
@@ -577,6 +764,24 @@ async def process_video_batch(
     overlay: str = Form(DEFAULT_EFFECT_OVERLAY),
     preview: bool = Form(False),
     motion_keyframes: Optional[str] = Form(None),
+    clip_speeds: Optional[str] = Form(None),
+    clip_reverses: Optional[str] = Form(None),
+    clip_volumes: Optional[str] = Form(None),
+    clip_trim_starts: Optional[str] = Form(None),
+    clip_trim_ends: Optional[str] = Form(None),
+    fade_in_sec: float = Form(0.0),
+    fade_out_sec: float = Form(0.0),
+    brightness: float = Form(0.0),
+    contrast: float = Form(1.0),
+    saturation: float = Form(1.0),
+    vignette: bool = Form(False),
+    text_overlay: Optional[str] = Form(None),
+    text_overlay_start: float = Form(0.0),
+    text_overlay_duration: float = Form(0.0),
+    text_overlay_position: str = Form("bottom"),
+    text_overlay_font_size: int = Form(42),
+    text_overlay_color: str = Form("white"),
+    chroma_key: bool = Form(False),
 ):
     """Process a batch of clips (trim + zoom) and return one stitched intermediate video.
 
@@ -605,6 +810,7 @@ async def process_video_batch(
             status_code=400, detail=f"aspect_ratio must be one of {allowed}"
         )
     trim_end_sec = max(0.0, min(float(trim_end_sec), MAX_TRIM_END_SEC))
+    trim_start_sec = max(0.0, float(trim_start_sec or 0.0))
     transition, transition_duration_sec, gaps = _transition_settings(
         transition, transition_duration_sec, transitions, len(clips) - 1
     )
@@ -630,6 +836,12 @@ async def process_video_batch(
                 dest=work_dir / f"audio{Path(audio_r2_key).suffix or '.mp3'}",
             )
         zoom_expr, bpm_used = _beat_sync_zoom(audio_path=batch_audio_path, bpm=bpm)
+        motion_kfs_parsed = _motion_keyframes_or_400(motion_keyframes, default_duration=max(1.0, 30.0 - trim_end_sec))
+        speeds = _float_list_or_400(clip_speeds, len(clips), "clip_speeds", 1.0, 0.25, 4.0)
+        reverses = _bool_list_or_400(clip_reverses, len(clips), "clip_reverses", False)
+        volumes = _float_list_or_400(clip_volumes, len(clips), "clip_volumes", 1.0, 0.0, 3.0)
+        trim_starts = _opt_float_list_or_400(clip_trim_starts, len(clips), "clip_trim_starts", 0.0, 36000.0)
+        trim_ends = _opt_float_list_or_400(clip_trim_ends, len(clips), "clip_trim_ends", 0.0, 36000.0)
 
         for i, up in enumerate(clips):
             check_cancelled()
@@ -639,17 +851,35 @@ async def process_video_batch(
             proc_path = str(work_dir / f"proc_{i}.mp4")
             copy_upload_capped(up, Path(raw_path))
             try:
-                clip_motion_kfs = _motion_kfs_for_clip(motion_kfs_parsed, index - 1, len(clips), max(0.5, get_duration(raw_path) - trim_end_sec))
+                dur = max(0.5, get_duration(raw_path) - ((trim_starts[i] if i < len(trim_starts) and trim_starts[i] is not None else trim_start_sec)) - ((trim_ends[i] if i < len(trim_ends) and trim_ends[i] is not None else trim_end_sec)))
+                clip_motion_kfs = _motion_kfs_for_clip(motion_kfs_parsed, i, len(clips), dur)
                 trim_and_zoom_clip(
                     input_path=raw_path,
                     output_path=proc_path,
-                    trim_end_sec=trim_end_sec,
+                    trim_end_sec=(trim_ends[i] if i < len(trim_ends) and trim_ends[i] is not None else trim_end_sec),
+                    trim_start_sec=(trim_starts[i] if i < len(trim_starts) and trim_starts[i] is not None else trim_start_sec),
                     aspect_ratio=aspect_ratio,
                     zoom_expr=zoom_expr,
-                    overlay="none",  # applied once at stitch time (H26)
+                    overlay="none",
                     preview=preview,
                     keep_audio=keep_audio,
                     motion_keyframes=clip_motion_kfs,
+                    speed=speeds[i] if i < len(speeds) else 1.0,
+                    reverse_clip=bool(reverses[i]) if i < len(reverses) else False,
+                    clip_volume=volumes[i] if i < len(volumes) else 1.0,
+                    fade_in_sec=fade_in_sec,
+                    fade_out_sec=fade_out_sec,
+                    brightness=brightness,
+                    contrast=contrast,
+                    saturation=saturation,
+                    vignette=vignette,
+                    text_overlay=text_overlay,
+                    text_overlay_start=text_overlay_start,
+                    text_overlay_duration=text_overlay_duration,
+                    text_overlay_position=text_overlay_position,
+                    text_overlay_font_size=text_overlay_font_size,
+                    text_overlay_color=text_overlay_color,
+                    chroma_key=chroma_key,
                 )
             except Exception as e:
                 raise HTTPException(

@@ -813,6 +813,7 @@ export async function processVideoBatch(payload: {
   clips: File[];
   aspect_ratio: string;
   trim_end_sec: number;
+  trim_start_sec?: number;
   topic?: string;
   language?: string;
   /** Forward the selected audio so batch jobs use the same beat-synced zoom as /process. */
@@ -827,11 +828,30 @@ export async function processVideoBatch(payload: {
   overlay?: string;
   preview?: boolean;
   motion_keyframes?: unknown[];
+  clip_speeds?: string;
+  clip_reverses?: string;
+  clip_volumes?: string;
+  clip_trim_starts?: string;
+  clip_trim_ends?: string;
+  fade_in_sec?: number;
+  fade_out_sec?: number;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  vignette?: boolean;
+  text_overlay?: string;
+  text_overlay_start?: number;
+  text_overlay_duration?: number;
+  text_overlay_position?: string;
+  text_overlay_font_size?: number;
+  text_overlay_color?: string;
+  chroma_key?: boolean;
 }): Promise<VideoBatchResult> {
   const fd = new FormData();
   payload.clips.forEach((c) => fd.append("clips", c, c.name));
   fd.append("aspect_ratio", payload.aspect_ratio);
   fd.append("trim_end_sec", String(payload.trim_end_sec));
+  fd.append("trim_start_sec", String(payload.trim_start_sec ?? 0));
   if (payload.topic) fd.append("topic", payload.topic);
   if (payload.language) fd.append("language", payload.language);
   if (payload.audio) fd.append("audio", payload.audio, payload.audio.name);
@@ -843,6 +863,25 @@ export async function processVideoBatch(payload: {
   if (payload.transitions) fd.append("transitions", JSON.stringify(payload.transitions));
   if (payload.overlay) fd.append("overlay", payload.overlay);
   if (payload.preview) fd.append("preview", "true");
+
+  if (payload.clip_speeds) fd.append("clip_speeds", payload.clip_speeds);
+  if (payload.clip_reverses) fd.append("clip_reverses", payload.clip_reverses);
+  if (payload.clip_volumes) fd.append("clip_volumes", payload.clip_volumes);
+  if (payload.clip_trim_starts) fd.append("clip_trim_starts", payload.clip_trim_starts);
+  if (payload.clip_trim_ends) fd.append("clip_trim_ends", payload.clip_trim_ends);
+  if (payload.fade_in_sec != null) fd.append("fade_in_sec", String(payload.fade_in_sec));
+  if (payload.fade_out_sec != null) fd.append("fade_out_sec", String(payload.fade_out_sec));
+  if (payload.brightness != null) fd.append("brightness", String(payload.brightness));
+  if (payload.contrast != null) fd.append("contrast", String(payload.contrast));
+  if (payload.saturation != null) fd.append("saturation", String(payload.saturation));
+  if (payload.vignette != null) fd.append("vignette", String(payload.vignette));
+  if (payload.text_overlay) fd.append("text_overlay", payload.text_overlay);
+  if (payload.text_overlay_start != null) fd.append("text_overlay_start", String(payload.text_overlay_start));
+  if (payload.text_overlay_duration != null) fd.append("text_overlay_duration", String(payload.text_overlay_duration));
+  if (payload.text_overlay_position) fd.append("text_overlay_position", payload.text_overlay_position);
+  if (payload.text_overlay_font_size != null) fd.append("text_overlay_font_size", String(payload.text_overlay_font_size));
+  if (payload.text_overlay_color) fd.append("text_overlay_color", payload.text_overlay_color);
+  if (payload.chroma_key != null) fd.append("chroma_key", String(payload.chroma_key));
   if (payload.motion_keyframes && payload.motion_keyframes.length) fd.append("motion_keyframes", JSON.stringify(payload.motion_keyframes));
   return measured("video.render", { kind: "batch" }, async () => {
     const res = await fetch(`${API_BASE}/api/v1/video/process-batch`, {
@@ -2035,3 +2074,13 @@ export async function generateAiStockImage(payload: {
   return res.json();
 }
 
+
+
+export async function extractVideoFrame(opts: { clip: File; timestamp_sec: number }): Promise<Blob> {
+  const form = new FormData();
+  form.append("clip", opts.clip);
+  form.append("timestamp_sec", String(opts.timestamp_sec ?? 0));
+  const res = await fetch(`${API_BASE}/api/video/frame`, { method: "POST", body: form });
+  if (!res.ok) throw new Error(await res.text());
+  return await res.blob();
+}

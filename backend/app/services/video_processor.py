@@ -116,7 +116,9 @@ def trim_and_zoom_clip(
     """
     check_cancelled()
     raw_duration = get_duration(input_path)
-    clean_duration = max(0.5, raw_duration - trim_end_sec)
+    trim_start_sec = max(0.0, min(float(trim_start_sec or 0.0), max(0.0, raw_duration - 0.5)))
+    trim_end_sec = max(0.0, float(trim_end_sec or 0.0))
+    clean_duration = max(0.5, raw_duration - trim_start_sec - trim_end_sec)
 
     # Target dimensions come from the shared safe-zone table (single source of truth)
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
@@ -158,12 +160,44 @@ def trim_and_zoom_clip(
         )
     if overlay_fx:
         vf_parts.append(overlay_fx)
+    if chroma_key:
+        # Basic green-screen key; best-effort for common green backgrounds.
+        vf_parts.append("colorkey=0x00AA4F:0.28:0.10")
+    if abs(brightness) > 1e-3 or abs(contrast - 1.0) > 1e-3 or abs(saturation - 1.0) > 1e-3:
+        vf_parts.append(f"eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}")
+    if vignette:
+        vf_parts.append("vignette=PI/5")
+    if fade_in_sec > 0:
+        vf_parts.append(f"fade=t=in:st=0:d={min(fade_in_sec, output_duration):.3f}")
+    if fade_out_sec > 0:
+        st = max(0.0, output_duration - min(fade_out_sec, output_duration))
+        vf_parts.append(f"fade=t=out:st={st:.3f}:d={min(fade_out_sec, output_duration):.3f}")
+    if text_overlay and str(text_overlay).strip():
+        # Simple timed text layer (quick layer MVP). Escape for ffmpeg drawtext.
+        txt = str(text_overlay).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace("%", "\\%").replace("\n", "\\n")
+        start = max(0.0, float(text_overlay_start or 0.0))
+        dur = float(text_overlay_duration or 0.0)
+        end = (start + dur) if dur > 0 else output_duration
+        end = min(output_duration, max(start, end))
+        y = "h*0.78" if text_overlay_position == "bottom" else ("h*0.12" if text_overlay_position == "top" else "(h-text_h)/2")
+        fs = max(16, min(120, int(text_overlay_font_size or 42)))
+        color = (text_overlay_color or "white").replace(":", "")
+        vf_parts.append(
+            f"drawtext=text='{txt}':fontcolor={color}:fontsize={fs}:x=(w-text_w)/2:y={y}:"
+            f"box=1:boxcolor=black@0.35:boxborderw=12:enable='between(t,{start:.2f},{end:.2f})'"
+        )
+    if reverse_clip:
+        vf_parts.append("reverse")
+    if abs(speed - 1.0) > 1e-3:
+        vf_parts.append(f"setpts=PTS/{speed:.4f}")
     vf_filter = ",".join(vf_parts)
 
     cmd = [
         "ffmpeg",
         "-nostdin",
         "-y",
+        "-ss",
+        f"{trim_start_sec:.3f}",
         "-i",
         input_path,
     ]
@@ -178,16 +212,32 @@ def trim_and_zoom_clip(
             f"anullsrc=channel_layout=stereo:sample_rate={SOCIAL_AUDIO_RATE}",
         ]
 
-    cmd += [
-        "-t",
-        f"{clean_duration:.3f}",
-        "-vf",
-        vf_filter,
-        "-map",
-        "0:v:0",
-    ]
+    cmd += ["-t", f"{clean_duration:.3f}"]
     if keep_audio:
-        cmd += ["-map", "1:a:0" if not has_audio else "0:a:0?"]
+        a_in = "1:a:0" if not has_audio else "0:a:0"
+        af = []
+        if reverse_clip:
+            af.append("areverse")
+        remaining = speed
+        while remaining > 2.0:
+            af.append("atempo=2.0")
+            remaining /= 2.0
+        while remaining < 0.5:
+            af.append("atempo=0.5")
+            remaining /= 0.5
+        if abs(remaining - 1.0) > 1e-3:
+            af.append(f"atempo={remaining:.4f}")
+        if abs(clip_volume - 1.0) > 1e-3:
+            af.append(f"volume={clip_volume:.3f}")
+        if fade_in_sec > 0:
+            af.append(f"afade=t=in:st=0:d={min(fade_in_sec, output_duration):.3f}")
+        if fade_out_sec > 0:
+            st = max(0.0, output_duration - min(fade_out_sec, output_duration))
+            af.append(f"afade=t=out:st={st:.3f}:d={min(fade_out_sec, output_duration):.3f}")
+        if not af:
+            af.append("anull")
+        filter_complex = f"[0:v:0]{vf_filter}[vout];[{a_in}]{','.join(af)}[aout]"
+        cmd += ["-filter_complex", filter_complex, "-map", "[vout]", "-map", "[aout]"]
         cmd += [
             "-c:a",
             "aac",
@@ -197,7 +247,7 @@ def trim_and_zoom_clip(
             str(SOCIAL_AUDIO_RATE),
         ]
     else:
-        cmd += ["-an"]  # Strip silent AI video audio track
+        cmd += ["-vf", vf_filter, "-map", "0:v:0", "-an"]  # Strip silent AI video audio track
 
     cmd += [
         "-c:v",
