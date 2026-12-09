@@ -240,7 +240,7 @@ def test_preview_endpoint_accepts_reels_hook(auth_headers):
     assert body["hook_text"] == "WATCH THIS"
     assert body["hook_duration_sec"] == 4.0
     assert body["hook_position"] == "middle"
-    assert body["sample_lines"][0].startswith("HOOK 0.00 → 4.00")
+    assert body["sample_lines"][0].startswith("HOOK 0.00 -> 4.00")
 
 
 def test_shorts_banner_reuses_shared_style_and_labels(tmp_path):

@@ -226,7 +226,9 @@ async def captions_burn(
         hook_text, hook_duration_sec, hook_position
     )
     subtitle_cues = []
-    if subtitle_cues_json:
+    if not isinstance(subtitle_cues_json, str):
+        subtitle_cues_json = None
+    if subtitle_cues_json and subtitle_cues_json.strip():
         try:
             import json as _json
             raw = _json.loads(subtitle_cues_json)

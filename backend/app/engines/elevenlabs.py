@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import re
 import threading
 import uuid
 from pathlib import Path
@@ -12,6 +13,12 @@ from app.config import (
     ELEVENLABS_DEFAULT_VOICE_ID,
     ELEVENLABS_ENABLE_CLONING,
     ELEVENLABS_MODEL_ID,
+    ELEVENLABS_SIMILARITY_BOOST,
+    ELEVENLABS_SPEED,
+    ELEVENLABS_STABILITY,
+    ELEVENLABS_STRIP_STAGE_DIRECTIONS,
+    ELEVENLABS_STYLE,
+    ELEVENLABS_USE_SPEAKER_BOOST,
     TEMP_AUDIO_DIR,
 )
 from app.engines.base import BaseTTSEngine
@@ -212,6 +219,80 @@ class ElevenLabsEngine(BaseTTSEngine):
             self._save_voice_cache()
         return str(voice_id)
 
+    def _prepare_text(self, text: str) -> str:
+        """Strip stage directions that ElevenLabs TTS would read literally.
+
+        The ElevenLabs web studio can feel "right" because the script is entered as
+        speakable text (or with model-specific audio tags). Free-form directions like
+        "[hopeful, dreamy]" or "[soft inhale]" are not supported by flash/multilingual
+        models and are often spoken or rendered awkwardly through the API.
+        """
+        if not ELEVENLABS_STRIP_STAGE_DIRECTIONS:
+            return text
+
+        stage_direction_re = re.compile(r"^\s*\[([^\]]+)\]\s*$")
+        only_directions_re = re.compile(r"^(?:\s*\[[^\]]+\]\s*)+$")
+        bracketed_direction_re = re.compile(r"\s*\[([^\]]+)\]\s*")
+        pause_cues = {"pause", "beat", "silence", "short pause", "long pause", "breath"}
+
+        lines: list[str] = []
+        for raw in text.splitlines():
+            if not raw.strip():
+                lines.append("")
+                continue
+
+            m = stage_direction_re.match(raw)
+            if m:
+                cue = m.group(1).strip().lower()
+                # Keep an actual pause in the script; drop acting/sound directions.
+                if cue in pause_cues:
+                    lines.append("...")
+                # else: drop non-spoken direction (e.g. "soft inhale", "hopeful, dreamy")
+                continue
+
+            # Line contains only bracketed directions, e.g. "[pause] [soft inhale]"
+            if only_directions_re.match(raw):
+                cues = [c.strip().lower() for c in re.findall(r"\[([^\]]+)\]", raw)]
+                if any(c in pause_cues for c in cues):
+                    lines.append("...")
+                continue
+
+            # Remove inline bracketed directions but keep the spoken words.
+            def _replace_inline(m: re.Match[str]) -> str:
+                cue = m.group(1).strip().lower()
+                return " ... " if cue in pause_cues else " "
+
+            cleaned = bracketed_direction_re.sub(_replace_inline, raw)
+            cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+            if cleaned:
+                lines.append(cleaned)
+
+        # Collapse excessive blank lines created by removed directions.
+        prepared = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+        return prepared or text.strip()
+
+    def _voice_settings(self, speaking_rate: float | None = None) -> dict:
+        """Build ElevenLabs voice settings to match Studio-style tuning."""
+        speed = ELEVENLABS_SPEED
+        if speaking_rate is not None:
+            try:
+                speed = float(speaking_rate)
+            except (TypeError, ValueError):
+                speed = ELEVENLABS_SPEED
+        # ElevenLabs accepts speed roughly in 0.7..1.2; clamp defensively.
+        speed = max(0.7, min(1.2, speed))
+        settings = {
+            "stability": ELEVENLABS_STABILITY,
+            "similarity_boost": ELEVENLABS_SIMILARITY_BOOST,
+            "style": ELEVENLABS_STYLE,
+            "use_speaker_boost": ELEVENLABS_USE_SPEAKER_BOOST,
+        }
+        # Only send speed when it meaningfully differs from default to avoid
+        # compatibility issues with models/endpoints that don't accept it.
+        if abs(speed - 1.0) > 0.01:
+            settings["speed"] = speed
+        return settings
+
     def _resolve_voice_id(self, reference_audio_path) -> str:
         if reference_audio_path and ELEVENLABS_ENABLE_CLONING:
             return self._get_or_create_cloned_voice_id(str(reference_audio_path))
@@ -226,7 +307,8 @@ class ElevenLabsEngine(BaseTTSEngine):
     ) -> str:
         client = self._client_or_raise()
         model_id = ELEVENLABS_MODEL_ID or "eleven_flash_v2_5"
-        _ = speaking_rate  # ElevenLabs TTS speed control is not wired in this engine yet
+        prepared_text = self._prepare_text(text)
+        voice_settings = self._voice_settings(speaking_rate)
         self._last_timeline = None
         self._last_timeline_source = None
 
@@ -241,15 +323,22 @@ class ElevenLabsEngine(BaseTTSEngine):
         for attempt in range(2):
             try:
                 voice_id = self._resolve_voice_id(reference_audio_path)
+                base_kwargs = dict(
+                    voice_id=voice_id,
+                    text=prepared_text,
+                    model_id=model_id,
+                    output_format="mp3_44100_128",
+                )
+                kwargs_with_settings = {**base_kwargs, "voice_settings": voice_settings}
 
                 # Prefer timestamps/alignment when available; fall back to plain TTS if unsupported/fails.
                 try:
-                    ts_resp = client.text_to_speech.convert_with_timestamps(
-                        voice_id=voice_id,
-                        text=text,
-                        model_id=model_id,
-                        output_format="mp3_44100_128",
-                    )
+                    try:
+                        ts_resp = client.text_to_speech.convert_with_timestamps(**kwargs_with_settings)
+                    except TypeError as te:
+                        if "voice_settings" not in str(te):
+                            raise
+                        ts_resp = client.text_to_speech.convert_with_timestamps(**base_kwargs)
                     audio_bytes = (
                         extract_audio_bytes_from_elevenlabs_timestamps_response(ts_resp)
                     )
@@ -285,15 +374,16 @@ class ElevenLabsEngine(BaseTTSEngine):
                             "Instant voice cloning is not available on your current ElevenLabs plan. Use a preset voice or upgrade your ElevenLabs plan to enable cloning."
                         )
                     # Fallback to plain audio generation for maximum compatibility.
+                    logger.debug("ElevenLabs timestamps path failed, falling back to convert: %s", ts_e)
                     self._last_timeline = None
                     self._last_timeline_source = None
 
-                audio = client.text_to_speech.convert(
-                    voice_id=voice_id,
-                    text=text,
-                    model_id=model_id,
-                    output_format="mp3_44100_128",
-                )
+                try:
+                    audio = client.text_to_speech.convert(**kwargs_with_settings)
+                except TypeError as te:
+                    if "voice_settings" not in str(te):
+                        raise
+                    audio = client.text_to_speech.convert(**base_kwargs)
                 with open(output_path, "wb") as f:
                     for chunk in audio:
                         if chunk:

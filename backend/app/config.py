@@ -288,9 +288,30 @@ ELEVENLABS_DEFAULT_VOICE_ID = os.getenv(
     "ELEVENLABS_DEFAULT_VOICE_ID", "nPczCjzI2devNBz1zQrb"
 )
 ELEVENLABS_ENABLE_CLONING = _env_bool("ELEVENLABS_ENABLE_CLONING", False)
+# Voice settings (tune to match the voice/style you preview in ElevenLabs Studio).
+ELEVENLABS_STABILITY = _env_float("ELEVENLABS_STABILITY", 0.5, min_value=0.0, max_value=1.0)
+ELEVENLABS_SIMILARITY_BOOST = _env_float("ELEVENLABS_SIMILARITY_BOOST", 0.75, min_value=0.0, max_value=1.0)
+ELEVENLABS_STYLE = _env_float("ELEVENLABS_STYLE", 0.0, min_value=0.0, max_value=1.0)
+ELEVENLABS_USE_SPEAKER_BOOST = _env_bool("ELEVENLABS_USE_SPEAKER_BOOST", True)
+ELEVENLABS_SPEED = _env_float("ELEVENLABS_SPEED", 1.0, min_value=0.7, max_value=1.2)
+# Stage directions like "[hopeful, dreamy]" / "[pause]" are not spoken cues for most
+# ElevenLabs models; strip them so the API reads the script, not the directions.
+ELEVENLABS_STRIP_STAGE_DIRECTIONS = _env_bool("ELEVENLABS_STRIP_STAGE_DIRECTIONS", True)
 
 # --- Audio processing -------------------------------------------------------------
 DENOISE_REFERENCE = _env_bool("DENOISE_REFERENCE", True)
+
+# --- Stock media / asset sourcing -------------------------------------------------
+# Server-side only. Leave empty to disable a provider (the API returns a clear error).
+PEXELS_API_KEY = os.getenv("PEXELS_API_KEY", "").strip()
+PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
+UNSPLASH_ACCESS_KEY = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+# Optional AI image generation (separate from stock; clearly labeled in UI).
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
+OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-1").strip() or "gpt-image-1"
+STOCK_SEARCH_CACHE_SEC = _env_int("STOCK_SEARCH_CACHE_SEC", 300, min_value=0, max_value=3600)
+STOCK_IMPORT_MAX_MB = _env_int("STOCK_IMPORT_MAX_MB", 80, min_value=1, max_value=500)
+STOCK_IMPORT_MAX_BYTES = STOCK_IMPORT_MAX_MB * 1024 * 1024
 
 # --- Caption / video shared defaults ---------------------------------------------
 DEFAULT_INTRO_SEC = _env_float("DEFAULT_INTRO_SEC", 1.5, min_value=0.0)

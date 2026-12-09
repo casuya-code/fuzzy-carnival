@@ -35,6 +35,7 @@ from app.routers import (
     packaging,
     photos,
     quality,
+    stock_media,
     storage,
     synthesize,
     text,
@@ -182,6 +183,7 @@ app.include_router(packaging.router)
 app.include_router(timeline.router)
 app.include_router(quality.router)
 app.include_router(music_studio.router)
+app.include_router(stock_media.router)
 
 # Serve only generated output subtrees when R2 is not configured (dev fallback).
 # Mounting TEMP_AUDIO_DIR itself would expose reference audio, fonts and job inputs.

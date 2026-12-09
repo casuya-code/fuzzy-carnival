@@ -31,6 +31,13 @@ def sanitize_topic(topic: str, max_len: int = 24) -> str:
     return camel[:max_len] or "Untitled"
 
 
+def safe_stem(value: str, max_len: int = 48, default: str = "asset") -> str:
+    """Filesystem/URL-safe stem for imported assets."""
+    raw = (value or "").strip().lower()
+    raw = re.sub(r"[^a-z0-9]+", "-", raw, flags=re.IGNORECASE).strip("-")
+    return (raw[:max_len] or default).strip("-")
+
+
 def get_eat_parts() -> tuple[str, str]:
     now = datetime.now(EAT_TZ)
     return now.strftime("%Y%m%d"), now.strftime("%H%M%S")

@@ -11,10 +11,11 @@ import { useSearchParams } from "next/navigation";
 import InfoTip from "@/components/InfoTip";
 
 import DropZone from "@/components/DropZone";
+import StockMediaPicker from "@/components/StockMediaPicker";
 
 import Link from "next/link";
 
-import { generateSfx, joinAudio, mixAudio, requestUploadUrl, uploadToR2 } from "@/lib/api";
+import { API_BASE, generateSfx, joinAudio, mixAudio, requestUploadUrl, uploadToR2 } from "@/lib/api";
 
 import { fmtSize } from "@/lib/format";
 
@@ -455,6 +456,24 @@ function SpeechAndBackgroundPageInner() {
   };
 
 
+
+  const addStockAudioTrack = async (imported: { url: string; title?: string; kind: string }) => {
+    if (imported.kind !== "audio") return;
+    const absUrl = imported.url.startsWith("http") ? imported.url : `${API_BASE}${imported.url}`;
+    const res = await fetch(absUrl);
+    if (!res.ok) throw new Error(`Failed to load imported audio (${res.status})`);
+    const blob = await res.blob();
+    const track: AudioTrack = {
+      id: `stock_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      name: imported.title || "Stock audio",
+      kind,
+      type: blob.type || "audio/mpeg",
+      blob,
+      addedAt: Date.now(),
+    };
+    await saveTrack(track);
+    await refreshTracks();
+  };
 
   const handleUpload = async (e: React.FormEvent) => {
 
@@ -1355,6 +1374,18 @@ function SpeechAndBackgroundPageInner() {
 
 
         {error && <p className="rounded-md bg-red-50 border border-red-100 p-2 text-sm text-red-700">{error}</p>}
+
+        <details className="rounded-xl border border-gray-200 bg-gray-50/50 p-3">
+          <summary className="cursor-pointer text-sm font-medium text-gray-800">Get stock music / SFX (free)</summary>
+          <div className="mt-3">
+            <StockMediaPicker
+              kind="audio"
+              title="Stock music & SFX"
+              onImported={async (result) => { await addStockAudioTrack(result); }}
+            />
+            <p className="mt-2 text-[11px] text-gray-500">Imported stock audio is added to the selected layer type ({kind}). Switch &quot;Kind&quot; in the upload form to add as ambient (L2) or music (L3).</p>
+          </div>
+        </details>
 
 
 

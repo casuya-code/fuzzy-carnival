@@ -32,6 +32,7 @@ and a FastAPI backend.
 | Edit Video | `/trimming-and-zooming` | Trim warp tails, gentle zoom, stitch clips, mux unified audio |
 | Cut Segment | `/cut` | Remove a time interval from a video or audio file and keep the rest (drag-and-drop batch queue) |
 | Photos → Video | `/photos` | Many PNG/JPG/WebP pictures in your own order → animated MP4 with motion, transitions, optional audio and a Facebook Reels hook |
+| Stock Media | `/photos`, `/trimming-and-zooming`, `/speech-and-background` | Search/import free stock photos, videos, and music/SFX (Pexels/Pixabay/Unsplash) plus optional AI image generation |
 | Music Studio | `/music-studio` | Make beats, manage samples, and track provenance |
 | Captions | `/animated-captions` | Word-by-word karaoke captions, timed opening hook text, 9:16/1:1/16:9 safe zones, burned in one FFmpeg pass; drag-and-drop clip queue for Fresh mode |
 | Publish Package | `/publish-package` | Auto-designed thumbnail + three 9:16 Reels / Shorts → five ready-to-post files, with export-quality presets |
