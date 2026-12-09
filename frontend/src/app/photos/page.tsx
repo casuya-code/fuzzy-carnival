@@ -11,6 +11,7 @@ import HookTextEditor, { type HookPosition } from "@/components/HookTextEditor";
 import InfoTip from "@/components/InfoTip";
 import PlatformAspectPicker from "@/components/PlatformAspectPicker";
 import ProgressBar from "@/components/ProgressBar";
+import StockMediaPicker from "@/components/StockMediaPicker";
 import TransitionPicker, {
   DEFAULT_TRANSITION,
   DEFAULT_TRANSITION_DURATION_SEC,
@@ -18,6 +19,7 @@ import TransitionPicker, {
 } from "@/components/TransitionPicker";
 
 import {
+  API_BASE,
   type Language,
   processPhotos,
   submitVideoJob,
@@ -45,6 +47,10 @@ import {
   totalPhotoDuration,
   type MotionMode,
 } from "@/lib/photosToVideo";
+
+import KeyframeEditor from "@/components/KeyframeEditor";
+import type { MotionKeyframe } from "@/lib/keyframes";
+import { evalKeyframes } from "@/lib/keyframes";
 import {
   DEFAULT_TEXT_STYLE,
   loadBrandFont,
@@ -65,6 +71,8 @@ function PhotosPageInner() {
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [defaultDuration, setDefaultDuration] = useState(DEFAULT_IMAGE_DURATION_SEC);
   const [motion, setMotion] = useState<MotionMode>("none");
+  const [motionKeyframes, setMotionKeyframes] = useState<MotionKeyframe[]>([]);
+  const [previewTimeSec, setPreviewTimeSec] = useState(0);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
   const [transition, setTransition] = useState(DEFAULT_TRANSITION);
   const [transitionDuration, setTransitionDuration] = useState(DEFAULT_TRANSITION_DURATION_SEC);
@@ -141,6 +149,18 @@ function PhotosPageInner() {
       }));
       return [...previous, ...added];
     });
+  };
+
+  const addStockPhoto = async (imported: { url: string; title?: string; kind: string }) => {
+    if (imported.kind !== "photo") return;
+    const absUrl = imported.url.startsWith("http") ? imported.url : `${API_BASE}${imported.url}`;
+    const res = await fetch(absUrl);
+    if (!res.ok) throw new Error(`Failed to load imported image (${res.status})`);
+    const blob = await res.blob();
+    const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    const name = `${(imported.title || "stock-photo").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 60)}.${ext}`;
+    const file = new File([blob], name, { type: blob.type || "image/jpeg" });
+    addPhotos([file]);
   };
 
   const removePhoto = (id: string) => {
@@ -226,6 +246,7 @@ function PhotosPageInner() {
       durations: photos.map((photo) => photo.durationSec),
       duration_sec: defaultDuration,
       motion,
+      motion_keyframes: motionKeyframes,
       aspect_ratio: aspectRatio,
       topic,
       language,
@@ -409,6 +430,19 @@ function PhotosPageInner() {
           </button>
         </DropZone>
 
+        <details className="rounded-xl border border-gray-200 bg-gray-50/50 p-3">
+          <summary className="cursor-pointer text-sm font-medium text-gray-800">Get stock photos (free) / AI generate</summary>
+          <div className="mt-3">
+            <StockMediaPicker
+              kind="photo"
+              orientation={aspectRatio === "16:9" ? "landscape" : "portrait"}
+              suggestionText={hookText}
+              title="Stock photos"
+              onImported={async (result) => { await addStockPhoto(result); }}
+            />
+          </div>
+        </details>
+
         {photos.length === 0 ? (
           <p className="text-xs text-gray-400">No pictures yet. Add at least one to create a video.</p>
         ) : (
@@ -533,7 +567,7 @@ function PhotosPageInner() {
             </div>
             <div>
               <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                Picture motion <InfoTip text="A gentle Ken Burns move keeps still pictures feeling alive. 'Still' is fastest." label="Motion" />
+                Picture motion preset <InfoTip text="Preset motion for all pictures. Use Still for tutorial/text slides. Add keyframes below for custom animation (keyframes override the preset)." label="Motion" />
               </div>
               <div className="flex flex-wrap gap-2">
                 {MOTION_OPTIONS.map((option) => (
@@ -552,6 +586,24 @@ function PhotosPageInner() {
                     {option.label}
                   </button>
                 ))}
+              </div>
+              <div className="mt-3">
+                <KeyframeEditor value={motionKeyframes} onChange={setMotionKeyframes} durationSec={defaultDuration} playheadSec={previewTimeSec} onPlayheadChange={setPreviewTimeSec} />
+                {photos[0] && (
+                  <div className="mt-2 rounded-md border bg-white p-2">
+                    <div className="mb-1 text-[11px] text-gray-500">Keyframe preview (approximate, uses first photo)</div>
+                    <div className="relative mx-auto aspect-[9/16] max-h-56 overflow-hidden rounded bg-black/80">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photos[0].url}
+                        alt="preview"
+                        className="absolute inset-0 h-full w-full object-contain"
+                        style={(() => { const v = evalKeyframes(motionKeyframes, previewTimeSec); return { transform: `translate(${v.x}px, ${v.y}px) scale(${v.scale})`, opacity: v.opacity }; })()}
+                      />
+                    </div>
+                  </div>
+                )}
+                <p className="mt-1 text-[11px] text-gray-500">Keyframe = value at a time (scale/position/opacity). Easing controls motion between keyframes. Click timeline to move playhead; “+ Keyframe at playhead” adds a point.</p>
               </div>
             </div>
             <div className="rounded-lg border p-3">

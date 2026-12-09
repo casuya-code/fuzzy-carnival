@@ -214,6 +214,48 @@ def _save_overlay_upload(
     return str(path)
 
 
+def _motion_keyframes_or_400(raw: object, default_duration: float = 30.0):
+    """Parse motion keyframes.
+
+    Accepts:
+    - single keyframe array: [{time,scale,...}, ...] (applied to all clips)
+    - per-clip array: [[{...}], [{...}], ...]
+    Returns list[list[dict]] per clip when per-clip, or a single list[dict] sentinel via {"__all__": [...]} is not used.
+    For compatibility returns (mode, value): ("all", [kfs]) or ("per_clip", [[kfs],...])
+    """
+    raw = unwrap_form_value(raw)
+    if raw is None or not str(raw).strip():
+        return ("all", [])
+    try:
+        import json
+
+        from app.services.keyframes import normalize_keyframes
+
+        data = json.loads(raw) if isinstance(raw, str) else raw
+        if not isinstance(data, list):
+            raise ValueError("motion_keyframes must be a JSON array")
+        # per-clip: [[...], ...] where first element is list or null
+        is_per_clip = len(data) > 0 and all((isinstance(x, list) or x is None) for x in data)
+        if is_per_clip:
+            return ("per_clip", data)
+        # single list
+        return ("all", normalize_keyframes(data, duration_sec=default_duration))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid motion_keyframes: {exc}") from exc
+
+
+def _motion_kfs_for_clip(parsed, clip_index: int, clip_count: int, default_duration: float):
+    from app.services.keyframes import normalize_keyframes
+    mode, value = parsed
+    if mode == "per_clip":
+        item = value[clip_index] if clip_index < len(value) else []
+        if item is None:
+            return []
+        return normalize_keyframes(item, duration_sec=default_duration)
+    # "all"
+    return normalize_keyframes(value, duration_sec=default_duration) if value else []
+
+
 def _beat_sync_zoom(
     audio_path: str | None = None, bpm: float | None = None
 ) -> tuple[str | None, float | None]:
@@ -275,6 +317,7 @@ async def process_video(
     hook_duration_sec: float = Form(3.0),
     hook_position: str = Form("top"),
     subtitle_cues_json: Optional[str] = Form(None),
+    motion_keyframes: Optional[str] = Form(None),
 ):
     """Trim tail warp, apply 2.5s retention zoom to each clip, stitch, and attach unified audio.
 
@@ -332,6 +375,8 @@ async def process_video(
         overlay_path = _save_overlay_upload(overlay_image, work_dir, job_id)
 
         # Best-effort BPM detection for beat-synced zoompan (falls back to static).
+        # If explicit motion keyframes are provided, they take precedence.
+        motion_kfs_parsed = _motion_keyframes_or_400(motion_keyframes, default_duration=max(1.0, 30.0 - trim_end_sec))
         zoom_expr, _ = _beat_sync_zoom(audio_path=audio_path)
 
         # Save and process clips in received order
@@ -342,6 +387,7 @@ async def process_video(
             raw_path = str(work_dir / f"raw_{i}{suffix}")
             proc_path = str(work_dir / f"proc_{i}.mp4")
             copy_upload_capped(up, Path(raw_path))
+            clip_motion_kfs = _motion_kfs_for_clip(motion_kfs_parsed, i, len(clips), max(0.5, get_duration(raw_path) - trim_end_sec))
             try:
                 trim_and_zoom_clip(
                     input_path=raw_path,
@@ -352,6 +398,7 @@ async def process_video(
                     overlay="none",  # applied once at stitch time (H26)
                     preview=preview,
                     keep_audio=keep_clip_audio,
+                    motion_keyframes=clip_motion_kfs,
                 )
             finally:
                 Path(raw_path).unlink(missing_ok=True)
@@ -368,7 +415,9 @@ async def process_video(
             hook_text, hook_duration_sec, hook_position
         )
         subtitle_cues = []
-        if subtitle_cues_json:
+        if not isinstance(subtitle_cues_json, str):
+            subtitle_cues_json = None
+        if subtitle_cues_json and subtitle_cues_json.strip():
             try:
                 raw = json.loads(subtitle_cues_json)
                 if isinstance(raw, list):
@@ -527,6 +576,7 @@ async def process_video_batch(
     transitions: Optional[str] = Form(None),
     overlay: str = Form(DEFAULT_EFFECT_OVERLAY),
     preview: bool = Form(False),
+    motion_keyframes: Optional[str] = Form(None),
 ):
     """Process a batch of clips (trim + zoom) and return one stitched intermediate video.
 
@@ -589,6 +639,7 @@ async def process_video_batch(
             proc_path = str(work_dir / f"proc_{i}.mp4")
             copy_upload_capped(up, Path(raw_path))
             try:
+                clip_motion_kfs = _motion_kfs_for_clip(motion_kfs_parsed, index - 1, len(clips), max(0.5, get_duration(raw_path) - trim_end_sec))
                 trim_and_zoom_clip(
                     input_path=raw_path,
                     output_path=proc_path,
@@ -598,6 +649,7 @@ async def process_video_batch(
                     overlay="none",  # applied once at stitch time (H26)
                     preview=preview,
                     keep_audio=keep_audio,
+                    motion_keyframes=clip_motion_kfs,
                 )
             except Exception as e:
                 raise HTTPException(
@@ -780,7 +832,9 @@ async def finalize_video(
             hook_text, hook_duration_sec, hook_position
         )
         subtitle_cues = []
-        if subtitle_cues_json:
+        if not isinstance(subtitle_cues_json, str):
+            subtitle_cues_json = None
+        if subtitle_cues_json and subtitle_cues_json.strip():
             try:
                 raw = json.loads(subtitle_cues_json)
                 if isinstance(raw, list):

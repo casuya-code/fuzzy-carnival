@@ -380,6 +380,8 @@ async def submit_process(
     hook_text: Optional[str] = Form(None),
     hook_duration_sec: float = Form(3.0),
     hook_position: str = Form("top"),
+    subtitle_cues_json: Optional[str] = Form(None),
+    motion_keyframes: Optional[str] = Form(None),
 ):
     if not _media_tools_available():
         raise HTTPException(
@@ -444,6 +446,8 @@ async def submit_process(
             hook_text=hook_text,
             hook_duration_sec=hook_duration_sec,
             hook_position=hook_position,
+            subtitle_cues_json=subtitle_cues_json,
+            motion_keyframes=motion_keyframes,
         )
         return (
             work,
@@ -471,6 +475,7 @@ async def submit_batch(
     transitions: Optional[str] = Form(None),
     overlay: str = Form(DEFAULT_EFFECT_OVERLAY),
     preview: bool = Form(False),
+    motion_keyframes: Optional[str] = Form(None),
 ):
     if not _media_tools_available():
         raise HTTPException(
@@ -501,6 +506,7 @@ async def submit_batch(
             transitions=transitions,
             overlay=overlay,
             preview=preview,
+            motion_keyframes=motion_keyframes,
         )
         return work, {"clips": clip_specs, "audio": audio_spec, "overlay": None}, params
 
@@ -540,6 +546,7 @@ async def submit_finalize(
     hook_text: Optional[str] = Form(None),
     hook_duration_sec: float = Form(3.0),
     hook_position: str = Form("top"),
+    subtitle_cues_json: Optional[str] = Form(None),
 ):
     if not _media_tools_available():
         raise HTTPException(
@@ -600,6 +607,7 @@ async def submit_finalize(
             hook_text=hook_text,
             hook_duration_sec=hook_duration_sec,
             hook_position=hook_position,
+            subtitle_cues_json=subtitle_cues_json,
         )
         return work, {"clips": [], "audio": audio_spec, "overlay": overlay_spec}, params
 
@@ -612,6 +620,7 @@ async def submit_photos(
     images: List[UploadFile] = File(...),
     image_order: Optional[str] = Form(None),
     durations: Optional[str] = Form(None),
+    motion_keyframes: Optional[str] = Form(None),
     duration_sec: float = Form(DEFAULT_IMAGE_DURATION_SEC),
     motion: str = Form(DEFAULT_MOTION),
     aspect_ratio: str = Form(DEFAULT_ASPECT_RATIO),
@@ -665,6 +674,7 @@ async def submit_photos(
         _, audio_spec = await _materialize(job_id, audio, prefix="audio")
         params = dict(
             durations=json.dumps(image_durations),
+            motion_keyframes=motion_keyframes,
             duration_sec=duration,
             motion=motion_name,
             aspect_ratio=aspect_ratio,

@@ -1,4 +1,4 @@
-import type { LowerThird, TextStyle } from "@/lib/textStyles";
+﻿import type { LowerThird, TextStyle } from "@/lib/textStyles";
 import { measured, reportMetric } from "@/lib/performance";
 
 /** Single source of truth for the backend origin (used by every client). */
@@ -234,7 +234,7 @@ export async function confirmPasswordReset(token: string, newPassword: string): 
 export type Engine = "kyutai" | "afrispeech" | "msingi" | "mms" | "azure" | "elevenlabs" | "cartesia";
 export type Language = "en" | "sw";
 
-/** Shared UI labels and engine availability — keep all engine pickers in sync. */
+/** Shared UI labels and engine availability â€” keep all engine pickers in sync. */
 export const ENGINE_LABEL: Record<Engine, string> = {
   kyutai: "English Voice Clone",
   afrispeech: "English (African Accent)",
@@ -315,7 +315,7 @@ function extractDetail(text: string): string {
     if (j && typeof j.error === "string") return j.error;
   } catch {}
   // Avoid dumping huge HTML error pages into the UI.
-  return trimmed.length > 300 ? trimmed.slice(0, 297) + "…" : trimmed;
+  return trimmed.length > 300 ? trimmed.slice(0, 297) + "â€¦" : trimmed;
 }
 
 export async function checkHealth(): Promise<HealthResponse> {
@@ -734,6 +734,7 @@ export async function processPhotos(payload: {
   durations?: number[];
   duration_sec?: number;
   motion?: string;
+  motion_keyframes?: unknown[];
   aspect_ratio: string;
   audio?: File | null;
   audio_r2_key?: string | null;
@@ -759,6 +760,7 @@ export async function processPhotos(payload: {
   if (payload.durations) fd.append("durations", JSON.stringify(payload.durations));
   if (payload.duration_sec != null) fd.append("duration_sec", String(payload.duration_sec));
   if (payload.motion) fd.append("motion", payload.motion);
+  if (payload.motion_keyframes) fd.append("motion_keyframes", JSON.stringify(payload.motion_keyframes));
   fd.append("aspect_ratio", payload.aspect_ratio);
   if (payload.audio) fd.append("audio", payload.audio, payload.audio.name);
   if (payload.audio_r2_key) fd.append("audio_r2_key", payload.audio_r2_key);
@@ -824,6 +826,7 @@ export async function processVideoBatch(payload: {
   transitions?: string[];
   overlay?: string;
   preview?: boolean;
+  motion_keyframes?: unknown[];
 }): Promise<VideoBatchResult> {
   const fd = new FormData();
   payload.clips.forEach((c) => fd.append("clips", c, c.name));
@@ -840,6 +843,7 @@ export async function processVideoBatch(payload: {
   if (payload.transitions) fd.append("transitions", JSON.stringify(payload.transitions));
   if (payload.overlay) fd.append("overlay", payload.overlay);
   if (payload.preview) fd.append("preview", "true");
+  if (payload.motion_keyframes && payload.motion_keyframes.length) fd.append("motion_keyframes", JSON.stringify(payload.motion_keyframes));
   return measured("video.render", { kind: "batch" }, async () => {
     const res = await fetch(`${API_BASE}/api/v1/video/process-batch`, {
       method: "POST",
@@ -972,6 +976,7 @@ export async function processVideo(payload: {
   hook_duration_sec?: number;
   hook_position?: "top" | "middle" | "bottom";
   subtitle_cues?: { start: number; end: number; text: string }[];
+  motion_keyframes?: unknown[];
 }): Promise<VideoProcessResult> {
   const fd = new FormData();
   payload.clips.forEach((c) => fd.append("clips", c, c.name));
@@ -1010,6 +1015,7 @@ export async function processVideo(payload: {
   if (payload.lower_third_duration_sec != null) fd.append("lower_third_duration_sec", String(payload.lower_third_duration_sec));
   if (payload.font_path) fd.append("font_path", payload.font_path);
   if (payload.subtitle_cues && payload.subtitle_cues.length) fd.append("subtitle_cues_json", JSON.stringify(payload.subtitle_cues));
+  if (payload.motion_keyframes && payload.motion_keyframes.length) fd.append("motion_keyframes", JSON.stringify(payload.motion_keyframes));
   if (payload.hook_text?.trim()) {
     fd.append("hook_text", payload.hook_text.trim());
     if (payload.hook_duration_sec != null) fd.append("hook_duration_sec", String(payload.hook_duration_sec));
@@ -1875,3 +1881,157 @@ export async function cutAudio(payload: CutAudioRequest): Promise<AudioCutResult
   }
   return res.json();
 }
+
+export interface StockProviderInfo {
+  configured: boolean;
+  label: string;
+  kinds: string[];
+  license: string;
+}
+
+export interface StockProvidersStatus {
+  providers: Record<string, StockProviderInfo>;
+}
+
+export interface StockMediaItem {
+  id: string;
+  provider: string;
+  kind: "photo" | "video" | "audio" | string;
+  title: string;
+  thumbnail_url: string;
+  preview_url: string;
+  download_url: string;
+  width?: number | null;
+  height?: number | null;
+  duration_sec?: number | null;
+  orientation?: "portrait" | "landscape" | "square" | "unknown" | string;
+  author?: string;
+  author_url?: string;
+  source_url?: string;
+  license?: string;
+  attribution_required?: boolean;
+  media_type?: string;
+}
+
+export interface StockSearchResponse {
+  items: StockMediaItem[];
+  total: number;
+  page: number;
+  per_page: number;
+  provider: string;
+  kind: string;
+  query?: string;
+  orientation?: string | null;
+}
+
+export interface StockImportResult {
+  key: string;
+  url: string;
+  stored: string;
+  kind: string;
+  provider: string;
+  asset_id: string;
+  title?: string;
+  source_url?: string;
+  author?: string;
+  license?: string;
+  attribution_required?: boolean;
+  content_type?: string;
+  prompt?: string;
+}
+
+export interface StockSuggestResponse {
+  query: string;
+  items: StockMediaItem[];
+  provider: string | null;
+  kind: string;
+  total?: number;
+}
+
+export async function getStockStatus(): Promise<StockProvidersStatus> {
+  const res = await fetch(`${API_BASE}/api/v1/stock/status`, {
+    headers: backendAuthHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(extractDetail(await res.text()) || `Stock status failed (${res.status})`);
+  return res.json();
+}
+
+export async function searchStockMedia(params: {
+  query?: string;
+  kind?: "photo" | "video" | "audio";
+  provider?: string;
+  orientation?: string;
+  page?: number;
+  per_page?: number;
+}): Promise<StockSearchResponse> {
+  const q = new URLSearchParams();
+  if (params.query) q.set("query", params.query);
+  if (params.kind) q.set("kind", params.kind);
+  if (params.provider) q.set("provider", params.provider);
+  if (params.orientation) q.set("orientation", params.orientation);
+  if (params.page) q.set("page", String(params.page));
+  if (params.per_page) q.set("per_page", String(params.per_page));
+  const res = await fetch(`${API_BASE}/api/v1/stock/search?${q.toString()}`, {
+    headers: backendAuthHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(extractDetail(await res.text()) || `Stock search failed (${res.status})`);
+  return res.json();
+}
+
+export async function suggestStockMedia(params: {
+  text: string;
+  kind?: "photo" | "video" | "audio";
+  provider?: string;
+  orientation?: string;
+  limit?: number;
+}): Promise<StockSuggestResponse> {
+  const q = new URLSearchParams();
+  q.set("text", params.text);
+  if (params.kind) q.set("kind", params.kind);
+  if (params.provider) q.set("provider", params.provider);
+  if (params.orientation) q.set("orientation", params.orientation);
+  if (params.limit) q.set("limit", String(params.limit));
+  const res = await fetch(`${API_BASE}/api/v1/stock/suggest?${q.toString()}`, {
+    headers: backendAuthHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(extractDetail(await res.text()) || `Stock suggestions failed (${res.status})`);
+  return res.json();
+}
+
+export async function importStockMedia(payload: {
+  provider: string;
+  asset_id: string;
+  kind: "photo" | "video" | "audio";
+  download_url: string;
+  title?: string;
+  source_url?: string;
+  author?: string;
+  license?: string;
+  attribution_required?: boolean;
+}): Promise<StockImportResult> {
+  const res = await fetch(`${API_BASE}/api/v1/stock/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...backendAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(extractDetail(await res.text()) || `Stock import failed (${res.status})`);
+  return res.json();
+}
+
+export async function generateAiStockImage(payload: {
+  prompt: string;
+  size?: string;
+  orientation?: string;
+}): Promise<StockImportResult> {
+  const res = await fetch(`${API_BASE}/api/v1/stock/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...backendAuthHeaders() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(extractDetail(await res.text()) || `Image generation failed (${res.status})`);
+  return res.json();
+}
+

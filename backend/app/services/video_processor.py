@@ -1,4 +1,4 @@
-import subprocess
+﻿import subprocess
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,6 +15,7 @@ from app.config import (
 )
 from app.services.audio_processor import get_duration
 from app.services.captions_processor import ass_filter_arg
+from app.services.keyframes import normalize_keyframes, opacity_expr_from_keyframes, zoompan_expr_from_keyframes
 from app.services.local_overlays import (
     DEFAULT_OVERLAY_OPACITY,
     DEFAULT_OVERLAY_POSITION,
@@ -102,6 +103,7 @@ def trim_and_zoom_clip(
     overlay: str = DEFAULT_EFFECT_OVERLAY,
     preview: bool = False,
     keep_audio: bool = False,
+    motion_keyframes: list[dict] | None = None,
 ) -> str:
     """
     1. Cuts off the last trim_end_sec to remove AI video warping (via -t, not -sseof).
@@ -129,6 +131,14 @@ def trim_and_zoom_clip(
     # When a beat-synced expression is supplied it overrides this default.
     if zoom_expr is None:
         zoom_expr = "1.0+0.03*min(1,on/(fps*4))"
+    x_expr = "iw/2-(iw/zoom/2)"
+    y_expr = "ih/2-(ih/zoom/2)"
+
+    kfs = normalize_keyframes(motion_keyframes or [], duration_sec=clean_duration)
+    kf_zoom = zoompan_expr_from_keyframes(kfs, fps=fps, default_scale=1.0)
+    opacity_expr = opacity_expr_from_keyframes(kfs, fps=fps)
+    if kf_zoom:
+        zoom_expr, x_expr, y_expr = kf_zoom
 
     overlay_fx = effect_overlay_filter(overlay)
     vf_parts = [
@@ -136,13 +146,18 @@ def trim_and_zoom_clip(
         f"scale={source_w}:{source_h}:force_original_aspect_ratio=increase",
         f"crop={source_w}:{source_h}",
         (
-            f"zoompan=z='{zoom_expr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            f"zoompan=z='{zoom_expr}':x='{x_expr}':y='{y_expr}':"
             f"d=1:s={target_w}x{target_h}:fps={fps}"
         ),
+        "format=yuv420p",
     ]
+    if opacity_expr:
+        # Fade toward black for opacity animation (works in -vf without filter_complex).
+        vf_parts.append(
+            f"geq=lum='lum(X,Y)*({opacity_expr})':cb='128+(cb(X,Y)-128)*({opacity_expr})':cr='128+(cr(X,Y)-128)*({opacity_expr})'"
+        )
     if overlay_fx:
         vf_parts.append(overlay_fx)
-    vf_parts.append("format=yuv420p")
     vf_filter = ",".join(vf_parts)
 
     cmd = [

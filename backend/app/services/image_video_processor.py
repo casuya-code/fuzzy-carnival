@@ -1,4 +1,4 @@
-"""Turn ordered still images into uniform video clips for photo animations.
+﻿"""Turn ordered still images into uniform video clips for photo animations.
 
 Each image becomes a short MP4 clip with an optional Ken Burns style motion.
 The existing video stitcher then joins those clips with transitions, so photo
@@ -16,6 +16,7 @@ from app.config import (
     SOCIAL_VIDEO_PRESET,
 )
 from app.services.job_context import check_cancelled, run_ffmpeg
+from app.services.keyframes import normalize_keyframes, opacity_expr_from_keyframes, zoompan_expr_from_keyframes
 from app.services.media_math import DEFAULT_ASPECT_RATIO, SAFE_ZONES
 from app.services.video_processor import preview_dims
 
@@ -73,8 +74,31 @@ def _motion_expr(mode: str, frames: int) -> tuple[str, str, str]:
     return "1", "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
 
 
+def _resolve_motion(mode: str, frames: int, fps: int, motion_keyframes: list[dict] | None):
+    kfs = normalize_keyframes(motion_keyframes or [])
+    expr = zoompan_expr_from_keyframes(kfs, fps=fps, default_scale=1.0)
+    opacity_expr = opacity_expr_from_keyframes(kfs, fps=fps)
+    if expr:
+        z, x, y = expr
+        return z, x, y, opacity_expr, "keyframes"
+    z, x, y = _motion_expr(mode, frames)
+    return z, x, y, opacity_expr, mode
+
+
+def _opacity_filter(opacity_expr: str | None) -> str:
+    if not opacity_expr:
+        return ""
+    # apply alpha to rgba fg stream
+    return f",colorchannelmixer=aa='{opacity_expr}'"
+
+
 def _motion_filter(
-    mode: str, frames: int, target_w: int, target_h: int, fps: int
+    mode: str,
+    frames: int,
+    target_w: int,
+    target_h: int,
+    fps: int,
+    motion_keyframes: list[dict] | None = None,
 ) -> str:
     """Build the zoompan filter for one still image.
 
@@ -82,17 +106,18 @@ def _motion_filter(
     inside a 90% safe area (contain, no crop, no stretch) so text/edges are never
     cut off on phones.
     """
-    z, x, y = _motion_expr(mode, frames)
+    z, x, y, opacity_expr, resolved_mode = _resolve_motion(mode, frames, fps, motion_keyframes)
     inner_w = max(2, int(round(target_w * 0.9)))
     inner_h = max(2, int(round(target_h * 0.9)))
     if inner_w % 2:
         inner_w -= 1
     if inner_h % 2:
         inner_h -= 1
-    if mode == "none":
+    if resolved_mode == "none" and not opacity_expr:
         motion_fg = f"fps={fps}"
     else:
         motion_fg = f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={inner_w}x{inner_h}:fps={fps}"
+    alpha = _opacity_filter(opacity_expr)
     return (
         f"split=2[bgsrc][fgsrc];"
         f"[bgsrc]scale={target_w}:{target_h}:force_original_aspect_ratio=increase:flags=lanczos,"
@@ -100,24 +125,25 @@ def _motion_filter(
         f"[fgsrc]scale={inner_w}:{inner_h}:force_original_aspect_ratio=decrease:flags=lanczos,"
         f"pad={inner_w}:{inner_h}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,"
         f"{motion_fg},"
-        f"format=rgba[fg];"
+        f"format=rgba{alpha}[fg];"
         f"[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
 
 
-def _portrait_card_canvas_filter(mode: str, frames: int, fps: int) -> str:
+def _portrait_card_canvas_filter(mode: str, frames: int, fps: int, motion_keyframes: list[dict] | None = None) -> str:
     """Build a 1080x1920 canvas: blurred/stretched bg + centered foreground.
 
     Foreground is fit (contain, no crop, no stretch) inside a 1080x1350 (4:5)
     safe card area, then inset to 90% (972x1215 max) so text is never cut off.
     The same source image fills the background (cover) and is blurred.
     """
-    z, x, y = _motion_expr(mode, frames)
+    z, x, y, opacity_expr, resolved_mode = _resolve_motion(mode, frames, fps, motion_keyframes)
     # Fit whole image inside 972x1215 safe area (90% of 1080x1350), preserve aspect.
-    if mode == "none":
+    if resolved_mode == "none" and not opacity_expr:
         motion_fg = f"fps={fps}"
     else:
         motion_fg = f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s=972x1215:fps={fps}"
+    alpha = _opacity_filter(opacity_expr)
     return (
         "[0:v]split=2[bgsrc][fgsrc];"
         "[bgsrc]scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,"
@@ -125,7 +151,7 @@ def _portrait_card_canvas_filter(mode: str, frames: int, fps: int) -> str:
         "[fgsrc]scale=972:1215:force_original_aspect_ratio=decrease:flags=lanczos,"
         "pad=972:1215:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,"
         f"{motion_fg},"
-        "format=rgba[fg];"
+        f"format=rgba{alpha}[fg];"
         "[bg][fg]overlay=(W-w)/2:(H-h)/2:format=auto,format=yuv420p"
     )
 
@@ -139,6 +165,7 @@ def image_to_video_clip(
     fps: int = 30,
     preview: bool = False,
     silent_audio: bool = False,
+    motion_keyframes: list[dict] | None = None,
 ) -> str:
     """Render one image into a uniform silent (or silent-audio) MP4 clip.
 
@@ -160,9 +187,9 @@ def image_to_video_clip(
     use_portrait_canvas = (not preview) and aspect_ratio == "9:16"
     if use_portrait_canvas:
         target_w, target_h = 1080, 1920
-        vf_filter = _portrait_card_canvas_filter(mode, frames, fps)
+        vf_filter = _portrait_card_canvas_filter(mode, frames, fps, motion_keyframes)
     else:
-        vf_filter = _motion_filter(mode, frames, target_w, target_h, fps)
+        vf_filter = _motion_filter(mode, frames, target_w, target_h, fps, motion_keyframes)
     cmd = [
         "ffmpeg",
         "-nostdin",

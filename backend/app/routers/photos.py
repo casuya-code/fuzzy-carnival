@@ -1,4 +1,4 @@
-"""Create an animation/video from many ordered still images.
+﻿"""Create an animation/video from many ordered still images.
 
 Images are uploaded in the order the user arranged them, rendered into short
 clips (with optional Ken Burns motion), then joined with the shared video
@@ -40,6 +40,7 @@ from app.services.image_video_processor import (
     normalize_motion,
 )
 from app.services.job_context import check_cancelled, report_progress
+from app.services.keyframes import normalize_keyframes
 from app.services.media_math import SAFE_ZONES
 from app.services.naming_utils import build_video_r2_key
 from app.services.r2_storage import download_reference, upload_output
@@ -109,6 +110,47 @@ def parse_image_durations(raw: str | None, count: int, default: float) -> list[f
     return values
 
 
+def parse_motion_keyframes(raw: str | None, count: int, durations: list[float]) -> list[list[dict]]:
+    """Optional motion keyframes.
+
+    Accepts either:
+    - a keyframe array (applied to every image), or
+    - a JSON array with one keyframe-array per image.
+    """
+    raw = unwrap_form_value(raw)
+    if not raw or not str(raw).strip():
+        return [[] for _ in range(count)]
+    try:
+        parsed = json.loads(raw)
+    except Exception as exc:
+        raise ValueError("motion_keyframes must be valid JSON") from exc
+    if not isinstance(parsed, list):
+        raise ValueError("motion_keyframes must be a JSON array")
+
+    # Single keyframe array: [{time:..}, ...]
+    is_single = len(parsed) == 0 or all(isinstance(x, dict) for x in parsed)
+    if is_single:
+        per_image = []
+        for i in range(count):
+            per_image.append(normalize_keyframes(parsed, duration_sec=durations[i]))
+        return per_image
+
+    # Per-image: [[{...}], [{...}], ...]
+    if len(parsed) > count:
+        raise ValueError("motion_keyframes must contain at most one value per image")
+    out: list[list[dict]] = []
+    for i in range(count):
+        item = parsed[i] if i < len(parsed) else []
+        if item is None or item == "":
+            out.append([])
+            continue
+        try:
+            out.append(normalize_keyframes(item, duration_sec=durations[i]))
+        except ValueError as exc:
+            raise ValueError(f"motion_keyframes[{i}]: {exc}") from exc
+    return out
+
+
 def validate_image_settings(
     count: int,
     aspect_ratio: str,
@@ -176,6 +218,7 @@ async def process_photos(
     images: List[UploadFile] = File(...),
     image_order: Optional[str] = Form(None),
     durations: Optional[str] = Form(None),
+    motion_keyframes: Optional[str] = Form(None),
     duration_sec: float = Form(DEFAULT_IMAGE_DURATION_SEC),
     motion: str = Form(DEFAULT_MOTION),
     aspect_ratio: str = Form("9:16"),
@@ -201,6 +244,7 @@ async def process_photos(
     audio = unwrap_form_value(audio)
     hook_text = unwrap_form_value(hook_text)
     text_style = unwrap_form_value(text_style)
+    motion_keyframes = unwrap_form_value(motion_keyframes)
     if not _media_tools_available():
         raise HTTPException(
             status_code=503, detail="FFmpeg/ffprobe required for video processing"
@@ -220,6 +264,7 @@ async def process_photos(
     try:
         order = parse_image_order(image_order, len(images))
         image_durations = parse_image_durations(durations, len(images), duration)
+        keyframes_by_image = parse_motion_keyframes(motion_keyframes, len(images), image_durations)
         hook = normalize_hook_text(hook_text)
         hook_duration = normalize_hook_duration(hook_duration_sec)
         hook_pos = normalize_hook_position(hook_position)
@@ -246,9 +291,11 @@ async def process_photos(
 
         processed_paths: list[str] = []
         ordered_images = [images[i] for i in order]
+        ordered_durations = [image_durations[i] for i in order]
+        ordered_keyframes = [keyframes_by_image[i] for i in order]
         total = len(ordered_images)
-        for i, (upload, clip_duration) in enumerate(
-            zip(ordered_images, image_durations)
+        for i, (upload, clip_duration, clip_keyframes) in enumerate(
+            zip(ordered_images, ordered_durations, ordered_keyframes)
         ):
             check_cancelled()
             report_progress("images", 5 + 60 * (i + 1) / total)
@@ -265,6 +312,7 @@ async def process_photos(
                     motion=motion_name,
                     preview=preview,
                     silent_audio=audio_path is None,
+                    motion_keyframes=clip_keyframes,
                 )
             finally:
                 raw_path.unlink(missing_ok=True)
@@ -322,6 +370,7 @@ async def process_photos(
             "hook_text": hook,
             "hook_duration_sec": hook_duration,
             "hook_position": hook_pos,
+            "keyframes_used": any(len(k) > 0 for k in ordered_keyframes),
         }
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)

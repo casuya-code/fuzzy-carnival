@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import RequireAuth from "@/components/RequireAuth";
 
@@ -15,6 +15,7 @@ import { useSearchParams } from "next/navigation";
 import InfoTip from "@/components/InfoTip";
 
 import DropZone from "@/components/DropZone";
+import StockMediaPicker from "@/components/StockMediaPicker";
 
 import {
   DEFAULT_TRANSITION,
@@ -29,6 +30,8 @@ const SfxPicker = dynamic(() => import("@/components/SfxPicker"), { ssr: false }
 const TransitionPicker = dynamic(() => import("@/components/TransitionPicker"), { ssr: false });
 
 import {
+
+  API_BASE,
 
   type Language,
 
@@ -79,6 +82,10 @@ import {
   type SfxId,
 } from "@/lib/transitionSfx";
 
+import KeyframeEditor from "@/components/KeyframeEditor";
+import type { MotionKeyframe } from "@/lib/keyframes";
+import { evalKeyframes } from "@/lib/keyframes";
+
 import { loadBrandFont } from "@/lib/textStyles";
 
 
@@ -121,6 +128,10 @@ function TrimmingAndZoomingPageInner() {
   const [hookPosition, setHookPosition] = useState<HookPosition>("top");
 
   const [trimEndSec, setTrimEndSec] = useState(0.5);
+  const [motionKeyframes, setMotionKeyframes] = useState<MotionKeyframe[]>([]);
+  const [perClipKeyframes, setPerClipKeyframes] = useState<Record<string, MotionKeyframe[]>>({});
+  const [keyframeClipId, setKeyframeClipId] = useState<string>("");
+  const [motionPlayheadSec, setMotionPlayheadSec] = useState(0);
 
   const [defaultTransition, setDefaultTransition] = useState(DEFAULT_TRANSITION);
 
@@ -215,6 +226,8 @@ function TrimmingAndZoomingPageInner() {
     if (ar === "9:16" || ar === "4:5" || ar === "16:9") setAspectRatio(ar);
 
     if (typeof s.trim_end_sec === "number") setTrimEndSec(s.trim_end_sec);
+    if (Array.isArray(s.motion_keyframes)) setMotionKeyframes(s.motion_keyframes);
+    if (s.per_clip_keyframes && typeof s.per_clip_keyframes === "object") setPerClipKeyframes(s.per_clip_keyframes as Record<string, MotionKeyframe[]>);
 
     if (typeof s.transition === "string") setDefaultTransition(s.transition);
 
@@ -279,6 +292,18 @@ function TrimmingAndZoomingPageInner() {
 
     setClips((prev) => [...prev, ...next]);
 
+  };
+
+  const addStockVideo = async (imported: { url: string; title?: string; kind: string }) => {
+    if (imported.kind !== "video") return;
+    const absUrl = imported.url.startsWith("http") ? imported.url : `${API_BASE}${imported.url}`;
+    const res = await fetch(absUrl);
+    if (!res.ok) throw new Error(`Failed to load imported video (${res.status})`);
+    const blob = await res.blob();
+    const ext = (blob.type.split("/")[1] || "mp4").replace("quicktime", "mov");
+    const name = `${(imported.title || "stock-video").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(0, 60)}.${ext}`;
+    const file = new File([blob], name, { type: blob.type || "video/mp4" });
+    addClips([file]);
   };
 
 
@@ -366,6 +391,9 @@ function TrimmingAndZoomingPageInner() {
           aspect_ratio: aspectRatio,
 
           trim_end_sec: trimEndSec,
+
+          motion_keyframes: motionKeyframes,
+          per_clip_keyframes: perClipKeyframes,
 
           transition: defaultTransition,
 
@@ -654,6 +682,7 @@ function TrimmingAndZoomingPageInner() {
           hook_duration_sec: hookText.trim() ? hookDuration : undefined,
 
           hook_position: hookText.trim() ? hookPosition : undefined,
+          motion_keyframes: motionKeyframes,
 
         }, finalizeVideo);
 
@@ -710,6 +739,7 @@ function TrimmingAndZoomingPageInner() {
           hook_duration_sec: hookText.trim() ? hookDuration : undefined,
 
           hook_position: hookText.trim() ? hookPosition : undefined,
+          motion_keyframes: motionKeyframes,
 
         }, processVideo);
 
@@ -947,6 +977,17 @@ function TrimmingAndZoomingPageInner() {
               )}
             </div>
           </DropZone>
+
+          <details className="rounded-xl border border-gray-200 bg-gray-50/50 p-3">
+            <summary className="cursor-pointer text-sm font-medium text-gray-800">Get stock videos (free)</summary>
+            <div className="mt-3">
+              <StockMediaPicker
+                kind="video"
+                title="Stock videos"
+                onImported={async (result) => { await addStockVideo(result); }}
+              />
+            </div>
+          </details>
 
           {clips.length === 0 ? (
 
@@ -1394,6 +1435,52 @@ function TrimmingAndZoomingPageInner() {
 
                 <tr className="bg-white">
 
+                  <td className="px-3 py-3 font-medium text-gray-800 align-top">Motion keyframes</td>
+
+                  <td className="px-3 py-3 font-mono text-gray-500 align-top">k</td>
+
+                  <td className="px-3 py-3" colSpan={2}>
+
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <label className="text-[11px] text-gray-600">Apply to:</label>
+                      <select
+                        value={keyframeClipId}
+                        onChange={(e) => setKeyframeClipId(e.target.value)}
+                        className="rounded border border-gray-300 px-2 py-1 text-xs"
+                      >
+                        <option value="">All clips (default)</option>
+                        {clips.map((c, i) => (
+                          <option key={c.id} value={c.id}>Clip {i + 1}: {c.file.name.slice(0, 28)}</option>
+                        ))}
+                      </select>
+                      {keyframeClipId && perClipKeyframes[keyframeClipId]?.length ? (
+                        <button type="button" onClick={() => setPerClipKeyframes((p) => { const n = { ...p }; delete n[keyframeClipId]; return n; })} className="rounded border px-2 py-1 text-[11px]">Clear this clip</button>
+                      ) : null}
+                    </div>
+                    <KeyframeEditor
+                      value={keyframeClipId ? (perClipKeyframes[keyframeClipId] || []) : motionKeyframes}
+                      onChange={(next) => {
+                        if (keyframeClipId) setPerClipKeyframes((p) => ({ ...p, [keyframeClipId]: next }));
+                        else setMotionKeyframes(next);
+                      }}
+                      durationSec={Math.max(1, 12 - trimEndSec)}
+                      playheadSec={motionPlayheadSec}
+                      onPlayheadChange={setMotionPlayheadSec}
+                    />
+                    <div className="mt-2 rounded-md border bg-white p-2">
+                      <div className="text-[11px] text-gray-500 mb-1">Preview values @ {motionPlayheadSec.toFixed(2)}s (render uses same keyframe/easing logic): scale/pos/opacity applied at export.</div>
+                      <div className="text-[11px] text-gray-700 font-mono">
+                        {(() => { const k = keyframeClipId ? (perClipKeyframes[keyframeClipId] || []) : motionKeyframes; const v = evalKeyframes(k, motionPlayheadSec); return `scale=${v.scale.toFixed(3)} x=${v.x.toFixed(1)} y=${v.y.toFixed(1)} opacity=${v.opacity.toFixed(2)}`; })()}
+                      </div>
+                    </div>
+                    <p className="mt-1 text-[11px] text-gray-500">Set scale/position/opacity at times (easing between points). Choose “All clips” for one animation, or pick a clip for per-clip keyframes. When set, keyframes override default/beat zoom.</p>
+
+                  </td>
+
+                </tr>
+
+                <tr className="bg-white">
+
                   <td className="px-3 py-3 font-medium text-gray-800">Language</td>
 
                   <td className="px-3 py-3 font-mono text-gray-500">ℓ</td>
@@ -1504,7 +1591,7 @@ function TrimmingAndZoomingPageInner() {
 
               <button type="button" onClick={() => setAudioMode("upload")} className={`rounded-md border px-3 py-2 text-xs sm:text-sm font-medium ${audioMode === "upload" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 hover:bg-gray-50"}`}>📁 Upload</button>
 
-              <button type="button" onClick={() => setAudioMode("history")} className={`rounded-md border px-3 py-2 text-xs sm:text-sm font-medium ${audioMode === "history" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 hover:bg-gray-50"}`}>🕘 History</button>
+              <button type="button" onClick={() => setAudioMode("history")} className={`rounded-md border px-3 py-2 text-xs sm:text-sm font-medium ${audioMode === "history" ? "border-gray-800 bg-gray-800 text-white" : "border-gray-200 hover:bg-gray-50"}`}>🕒 History</button>
 
             </div>
 
@@ -1513,7 +1600,7 @@ function TrimmingAndZoomingPageInner() {
             {audioMode === "none" ? (
 
               <p className="text-xs text-gray-500 rounded-md bg-gray-50 border border-gray-100 p-3">
-                No extra audio will be added. The clips’ original audio will be joined with the video. <InfoTip text="Use this when your clips already have the audio you want. Add an audio track only if you want to replace or overlay it with one unified track." label="Clip audio" placement="bottom" />
+                No extra audio will be added. The clips' original audio will be joined with the video. <InfoTip text="Use this when your clips already have the audio you want. Add an audio track only if you want to replace or overlay it with one unified track." label="Clip audio" placement="bottom" />
               </p>
 
             ) : audioMode === "upload" ? (
@@ -1580,7 +1667,7 @@ function TrimmingAndZoomingPageInner() {
 
             <p className="text-[11px] text-gray-400">
               {audioMode === "none"
-                ? <>Output length follows the joined clips. <InfoTip text="Because no unified audio track is attached, the final video keeps the clips’ joined length and audio." label="Video length" placement="bottom" /></>
+                ? <>Output length follows the joined clips. <InfoTip text="Because no unified audio track is attached, the final video keeps the clips' joined length and audio." label="Video length" placement="bottom" /></>
                 : <>Video loops to match audio. <InfoTip text="Output ends with the audio track (-shortest)." label="Video length" placement="bottom" /></>}
             </p>
 
@@ -1602,7 +1689,7 @@ function TrimmingAndZoomingPageInner() {
 
           <span className="text-[11px] font-mono text-gray-400">
 
-            {clips.length > 0 && (audioMode === "none" || (audioMode === "upload" && audioFile) || (audioMode === "history" && selectedAudioUrl)) ? "Ready" : "Not ready"} <InfoTip text="Clips are selected. Audio is optional - add a track or keep the clips’ original audio." label="Readiness" placement="bottom" />
+            {clips.length > 0 && (audioMode === "none" || (audioMode === "upload" && audioFile) || (audioMode === "history" && selectedAudioUrl)) ? "Ready" : "Not ready"} <InfoTip text="Clips are selected. Audio is optional - add a track or keep the clips' original audio." label="Readiness" placement="bottom" />
 
           </span>
 
@@ -1653,7 +1740,7 @@ function TrimmingAndZoomingPageInner() {
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
 
-              <p className="text-sm font-semibold text-green-800">✅ Video rendered</p>
+              <p className="text-sm font-semibold text-green-800">âœ… Video rendered</p>
 
               <span className="text-xs font-mono text-green-700 bg-green-100 px-2 py-0.5 rounded">
 
@@ -1667,7 +1754,7 @@ function TrimmingAndZoomingPageInner() {
 
             <div className="flex items-center gap-3 flex-wrap">
 
-              <a href={result.video_url} download={`stitched-${result.video_r2_key?.split("/").pop() || "output.mp4"}`} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700">⬇ Download MP4</a>
+              <a href={result.video_url} download={`stitched-${result.video_r2_key?.split("/").pop() || "output.mp4"}`} className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700">â¬‡ Download MP4</a>
 
               <Link
 
@@ -1702,7 +1789,6 @@ function TrimmingAndZoomingPageInner() {
             </div>
 
           </div>
-
         )}
 
       </section>
@@ -1712,6 +1798,7 @@ function TrimmingAndZoomingPageInner() {
   );
 
 }
+
 
 export default function TrimmingAndZoomingPage() {
   return <RequireAuth><Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading…</div>}><TrimmingAndZoomingPageInner /></Suspense></RequireAuth>;
