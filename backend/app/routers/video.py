@@ -214,6 +214,13 @@ def _save_overlay_upload(
     return str(path)
 
 
+def unwrap_form_value(value):
+    """Resolve FastAPI's Form/File default object when called directly."""
+    if value is None or isinstance(value, (str, bytes, int, float, bool, list, dict)):
+        return value
+    return getattr(value, "default", value)
+
+
 def _motion_keyframes_or_400(raw: object, default_duration: float = 30.0):
     """Parse motion keyframes.
 
@@ -545,6 +552,8 @@ async def process_video(
         speeds = _float_list_or_400(clip_speeds, len(clips), "clip_speeds", 1.0, 0.25, 4.0)
         reverses = _bool_list_or_400(clip_reverses, len(clips), "clip_reverses", False)
         volumes = _float_list_or_400(clip_volumes, len(clips), "clip_volumes", 1.0, 0.0, 3.0)
+        trim_starts = _opt_float_list_or_400(clip_trim_starts, len(clips), "clip_trim_starts", 0.0, 36000.0)
+        trim_ends = _opt_float_list_or_400(clip_trim_ends, len(clips), "clip_trim_ends", 0.0, 36000.0)
         zoom_expr, _ = _beat_sync_zoom(audio_path=audio_path)
 
         # Save and process clips in received order

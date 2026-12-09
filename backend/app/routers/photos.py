@@ -291,8 +291,9 @@ async def process_photos(
 
         processed_paths: list[str] = []
         ordered_images = [images[i] for i in order]
-        ordered_durations = [image_durations[i] for i in order]
-        ordered_keyframes = [keyframes_by_image[i] for i in order]
+        # durations/keyframes are specified for the final clip sequence (positions)
+        ordered_durations = image_durations
+        ordered_keyframes = keyframes_by_image
         total = len(ordered_images)
         for i, (upload, clip_duration, clip_keyframes) in enumerate(
             zip(ordered_images, ordered_durations, ordered_keyframes)

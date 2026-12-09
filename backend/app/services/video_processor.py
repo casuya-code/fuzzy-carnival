@@ -104,6 +104,23 @@ def trim_and_zoom_clip(
     preview: bool = False,
     keep_audio: bool = False,
     motion_keyframes: list[dict] | None = None,
+    speed: float = 1.0,
+    reverse_clip: bool = False,
+    clip_volume: float = 1.0,
+    trim_start_sec: float = 0.0,
+    fade_in_sec: float = 0.0,
+    fade_out_sec: float = 0.0,
+    brightness: float = 0.0,
+    contrast: float = 1.0,
+    saturation: float = 1.0,
+    vignette: bool = False,
+    text_overlay: str | None = None,
+    text_overlay_start: float = 0.0,
+    text_overlay_duration: float = 0.0,
+    text_overlay_position: str = "bottom",
+    text_overlay_font_size: int = 42,
+    text_overlay_color: str = "white",
+    chroma_key: bool = False,
 ) -> str:
     """
     1. Cuts off the last trim_end_sec to remove AI video warping (via -t, not -sseof).
@@ -119,6 +136,22 @@ def trim_and_zoom_clip(
     trim_start_sec = max(0.0, min(float(trim_start_sec or 0.0), max(0.0, raw_duration - 0.5)))
     trim_end_sec = max(0.0, float(trim_end_sec or 0.0))
     clean_duration = max(0.5, raw_duration - trim_start_sec - trim_end_sec)
+    try:
+        speed = float(speed)
+    except Exception:
+        speed = 1.0
+    speed = max(0.25, min(4.0, speed))
+    try:
+        clip_volume = float(clip_volume)
+    except Exception:
+        clip_volume = 1.0
+    clip_volume = max(0.0, min(3.0, clip_volume))
+    fade_in_sec = max(0.0, min(5.0, float(fade_in_sec or 0.0)))
+    fade_out_sec = max(0.0, min(5.0, float(fade_out_sec or 0.0)))
+    brightness = max(-1.0, min(1.0, float(brightness or 0.0)))
+    contrast = max(0.0, min(3.0, float(contrast or 1.0)))
+    saturation = max(0.0, min(3.0, float(saturation or 1.0)))
+    output_duration = max(0.2, clean_duration / speed)
 
     # Target dimensions come from the shared safe-zone table (single source of truth)
     zone = SAFE_ZONES.get(aspect_ratio, SAFE_ZONES[DEFAULT_ASPECT_RATIO])
@@ -136,7 +169,7 @@ def trim_and_zoom_clip(
     x_expr = "iw/2-(iw/zoom/2)"
     y_expr = "ih/2-(ih/zoom/2)"
 
-    kfs = normalize_keyframes(motion_keyframes or [], duration_sec=clean_duration)
+    kfs = normalize_keyframes(motion_keyframes or [], duration_sec=output_duration)
     kf_zoom = zoompan_expr_from_keyframes(kfs, fps=fps, default_scale=1.0)
     opacity_expr = opacity_expr_from_keyframes(kfs, fps=fps)
     if kf_zoom:
@@ -213,7 +246,14 @@ def trim_and_zoom_clip(
         ]
 
     cmd += ["-t", f"{clean_duration:.3f}"]
-    if keep_audio:
+    needs_audio_filter = (
+        reverse_clip
+        or abs(speed - 1.0) > 1e-3
+        or abs(clip_volume - 1.0) > 1e-3
+        or fade_in_sec > 0
+        or fade_out_sec > 0
+    )
+    if keep_audio and needs_audio_filter:
         a_in = "1:a:0" if not has_audio else "0:a:0"
         af = []
         if reverse_clip:
@@ -239,6 +279,22 @@ def trim_and_zoom_clip(
         filter_complex = f"[0:v:0]{vf_filter}[vout];[{a_in}]{','.join(af)}[aout]"
         cmd += ["-filter_complex", filter_complex, "-map", "[vout]", "-map", "[aout]"]
         cmd += [
+            "-c:a",
+            "aac",
+            "-b:a",
+            SOCIAL_AUDIO_BITRATE,
+            "-ar",
+            str(SOCIAL_AUDIO_RATE),
+        ]
+    elif keep_audio:
+        # Backward-compatible simple path (tests and default behavior rely on this shape).
+        cmd += [
+            "-vf",
+            vf_filter,
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0" if not has_audio else "0:a:0?",
             "-c:a",
             "aac",
             "-b:a",
